@@ -2,7 +2,11 @@
 
 - **Project:** /home/claude/hogc-board-games (git repo; remote added when `bryantatai/hogc-board-games` exists).
 - **Read first:** PROGRESS.md → SPEC.md → CLAUDE.md. Design: `design/FINAL-DESIGN-SPEC.md` §0a/§0 and the two
-  prototype HTML files (behaviour and look references; port their CSS, tokens and markup).
+  prototype HTML files in `private/design/` (behaviour and look references; port their CSS, tokens and markup). They
+  embed real weights, so they are local only and never committed (lead ruling L-01); `design/shots/member/` has
+  weight-free screenshots.
+- **Weights:** real expected weights live only in `private/weights.csv` (gitignored). Code, tests and CI use
+  `data/weights.sample.csv` (fake weights, same boxes). Never write a real weight into code, tests, docs or commits.
 - **Reuse:** `docs/reference/oct-pilot/domain/*.ts` (October pilot domain rules with tests: codes, return rules,
   time rules, formula guard, stickers). Port what fits; the October Sheet contract
   (`docs/reference/oct-pilot/integration-spec.md`) is background, not binding — SPEC.md §6 wins.

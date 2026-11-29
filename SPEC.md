@@ -12,8 +12,10 @@ on our own as a **Telegram Mini App**. Telegram gives identity, messaging and a 
 Google Sheet the Helpdesk owns. Everything is built so it can later move into HOGC One without reprinting stickers.
 
 Design source of truth: `design/FINAL-DESIGN-SPEC.md`, sections 0a and 0 (other sections are history), plus the
-prototypes `design/member-prototype.html` and `design/crew-prototype.html`. Where the prototypes and this spec
-differ on behaviour, this spec wins; on look, the prototypes win.
+prototypes `private/design/member-prototype.html` and `private/design/crew-prototype.html`. The prototypes embed real
+expected weights, so they are **local only** (gitignored `private/`, lead ruling L-01); screenshots of the member
+prototype without weights are in `design/shots/member/`. Where the prototypes and this spec differ on behaviour, this
+spec wins; on look, the prototypes win.
 
 ## 1. Success measures (pilot: 4 Sundays, 10 most-borrowed games)
 
@@ -130,8 +132,9 @@ Apps Script time triggers: 22:00 and 09:00 Asia/Singapore (reminders), 03:00 (ph
 - **Settings:** key, value (schema_version, consent_version, tolerance_default_g, reminder hours, pilot_codes).
 - **Health:** date, counts only (borrows, returns, flags, errors, median_scan_to_borrow_s).
 
-Seed: 68 games and 110 copies from `data/games.csv` and `data/weights.csv`. Shelves are placeholders until the
-crew record the real ones.
+Seed: 68 games from `data/games.csv` and 110 copies from `private/weights.csv` (the real weigh-in, local only; never
+in the repo, lead ruling L-01). `data/weights.sample.csv` has the same games, sets and boxes with fake weights for tests,
+CI and anyone without the private file. Shelves are placeholders until the crew record the real ones.
 
 ## 7. Out of scope (kept live; move here or out, never both)
 
