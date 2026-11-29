@@ -1,0 +1,14 @@
+node_modules/
+dist/
+web/dist/
+backend/dist/
+.env
+.env.*
+!.env.example
+*.log
+test-results/
+playwright-report/
+.vite/
+.DS_Store
+.clasp.json
+.clasprc.json
