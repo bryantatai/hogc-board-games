@@ -1,0 +1,79 @@
+// The small part of Google Apps Script this backend uses. Writing it out (instead of pulling in the full
+// @types/google-apps-script) also lists exactly what the test fakes in backend/test/fakes.ts must provide.
+
+interface Console {
+  log(...data: unknown[]): void;
+  info(...data: unknown[]): void;
+  warn(...data: unknown[]): void;
+  error(...data: unknown[]): void;
+}
+// eslint-disable-next-line no-var
+declare var console: Console;
+
+type GasCell = string | number | boolean | Date | null;
+
+interface GasRange {
+  getValues(): GasCell[][];
+  setValues(values: unknown[][]): GasRange;
+  setNumberFormat(format: string): GasRange;
+}
+
+interface GasSheet {
+  getName(): string;
+  getDataRange(): GasRange;
+  getLastRow(): number;
+  getLastColumn(): number;
+  getRange(row: number, column: number, numRows?: number, numColumns?: number): GasRange;
+}
+
+interface GasSpreadsheet {
+  getSheetByName(name: string): GasSheet | null;
+}
+
+declare const SpreadsheetApp: {
+  openById(id: string): GasSpreadsheet;
+  getActiveSpreadsheet(): GasSpreadsheet | null;
+};
+
+interface GasBlob {
+  getBytes(): number[];
+}
+
+declare const Utilities: {
+  newBlob(data: string): GasBlob;
+  /** HMAC-SHA256 of value with key. Bytes are Java bytes (-128…127). */
+  computeHmacSha256Signature(value: number[], key: number[]): number[];
+  getUuid(): string;
+};
+
+interface GasLock {
+  tryLock(timeoutInMillis: number): boolean;
+  releaseLock(): void;
+}
+
+declare const LockService: {
+  getScriptLock(): GasLock;
+};
+
+interface GasProperties {
+  getProperty(key: string): string | null;
+}
+
+declare const PropertiesService: {
+  getScriptProperties(): GasProperties;
+};
+
+interface GasTextOutput {
+  setMimeType(mimeType: string): GasTextOutput;
+}
+
+declare const ContentService: {
+  createTextOutput(content: string): GasTextOutput;
+  MimeType: { JSON: string; TEXT: string };
+};
+
+/** The event Apps Script passes to doGet / doPost. */
+interface GasWebEvent {
+  postData?: { contents: string; type?: string };
+  parameter?: Record<string, string>;
+}

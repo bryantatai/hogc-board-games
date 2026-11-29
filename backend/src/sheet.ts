@@ -1,0 +1,90 @@
+// The Sheet adapter: tabs by exact name, columns by header (never by position), the formula guard on writes,
+// plain-text format on text columns, and the script lock for writes.
+import { ActionError } from '../../shared/actions.ts';
+import { guardText } from '../../shared/neutralise.ts';
+import { BOOLEAN_COLUMNS, NUMBER_COLUMNS, TABS, type RawRow, type TabName } from '../../shared/rows.ts';
+
+/** The Sheet or the Script Properties are not set up as the runbook says. Logged; members see a short message. */
+export class SetupError extends Error {}
+
+export function openBook(sheetId: string): GasSpreadsheet {
+  if (sheetId) return SpreadsheetApp.openById(sheetId);
+  const active = SpreadsheetApp.getActiveSpreadsheet();
+  if (!active) throw new SetupError('SHEET_ID is blank and the script is not attached to a Sheet.');
+  return active;
+}
+
+function sheetOf(book: GasSpreadsheet, tab: TabName): GasSheet {
+  const sheet = book.getSheetByName(tab);
+  if (!sheet) throw new SetupError(`The Sheet has no "${tab}" tab.`);
+  return sheet;
+}
+
+function headersOf(values: GasCell[][]): string[] {
+  return (values[0] ?? []).map((h) => String(h ?? '').trim());
+}
+
+function checkHeaders(tab: TabName, headers: string[]): void {
+  const missing = TABS[tab].filter((h) => !headers.includes(h));
+  if (missing.length > 0) throw new SetupError(`The "${tab}" tab is missing column(s): ${missing.join(', ')}.`);
+}
+
+/** Every data row of a tab as {header: value}. Blank rows are skipped. Extra columns are kept but ignored. */
+export function readTable(book: GasSpreadsheet, tab: TabName): RawRow[] {
+  const values = sheetOf(book, tab).getDataRange().getValues();
+  const headers = headersOf(values);
+  checkHeaders(tab, headers);
+  return values
+    .slice(1)
+    .filter((row) => row.some((v) => v !== '' && v !== null))
+    .map((row) => {
+      const obj: RawRow = {};
+      headers.forEach((h, i) => {
+        if (h) obj[h] = row[i];
+      });
+      return obj;
+    });
+}
+
+/**
+ * Appends rows, matching keys to headers by name. Text columns are set to plain text ("@") first so "2-5" or an
+ * ISO timestamp is never turned into a date, and free text gets the formula guard. Call inside withScriptLock.
+ */
+export function appendRows(book: GasSpreadsheet, tab: TabName, rows: RawRow[]): void {
+  if (rows.length === 0) return;
+  const sheet = sheetOf(book, tab);
+  const headers = headersOf(sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues());
+  checkHeaders(tab, headers);
+  const numbers = new Set<string>(NUMBER_COLUMNS[tab] ?? []);
+  const booleans = new Set<string>(BOOLEAN_COLUMNS[tab] ?? []);
+  const start = sheet.getLastRow() + 1;
+  headers.forEach((h, i) => {
+    if (h && !numbers.has(h) && !booleans.has(h)) sheet.getRange(start, i + 1, rows.length, 1).setNumberFormat('@');
+  });
+  const values = rows.map((r) => headers.map((h) => toCell(r[h], numbers.has(h), booleans.has(h))));
+  sheet.getRange(start, 1, rows.length, headers.length).setValues(values);
+}
+
+function toCell(v: unknown, isNumber: boolean, isBoolean: boolean): GasCell {
+  if (v === null || v === undefined || v === '') return '';
+  if (isBoolean) return v === true || v === 'TRUE' || v === 'true';
+  if (isNumber) {
+    const n = typeof v === 'number' ? v : Number(v);
+    return Number.isFinite(n) ? n : '';
+  }
+  return guardText(String(v));
+}
+
+/** How long a write waits for another write to finish before answering "busy". */
+export const LOCK_WAIT_MS = 10000;
+
+/** Runs `fn` while holding the script lock, so two writes never interleave (SPEC US-NFR-03). */
+export function withScriptLock<T>(fn: () => T): T {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(LOCK_WAIT_MS)) throw new ActionError('busy', 'Busy right now. Try again.');
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}
