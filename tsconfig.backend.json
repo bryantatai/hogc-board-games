@@ -1,0 +1,10 @@
+{
+  // Apps Script (V8). No DOM and no Node: fetch, URLSearchParams and TextEncoder do not exist there,
+  // so using them by mistake fails the type check. Apps Script services are declared in backend/src/gas.d.ts.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"]
+  },
+  "include": ["backend/src/**/*.ts", "shared/**/*.ts"],
+  "exclude": ["**/*.test.ts", "shared/test-helpers.ts"]
+}

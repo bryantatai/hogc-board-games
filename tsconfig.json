@@ -1,0 +1,7 @@
+{
+  // For editors only (one project covering everything). `npm run typecheck` uses the three stricter
+  // configs: tsconfig.web.json (browser), tsconfig.backend.json (Apps Script, no DOM) and tsconfig.node.json.
+  "extends": "./tsconfig.node.json",
+  "include": ["web/**/*.ts", "web/**/*.tsx", "backend/**/*.ts", "shared/**/*.ts", "scripts/**/*.ts", "*.config.ts"],
+  "exclude": ["node_modules", "**/dist"]
+}

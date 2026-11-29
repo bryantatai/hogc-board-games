@@ -12,3 +12,6 @@ playwright-report/
 .DS_Store
 .clasp.json
 .clasprc.json
+
+# Real expected weights and the full design prototypes (lead ruling L-01). Never commit.
+private/

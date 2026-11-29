@@ -1,0 +1,23 @@
+{
+  // Node: build scripts, the seed generator, tests and tool configs.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "scripts/**/*.ts",
+    "shared/**/*.test.ts",
+    "shared/test-helpers.ts",
+    "backend/test/**/*.ts",
+    "backend/src/gas.d.ts",
+    "web/src/**/*.test.ts",
+    "web/src/virtual.d.ts",
+    "web/e2e/**/*.ts",
+    "web/vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
+}
