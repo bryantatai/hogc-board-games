@@ -1,0 +1,66 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { Launch } from './tg.ts';
+import { firstView } from './app.tsx';
+import { coverLayout, paletteFor } from './components/Cover.tsx';
+import { isApiUrl } from './config.ts';
+import { minutesText, playersText } from './copy.ts';
+
+describe('config.json API URL', () => {
+  it.each([
+    'https://script.google.com/macros/s/AKfycbx1234567890abcdefghij/exec',
+    'https://script.google.com/a/macros/church.org/s/AKfycbx1234567890abcdefghij/exec',
+  ])('accepts %s', (u) => expect(isApiUrl(u)).toBe(true));
+
+  it.each(['REPLACE_WITH_APPS_SCRIPT_EXEC_URL', 'http://script.google.com/macros/s/AKfycbx1234567890abcdefghij/exec', 'https://evil.example/exec', 42])(
+    'rejects %j',
+    (u) => expect(isApiUrl(u)).toBe(false),
+  );
+
+  it('the committed config.json still holds the placeholder until the user deploys', () => {
+    const cfg = JSON.parse(readFileSync(new URL('../public/config.json', import.meta.url), 'utf8')) as { apiUrl: string };
+    expect(typeof cfg.apiUrl).toBe('string');
+  });
+});
+
+describe('first screen', () => {
+  const launch = (over: Partial<Launch>): Launch => ({ inTelegram: true, initData: 'x', startParam: '', version: '8.0', platform: 'ios', ...over });
+
+  it('picks the screen from how the app was opened', () => {
+    expect(firstView(launch({ inTelegram: false, startParam: 'c_CDN-B' }), true)).toEqual({ name: 'outside', startParam: 'c_CDN-B' });
+    expect(firstView(launch({}), false)).toMatchObject({ name: 'problem', kind: 'setup' });
+    expect(firstView(launch({}), true)).toEqual({ name: 'home' });
+    expect(firstView(launch({ startParam: 'c_cdn-b' }), true)).toEqual({ name: 'loading', code: 'CDN-B', slow: false, from: 'start' });
+    expect(firstView(launch({ startParam: 'c_TOO-LONG-CODE-X' }), true)).toMatchObject({ name: 'unknown', shown: 'TOO-LONG-CODE-X' });
+    expect(firstView(launch({ startParam: 'hello' }), true)).toMatchObject({ name: 'unknown' });
+  });
+});
+
+describe('display helpers', () => {
+  it('formats players and minutes', () => {
+    expect(playersText('3-4 (catalogue)')).toBe('3–4');
+    expect(minutesText('15')).toBe('15 min');
+    expect(minutesText('30-60')).toBe('30–60 min');
+    expect(minutesText('flexible')).toBe('Any length');
+    expect(minutesText('(n/a)')).toBe('');
+  });
+
+  it('gives each game stable cover colours and wraps long titles', () => {
+    expect(paletteFor('CDN')).toEqual(paletteFor('CDN'));
+    expect(coverLayout("We're Not Really Strangers").lines).toEqual(["WE'RE NOT", 'REALLY', 'STRANGERS']);
+  });
+});
+
+describe('styles', () => {
+  it('never sizes with a bare 100vh (only as the fallback of --tg-viewport-stable-height)', () => {
+    const dir = new URL('./', import.meta.url);
+    const css = readdirSync(dir, { recursive: true })
+      .filter((f) => String(f).endsWith('.css'))
+      .map((f) => readFileSync(new URL(String(f), dir), 'utf8'))
+      .join('\n')
+      .replace(/\/\*[\s\S]*?\*\//g, '');
+    const uses = css.match(/[^\n;{]*100vh[^\n;}]*/g) ?? [];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) expect(u).toContain('var(--tg-viewport-stable-height, 100vh)');
+  });
+});

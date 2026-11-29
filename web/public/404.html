@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HOGC Board Games</title>
+<!--
+  GitHub Pages serves this page for any address that has no file, e.g. /hogc-board-games/c/cdn-b
+  (lower case) or a code added after the last build. It reads the code from the address, upper-cases it,
+  checks it looks like a code ([A-Z0-9-]{2,12}, same rule as shared/codes.ts) and opens the Telegram bot.
+-->
+<style>
+  body{font:16px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;background:#F5F5F3;color:#111;margin:0;padding:48px 24px;text-align:center}
+  h1{font-size:22px;margin:0 0 8px}
+  a{display:inline-block;margin-top:16px;padding:14px 22px;border-radius:14px;background:#FFC72C;color:#111;font-weight:800;text-decoration:none}
+</style>
+</head>
+<body>
+<h1 id="title">Opening Telegram…</h1>
+<p id="hint">If nothing happens, tap the button.</p>
+<a id="open" href="https://t.me/hogc_boardgames_bot?startapp">Open in Telegram</a>
+<script>
+(function () {
+  var BOT = 'https://t.me/hogc_boardgames_bot?startapp';
+  var match = /\/c\/([^\/?#]+)\/?$/i.exec(location.pathname);
+  var code = '';
+  if (match) {
+    try { code = decodeURIComponent(match[1]); } catch (e) { code = match[1]; }
+    code = code.trim().toUpperCase();
+  }
+  var link = document.getElementById('open');
+  if (/^[A-Z0-9-]{2,12}$/.test(code)) {
+    var target = BOT + '=c_' + code;
+    link.href = target;
+    location.replace(target);
+  } else {
+    document.getElementById('title').textContent = match ? "We don't know this sticker" : 'Page not found';
+    document.getElementById('hint').textContent = 'You can still open the library in Telegram.';
+  }
+})();
+</script>
+</body>
+</html>
