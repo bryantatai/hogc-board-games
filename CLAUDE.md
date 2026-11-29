@@ -2,6 +2,10 @@
 
 Telegram Mini App for the HOGC Helpdesk board game library. Read PROGRESS.md first, then SPEC.md.
 
+Design: `design/FINAL-DESIGN-SPEC.md` §0a/§0, the screenshots in `design/shots/member/`, and the full prototypes in
+`private/design/` (member, crew, kit-data). The prototypes embed real weights, so they are local only: gitignored,
+never committed (lead ruling L-01). If `private/` is missing on a machine, ask the lead for it.
+
 ## Stack
 - `web/`: Vite + Preact + strict TypeScript. A static build deployed to GitHub Pages by `.github/workflows/pages.yml`.
 - `backend/`: Google Apps Script (V8). TypeScript in `backend/src`, bundled by esbuild into `backend/dist/Code.gs`
@@ -11,9 +15,17 @@ Telegram Mini App for the HOGC Helpdesk board game library. Read PROGRESS.md fir
 - Node 22; exact dependency pins ≥ 2 weeks old; lockfile committed.
 
 ## Commands
-- `npm ci` · `npm run dev` (web on :5173 with `?mock=1`) · `npm test` · `npm run typecheck` · `npm run lint`
-- `npm run build` (web + backend bundle) · `npm run e2e` (Playwright, mock API)
-- `npm run seed` (writes `backend/dist/seed.xlsx` from `data/*.csv`)
+- `npm ci` · `npm run typecheck` (browser, Apps Script and Node configs) · `npm run lint`
+- `npm test` (Vitest; builds `backend/dist/Code.gs` first, so contract tests run the deployable file)
+- `npm run dev` → `http://localhost:5173/hogc-board-games/?mock=1#tgWebAppStartParam=c_CDN-B` (fake Telegram + mock
+  API). Mock options: `&theme=dark`, `&tgv=6.0`, `&as=crew`, `&delay=4000`, `&scan=<sticker URL>`.
+- `npm run build` (web → `web/dist` + checks in `scripts/check-dist.ts`; backend → `backend/dist/Code.gs`)
+- `npm run e2e` (Playwright on :5174, mock API) · `npm run screens` (same, and saves screenshots to
+  `docs/04-technical/screens-step1/`)
+- `npm run seed` (writes `backend/dist/seed.xlsx` from `data/games.csv` + `private/weights.csv`, or the fake
+  `data/weights.sample.csv` when the private file is missing; it prints which). Tests, Playwright and CI always use
+  the sample (`HOGC_WEIGHTS=sample`).
+- Scripts are `.ts` files run directly by Node (≥ 22.18 strips types); imports use `.ts` extensions.
 
 ## Conventions
 - Columns by header name, tabs by exact name. Timestamps are ISO text with `+08:00`. Dates and "end of day" are in
@@ -31,3 +43,5 @@ Telegram Mini App for the HOGC Helpdesk board game library. Read PROGRESS.md fir
 - Use publisher box art.
 - Run `playwright install` (Playwright is pre-installed).
 - Add dependencies without a reason in PROGRESS.md.
+- Commit real weights or anything under private/. That includes writing a real weight into code, tests, fixtures,
+  docs, screenshots or commit messages (members could look it up and game the return check, PO-02).
