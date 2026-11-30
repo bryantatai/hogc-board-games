@@ -55,6 +55,8 @@ export type View =
   | { name: 'retry'; ret: Ret; triesLeft: number }
   | { name: 'crewcheck' }
   | { name: 'dashboard' }
+  | { name: 'lend'; copy: CopyView; from: From; person: string; cg: string; error: string }
+  | { name: 'lent'; person: string; title: string }
   | { name: 'note'; icon: string; title: string; hint: string; from: From; again?: () => void }
   | { name: 'unknown'; shown: string; from: From }
   | { name: 'problem'; kind: ProblemKind; message?: string; code?: string; from: From };
@@ -250,6 +252,22 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   const submitRef = useRef(submitReturn);
   submitRef.current = submitReturn;
 
+  const lend = (v: Extract<View, { name: 'lend' }>) => {
+    if (!api) return;
+    const requestId = makeRequestId();
+    setSaving('busy');
+    void trackPhases(api.call('crew.borrowFor', { code: v.copy.code, name: v.person, cg: v.cg }, requestId), (p) => p === 'slow' && setSaving('slow')).then((r) => {
+      setSaving(null);
+      if (r.kind === 'ok') {
+        tg.haptic.notify('success');
+        setView({ name: 'lent', person: r.data.name, title: v.copy.title });
+      } else {
+        tg.haptic.notify('error');
+        setView({ ...v, error: r.message || T.unreachableHint });
+      }
+    });
+  };
+
   const startReturn = (ret: Ret, photo: Shrunk) => setView({ name: 'photo', ret: { ...ret, photo } });
 
   const scanRef = useRef<() => void>(() => {});
@@ -369,6 +387,12 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     main = { text: T.snapAgain(triesLeft), onClick: () => setView({ name: 'return', ret }) };
   }
   if (view.name === 'crewcheck') main = { text: T.done, onClick: goHome };
+  if (view.name === 'lend') {
+    const v = view;
+    const ready = v.person.trim() !== '' && cleanCg(v.cg) !== null;
+    main = saving ? savingButton(T.lendButton) : { text: T.lendButton, active: ready, onClick: () => lend(v) };
+  }
+  if (view.name === 'lent') main = { text: T.done, onClick: goHome };
   if (view.name === 'note' && view.again && tg.canScan()) main = { text: T.scanAgain, onClick: view.again };
   if ((view.name === 'unknown' || view.name === 'taken') && tg.canScan()) main = { text: T.scanAnother, onClick: scan };
   if (view.name === 'problem' && view.code && (view.kind === 'unreachable' || view.kind === 'server')) {
@@ -384,6 +408,10 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     back = () => setView({ name: 'find', q, mood: null });
   }
   if (view.name === 'spot') back = () => setView({ name: 'find', q: '', mood: null });
+  if (view.name === 'lend' && !saving) {
+    const { copy, from } = view;
+    back = () => setView({ name: 'copy', copy, from });
+  }
   if (view.name === 'welcome' && !saving) {
     const { copy, from } = view;
     back = () => setView({ name: 'copy', copy, from });
@@ -447,6 +475,52 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       {view.name === 'dashboard' && api && <DashboardScreen api={api} userId={tg.launch.userId} onOpenVideo={openVideo} />}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} />}
       {view.name === 'copy' && <CopyScreen copy={view.copy} onOpenVideo={openVideo} />}
+      {view.name === 'copy' && role !== 'member' && view.copy.status === 'free' && (
+        <div class="pad lend-link">
+          <button type="button" class="btn2" onClick={() => view.name === 'copy' && setView({ name: 'lend', copy: view.copy, from: view.from, person: '', cg: '', error: '' })}>
+            🤝 {T.lendLink}
+          </button>
+        </div>
+      )}
+      {view.name === 'lend' && (
+        <div class="pad" data-screen="lend">
+          <h1 class="h-anton">{T.lendTitle}</h1>
+          <div class="loan-flat">
+            <b>
+              {view.copy.title} <span class="mono">{view.copy.code}</span>
+            </b>
+          </div>
+          <section class="prof">
+            <label class="prow">
+              <span class="sr">{T.lendName}</span>
+              <input
+                class="cg-in"
+                value={view.person}
+                maxLength={40}
+                placeholder={T.lendName}
+                onInput={(e) => setView((v) => (v.name === 'lend' ? { ...v, person: (e.currentTarget as HTMLInputElement).value, error: '' } : v))}
+              />
+            </label>
+            <label class="prow">
+              <span class="sr">{T.lendCg}</span>
+              <input
+                class="cg-in"
+                value={view.cg}
+                maxLength={20}
+                placeholder={T.lendCg}
+                autoCapitalize="characters"
+                onInput={(e) => setView((v) => (v.name === 'lend' ? { ...v, cg: (e.currentTarget as HTMLInputElement).value, error: '' } : v))}
+              />
+            </label>
+          </section>
+          {view.error && (
+            <p class="form-err" role="alert">
+              {view.error}
+            </p>
+          )}
+        </div>
+      )}
+      {view.name === 'lent' && <Message icon="🤝" title={T.lentTitle(view.person)} hint={T.lentHint} />}
       {view.name === 'welcome' && (
         <WelcomeScreen
           copy={view.copy}

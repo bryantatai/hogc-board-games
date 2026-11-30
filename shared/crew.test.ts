@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { borrow } from './borrow.ts';
-import { CMSG, approveVideo, crewPhoto, resolveCheck, restoreCopy } from './crew.ts';
+import { CMSG, approveVideo, borrowFor, cleanShelf, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
+import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { CopyRow, GameRow, LoanRow, StatusEventRow } from './rows.ts';
 import { copyView, isVideoUrl, memoryDb, videosOf, type Tables } from './views.ts';
@@ -117,5 +118,63 @@ describe('videos', () => {
     expect(copyView(db, '1', 'SPL-A')?.howto).toBeUndefined();
     expect(approveVideo(db, user('9'), 'SPL', 'hook', false).ok).toBe(true);
     expect(copyView(db, '1', 'SPL-A')?.hook).toBeUndefined();
+  });
+});
+
+describe('copy status and shelf (crew)', () => {
+  it('Inactive needs a reason, is logged, and hides the copy from members', () => {
+    const { t, db } = setup();
+    t.loans.length = 0;
+    expect(setCopyStatus(db, user('1'), 'SPL-A', 'Inactive', 'x', NOW)).toMatchObject({ code: 'forbidden' });
+    expect(setCopyStatus(db, user('9'), 'SPL-A', 'Inactive', '  ', NOW)).toMatchObject({ code: 'conflict', message: CMSG.needReason });
+    expect(setCopyStatus(db, user('9'), 'spl-a', 'Inactive', 'Box damaged', NOW)).toEqual({ ok: true, data: { code: 'SPL-A', status: 'Inactive' } });
+    expect(t.statusEvents!.at(-1)).toMatchObject({ from: 'Active', to: 'Inactive', reason: 'Box damaged', by: '9' });
+    expect(copyView(db, '1', 'SPL-A')).toBeNull();
+    expect(setCopyStatus(db, user('9'), 'SPL-A', 'Active', '', NOW).ok).toBe(true);
+    expect(copyView(db, '1', 'SPL-A')?.status).toBe('free');
+  });
+
+  it('cannot take a copy out of service while it is out', () => {
+    const { t, db } = setup();
+    Object.assign(t.loans[0]!, { returned_at: '', check_result: '', flagged_at: '' });
+    expect(setCopyStatus(db, user('9'), 'SPL-A', 'Missing', 'lost', NOW)).toMatchObject({ code: 'conflict', message: CMSG.isOut });
+  });
+
+  it('shelf codes are cleaned and saved', () => {
+    const { t, db } = setup();
+    expect(cleanShelf(' b 3 ')).toBe('B3');
+    expect(cleanShelf('TOO-LONG')).toBeNull();
+    expect(cleanShelf('=1')).toBeNull();
+    expect(setShelf(db, user('1'), 'SPL-A', 'B3', NOW)).toMatchObject({ code: 'forbidden' });
+    expect(setShelf(db, user('9'), 'SPL-A', 'c 1', NOW)).toEqual({ ok: true, data: { code: 'SPL-A', shelf: 'C1' } });
+    expect(t.copies[0]!.shelf).toBe('C1');
+    expect(setShelf(db, user('9'), 'SPL-A', '', NOW)).toMatchObject({ code: 'conflict' });
+  });
+});
+
+describe('borrowFor (lend to someone without Telegram)', () => {
+  it('crew lend a free copy; the loan is by_crew; anyone can return it; no messages can go out', () => {
+    const { t, db } = setup();
+    t.loans.length = 0;
+    const rid = 'r-lendlendlendlendlend';
+    expect(borrowFor(db, user('1'), rid, { code: 'SPL-A', name: 'Ah Ma', cg: 'BE5' }, NOW)).toMatchObject({ code: 'forbidden' });
+    const out = borrowFor(db, user('9'), rid, { code: 'SPL-A', name: ' Ah  Ma ', cg: 'be5' }, NOW);
+    expect(out).toEqual({ ok: true, data: { loanId: 'L-lendlendlendlendlend', code: 'SPL-A', name: 'Ah Ma' } });
+    expect(t.loans[0]).toMatchObject({ by_crew: true, tg_id: 'x-lendlendlend' });
+    expect(t.members.at(-1)).toMatchObject({ tg_id: 'x-lendlendlend', first_name: 'Ah Ma', cg: 'BE5', write_access: 'none' });
+    expect(borrowFor(db, user('9'), rid, { code: 'SPL-A', name: 'Ah Ma', cg: 'BE5' }, NOW)).toEqual(out);
+    expect(copyView(db, '1', 'SPL-A')).toMatchObject({ status: 'out', outWithInitials: 'A.M.' });
+    expect(borrowFor(db, user('9'), 'r-otherotherotherother', { code: 'SPL-A', name: 'B', cg: 'BE5' }, NOW)).toMatchObject({ code: 'conflict' });
+    expect(returnCopy(db, user('1'), 'r-retretretretretretre', { code: 'SPL-A', typedG: 500, photo: '/9j/' + 'A'.repeat(200) }, NOW)).toMatchObject({
+      ok: true,
+      result: { verdict: 'ok', forSomeoneElse: true },
+    });
+  });
+
+  it('needs a name and a CG', () => {
+    const { t, db } = setup();
+    t.loans.length = 0;
+    expect(borrowFor(db, user('9'), 'r-aaaaaaaaaaaaaaaaaaab', { code: 'SPL-A', name: ' ', cg: 'BE5' }, NOW)).toMatchObject({ message: CMSG.badName });
+    expect(borrowFor(db, user('9'), 'r-aaaaaaaaaaaaaaaaaaab', { code: 'SPL-A', name: 'X', cg: '=1' }, NOW)).toMatchObject({ message: CMSG.badCg });
   });
 });

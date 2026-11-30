@@ -40,6 +40,7 @@
 Totals at this state: see the latest check run in the step ① report (Vitest and Playwright counts).
 
 ## In progress
+- Step ⑥ crew mode (30 Nov, built and tested: 266 unit/contract, 43 Playwright): dashboard Games tab → tap a game → per copy: shelf code (`crew.shelf`) and status Active / Inactive / Missing with a reason (`crew.status`, StatusEvents; refused while the copy is out); Found it; video ticks; crew checks with photos. Lend to someone without Telegram (`crew.borrowFor`: Members row with a made-up id x-…, loan by_crew, never messaged). Sticker sheet: `npm run stickers` → docs/stickers/stickers.pdf (110 stickers, A4). Not built: Add game in the app (add rows in the Sheet, then `npm run stickers`), box photos.
 - Steps ④ + ⑤ (30 Nov, built and tested: 261 unit/contract, 40 Playwright). Needs the PO to run `authorize` once more (new permissions: send to Telegram, time triggers); it installs the jobs.
   - Outbox: borrow / return / crew decisions queue a Reminders row (`queued`); `sendQueued` (every minute) sends via the Bot API and records `sent HH:MMZ` / `skipped: …` / `error: …`. Only members with write_access = allowed get messages.
   - `remindDueTonight` (22:00 SGT) and `remindOverdue` (09:00 SGT, one nudge per loan) queue and send, with a ↩️ Return now button (t.me startapp link to the copy).

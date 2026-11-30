@@ -185,6 +185,73 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
   );
 }
 
+/** One copy: shelf code and status (with a reason), saved one at a time. */
+function CopyEditor({ c, api, onChanged }: { c: DashGame['copies'][number]; api: Api; onChanged: () => void }) {
+  const [shelf, setShelf] = useState(c.shelf === '?' ? '' : c.shelf);
+  const [status, setStatus] = useState(c.status);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState<'' | 'shelf' | 'status'>('');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const save = async (what: 'shelf' | 'status') => {
+    setBusy(what);
+    setMsg(null);
+    const r =
+      what === 'shelf'
+        ? await api.call('crew.shelf', { code: c.code, shelf })
+        : await api.call('crew.status', { code: c.code, status: status as 'Active' | 'Inactive' | 'Missing', reason });
+    setBusy('');
+    if (r.kind === 'ok') {
+      setMsg({ ok: true, text: T.saved });
+      setReason('');
+      onChanged();
+    } else setMsg({ ok: false, text: r.message || T.unreachableHint });
+  };
+  const statusChanged = status !== c.status;
+  return (
+    <div class="ced">
+      <b class="mono">{c.code}</b>
+      {c.out && <span class="st sm">📤 {T.outNowShort}</span>}
+      <label class="ced-f">
+        <span>{T.shelfLabel}</span>
+        <input
+          value={shelf}
+          maxLength={6}
+          placeholder="?"
+          onInput={(e) => setShelf((e.currentTarget as HTMLInputElement).value.toUpperCase())}
+          onKeyDown={(e) => e.key === 'Enter' && void save('shelf')}
+        />
+        <button type="button" class="btn2 sm" disabled={busy !== '' || !shelf || shelf === c.shelf} onClick={() => void save('shelf')}>
+          {busy === 'shelf' ? <Spin /> : null} {T.save}
+        </button>
+      </label>
+      <label class="ced-f">
+        <span>{T.statusLabel}</span>
+        <select value={status} onChange={(e) => setStatus((e.currentTarget as HTMLSelectElement).value)}>
+          <option value="Active">Active</option>
+          <option value="Inactive">Inactive</option>
+          <option value="Missing">Missing</option>
+        </select>
+      </label>
+      {statusChanged && (
+        <label class="ced-f">
+          <span>{T.reasonLabel}</span>
+          <input value={reason} maxLength={120} placeholder={T.reasonPlaceholder} onInput={(e) => setReason((e.currentTarget as HTMLInputElement).value)} />
+          <button type="button" class="btn2 sm" disabled={busy !== ''} onClick={() => void save('status')}>
+            {busy === 'status' ? <Spin /> : null} {T.save}
+          </button>
+        </label>
+      )}
+      {!statusChanged && c.status !== 'Active' && c.reason && <span class="dsub">{c.reason}</span>}
+      {msg && (
+        <p class={msg.ok ? 'ced-ok' : 'form-err'} role="status">
+          {msg.ok ? '✅ ' : ''}
+          {msg.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Found it buttons and the video ticks for one game (Games tab). */
 function GameActions({ g, api, onOpenVideo, onChanged }: { g: DashGame; api: Api; onOpenVideo: (url: string) => void; onChanged: () => void }) {
   const [busy, setBusy] = useState('');
@@ -254,6 +321,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
   const [tab, setTab] = useState<Tab>('today');
   const [q, setQ] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const go = (id: string, overdue = false) => {
     setOverdueOnly(overdue);
     requestAnimationFrame(() => jump(id));
@@ -430,10 +498,12 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
               </tr>
             </thead>
             <tbody>
-              {games.map((g) => (
+              {games.flatMap((g) => [
                 <tr key={g.gameId}>
                   <th scope="row">
-                    {g.title}
+                    <button type="button" class="gname" aria-expanded={open === g.gameId} onClick={() => setOpen(open === g.gameId ? null : g.gameId)}>
+                      {open === g.gameId ? '▾' : '▸'} {g.title}
+                    </button>
                     {g.checking > 0 && <span class="st st-serious sm">🛎️ {g.checking}</span>}
                     {g.missing > 0 && <span class="st st-crit sm">🧩 {T.missingN(g.missing)}</span>}
                     <GameActions g={g} api={api} onOpenVideo={onOpenVideo} onChanged={load} />
@@ -443,8 +513,18 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
                     {g.free}/{g.total}
                   </td>
                   <td class="num">{g.out || ''}</td>
-                </tr>
-              ))}
+                </tr>,
+                open === g.gameId ? (
+                  <tr key={`${g.gameId}-copies`} class="ced-row">
+                    <td colSpan={4}>
+                      <span class="dsub">{T.copiesOf(g.copies.length)}</span>
+                      {g.copies.map((c) => (
+                        <CopyEditor key={`${c.code}-${c.status}-${c.shelf}`} c={c} api={api} onChanged={load} />
+                      ))}
+                    </td>
+                  </tr>
+                ) : null,
+              ])}
             </tbody>
           </table>
         </div>

@@ -4,7 +4,7 @@
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
-import { approveVideo, crewPhoto, resolveCheck, restoreCopy } from './crew.ts';
+import { approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
@@ -106,6 +106,28 @@ export const ACTIONS: ActionTable = {
       return out.data;
     },
   },
+  'crew.status': {
+    access: 'write',
+    parse: (p) =>
+      isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && (p.status === 'Active' || p.status === 'Inactive' || p.status === 'Missing') &&
+      typeof p.reason === 'string' && p.reason.length <= 200
+        ? { code: p.code, status: p.status, reason: p.reason }
+        : null,
+    run: ({ db, user, now }, { code, status, reason }) => unwrap(setCopyStatus(db, user, code, status, reason, now)),
+  },
+  'crew.shelf': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && typeof p.shelf === 'string' && p.shelf.length <= 20 ? { code: p.code, shelf: p.shelf } : null),
+    run: ({ db, user, now }, { code, shelf }) => unwrap(setShelf(db, user, code, shelf, now)),
+  },
+  'crew.borrowFor': {
+    access: 'write',
+    parse: (p) =>
+      isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && typeof p.name === 'string' && p.name.length <= 80 && typeof p.cg === 'string' && p.cg.length <= 60
+        ? { code: p.code, name: p.name, cg: p.cg }
+        : null,
+    run: ({ db, user, requestId, now }, payload) => unwrap(borrowFor(db, user, requestId, payload, now)),
+  },
   'crew.restore': {
     access: 'write',
     parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 ? { code: p.code } : null),
@@ -142,6 +164,12 @@ export const ACTIONS: ActionTable = {
     run: ({ db, user }, { allowed }) => ({ writeAccess: recordWriteAccess(db, user, allowed) }),
   },
 };
+
+/** A crew outcome → its data, or the matching API error. */
+function unwrap<T>(out: { ok: true; data: T } | { ok: false; code: ErrorCode; message: string }): T {
+  if (!out.ok) throw new ActionError(out.code, out.message);
+  return out.data;
+}
 
 export function isActionName(s: unknown): s is ActionName {
   return typeof s === 'string' && Object.prototype.hasOwnProperty.call(ACTIONS, s);

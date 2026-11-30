@@ -20,7 +20,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "screens": "SAVE_SCREENS=1 playwright test",
-    "test-kit": "node scripts/test-kit.ts"
+    "test-kit": "node scripts/test-kit.ts",
+    "stickers": "node scripts/test-kit.ts stickers"
   },
   "dependencies": {
     "@fontsource/anton": "5.3.0",

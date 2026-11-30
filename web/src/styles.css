@@ -1558,6 +1558,54 @@ section[id^='d-'] {
   color: var(--muted);
   margin-top: 4px;
 }
+.gname {
+  font-weight: 700;
+  text-align: left;
+  padding: 0;
+}
+.ced-row td {
+  background: var(--bg);
+  display: table-cell;
+}
+.ced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.ced-f {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.ced-f input,
+.ced-f select {
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: 700 15px var(--ui);
+}
+.ced-f input {
+  width: 9ch;
+}
+.ced-f input[placeholder^='Why'] {
+  width: 18ch;
+}
+.ced-ok {
+  font-weight: 700;
+  color: var(--green-ink);
+}
+.lend-link {
+  padding-top: 0;
+}
 .vbtn {
   display: inline-flex;
   align-items: center;

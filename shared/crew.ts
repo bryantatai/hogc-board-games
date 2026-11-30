@@ -1,9 +1,12 @@
 // Crew actions on flagged returns (SPEC US-CRW-02): look at the scale photos, then All good (the copy is
 // borrowable again) or Pieces missing (the copy becomes Missing, with a StatusEvents row). Crew and IC only.
 import type { TelegramUser } from './initdata.ts';
+import { cleanCg, loanIdFor } from './borrow.ts';
+import { normaliseCode } from './codes.ts';
+import type { CopyStatusCell, LoanRow, MemberRow } from './rows.ts';
 import { queued } from './messages.ts';
-import { sgtIso } from './time.ts';
-import { isAwaitingCrew, isVideoUrl, roleOf, type ReadDb, type WriteDb } from './views.ts';
+import { sgtDate, sgtIso } from './time.ts';
+import { isAwaitingCrew, isOpenLoan, isVideoUrl, roleOf, type ReadDb, type WriteDb } from './views.ts';
 
 export type ResolveOutcome = 'ok' | 'missing';
 
@@ -15,6 +18,12 @@ export const CMSG = {
   unknownCopy: "We don't know this sticker.",
   unknownGame: 'Unknown game.',
   noVideo: 'This game has no such video link.',
+  needReason: 'Give a short reason.',
+  badShelf: 'Shelf codes are 1–6 letters or numbers, e.g. B3.',
+  isOut: 'This copy is out. Return it first.',
+  notFree: 'This copy is not on the shelf.',
+  badName: 'Type their name.',
+  badCg: 'Type their CG, e.g. BE5.',
 } as const;
 
 export type CrewOutcome<T> = { ok: true; data: T } | { ok: false; code: 'forbidden' | 'conflict' | 'not_found'; message: string };
@@ -85,4 +94,87 @@ export function approveVideo(
   if (ok && !isVideoUrl(url)) return { ok: false, code: 'conflict', message: CMSG.noVideo };
   db.updateGame(gameId, which === 'hook' ? { hook_ok: ok } : { howto_ok: ok });
   return { ok: true, data: { gameId, which, ok } };
+}
+
+export const COPY_STATUSES: readonly CopyStatusCell[] = ['Active', 'Inactive', 'Missing'];
+
+/** Set a copy Active / Inactive / Missing (reason needed unless Active), logged in StatusEvents. */
+export function setCopyStatus(
+  db: WriteDb,
+  user: TelegramUser,
+  rawCode: string,
+  status: CopyStatusCell,
+  rawReason: string,
+  now: Date,
+): CrewOutcome<{ code: string; status: CopyStatusCell }> {
+  if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
+  const code = normaliseCode(rawCode);
+  const copy = code ? db.copies().find((c) => c.code === code) : undefined;
+  if (!copy) return { ok: false, code: 'not_found', message: CMSG.unknownCopy };
+  const reason = rawReason.replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (status !== 'Active' && !reason) return { ok: false, code: 'conflict', message: CMSG.needReason };
+  if (copy.status === status) return { ok: true, data: { code: copy.code, status } };
+  if (status !== 'Active' && db.loans().some((l) => isOpenLoan(l) && l.code === copy.code)) {
+    return { ok: false, code: 'conflict', message: CMSG.isOut };
+  }
+  const at = sgtIso(now);
+  const why = reason || 'Set Active (crew)';
+  const before = copy.status;
+  db.updateCopy(copy.code, { status, status_reason: why, updated_at: at });
+  db.addStatusEvent({ at, code: copy.code, from: before, to: status, reason: why, by: user.id });
+  return { ok: true, data: { code: copy.code, status } };
+}
+
+/** "b 3" → "B3". Letters, digits and - only, 1–6 characters. */
+export function cleanShelf(raw: string): string | null {
+  const s = raw.replace(/\s+/g, '').toUpperCase();
+  return /^[A-Z0-9-]{1,6}$/.test(s) ? s : null;
+}
+
+export function setShelf(db: WriteDb, user: TelegramUser, rawCode: string, rawShelf: string, now: Date): CrewOutcome<{ code: string; shelf: string }> {
+  if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
+  const code = normaliseCode(rawCode);
+  const copy = code ? db.copies().find((c) => c.code === code) : undefined;
+  if (!copy) return { ok: false, code: 'not_found', message: CMSG.unknownCopy };
+  const shelf = cleanShelf(rawShelf);
+  if (!shelf) return { ok: false, code: 'conflict', message: CMSG.badShelf };
+  if (copy.shelf !== shelf) db.updateCopy(copy.code, { shelf, updated_at: sgtIso(now) });
+  return { ok: true, data: { code: copy.code, shelf } };
+}
+
+/**
+ * Crew lend a free copy to someone without Telegram (US-CRW-06): a Members row with a made-up id ("x-…", so no
+ * message is ever sent) and a loan marked by_crew. Returning works like any other loan (scan → Return it for them).
+ */
+export function borrowFor(
+  db: WriteDb,
+  user: TelegramUser,
+  requestId: string,
+  payload: { code: string; name: string; cg: string },
+  now: Date,
+): CrewOutcome<{ loanId: string; code: string; name: string }> {
+  if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
+  const repeat = db.loans().find((l) => l.request_id === requestId && l.by_crew);
+  if (repeat) return { ok: true, data: { loanId: repeat.loan_id, code: repeat.code, name: db.members().find((m) => m.tg_id === repeat.tg_id)?.first_name ?? '' } };
+  const code = normaliseCode(payload.code);
+  const copy = code ? db.copies().find((c) => c.code === code) : undefined;
+  if (!copy || copy.status === 'Inactive') return { ok: false, code: 'not_found', message: CMSG.unknownCopy };
+  const name = payload.name.replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!name) return { ok: false, code: 'conflict', message: CMSG.badName };
+  const cg = cleanCg(payload.cg);
+  if (!cg) return { ok: false, code: 'conflict', message: CMSG.badCg };
+  const busy = copy.status === 'Missing' || db.loans().some((l) => l.code === copy.code && (isOpenLoan(l) || isAwaitingCrew(l)));
+  if (busy) return { ok: false, code: 'conflict', message: CMSG.notFree };
+  const at = sgtIso(now);
+  const tgId = `x-${requestId.replace(/^r-/, '').slice(0, 12)}`;
+  const member: MemberRow = {
+    tg_id: tgId, first_name: name, username: '', cg, consent_version: '', consent_at: '', write_access: 'none', created_at: at,
+  };
+  db.addMember(member);
+  const loan: LoanRow = {
+    loan_id: loanIdFor(requestId), code: copy.code, tg_id: tgId, borrowed_at: at, due_on: sgtDate(now), returned_at: '',
+    returned_by: '', check_result: '', flagged_at: '', resolved_by: '', resolved_at: '', by_crew: true, request_id: requestId,
+  };
+  db.addLoan(loan);
+  return { ok: true, data: { loanId: loan.loan_id, code: copy.code, name } };
 }

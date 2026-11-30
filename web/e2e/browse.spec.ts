@@ -218,3 +218,37 @@ test('crew: Found it brings a Missing copy back; video ticks save', async ({ pag
   await hookOk.check();
   await expect(hookOk).toBeChecked();
 });
+
+test('crew: open a game, set a shelf and take a copy out of service', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('jungle');
+  await page.getByRole('button', { name: /Jungle Speed/ }).click();
+  await expect(page.getByText('3 copies')).toBeVisible();
+  const first = page.locator('.ced').first();
+  await first.getByRole('textbox').first().fill('b3');
+  await first.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.ced').first().getByRole('textbox').first()).toHaveValue('B3');
+  await page.locator('.ced').first().getByRole('combobox').selectOption('Inactive');
+  await page.locator('.ced').first().getByPlaceholder('Why? e.g. box damaged').fill('Box damaged');
+  await page.locator('.ced').first().getByRole('button', { name: 'Save' }).last().click();
+  await expect(page.locator('.ced').first().getByText('Box damaged')).toBeVisible();
+});
+
+test('crew: lend a copy to someone without Telegram', async ({ page }) => {
+  await page.goto('?mock=1&as=crew#tgWebAppStartParam=c_CDN-B');
+  await page.getByRole('button', { name: /Lend to someone without Telegram/ }).click();
+  await expect(page.getByRole('heading', { name: 'Lend it' })).toBeVisible();
+  await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await page.getByPlaceholder('Their name').fill('Ah Ma');
+  await page.getByPlaceholder('Their CG, e.g. BE5').fill('be5');
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Lent to Ah Ma' })).toBeVisible();
+});
+
+test('members do not see Lend', async ({ page }) => {
+  await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
+  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Lend to someone/ })).toHaveCount(0);
+});
