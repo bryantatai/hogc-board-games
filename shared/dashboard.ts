@@ -1,0 +1,210 @@
+// Crew dashboard (crew and IC only; the action refuses members). Crew see first name + CG so they can follow up a
+// loan, and the expected weight on a flagged return so they can check it (SPEC §4: weights are crew-only).
+import { toleranceFor } from './returns.ts';
+import type { LoanRow } from './rows.ts';
+import { sgtDate } from './time.ts';
+import { isAwaitingCrew, isOpenLoan, type ReadDb } from './views.ts';
+
+export interface DashLoan {
+  loanId: string;
+  code: string;
+  title: string;
+  gameId: string;
+  name: string;
+  cg: string;
+  borrowedAt: string;
+  dueOn: string;
+  /** 0 = due today; 1+ = days overdue. */
+  overdueDays: number;
+}
+
+export interface DashTry {
+  attempt: number;
+  typedG: number | null;
+  verdict: string;
+  at: string;
+}
+
+export interface DashCheck {
+  loanId: string;
+  code: string;
+  title: string;
+  gameId: string;
+  name: string;
+  cg: string;
+  returnedBy: string;
+  flaggedAt: string;
+  expectedG: number | null;
+  toleranceG: number;
+  tries: DashTry[];
+}
+
+export interface DashEvent {
+  at: string;
+  kind: 'borrowed' | 'returned' | 'flagged';
+  code: string;
+  title: string;
+  name: string;
+}
+
+export interface DashGame {
+  gameId: string;
+  title: string;
+  shelf: string;
+  total: number;
+  free: number;
+  out: number;
+  checking: number;
+  missing: number;
+}
+
+export interface DashMember {
+  name: string;
+  cg: string;
+  joinedAt: string;
+  loans: number;
+  open: number;
+}
+
+export interface Dashboard {
+  today: string;
+  counts: {
+    out: number;
+    dueToday: number;
+    overdue: number;
+    checks: number;
+    borrowedToday: number;
+    returnedToday: number;
+    members: number;
+    copies: number;
+    free: number;
+    missing: number;
+  };
+  out: DashLoan[];
+  checks: DashCheck[];
+  recent: DashEvent[];
+  games: DashGame[];
+  members: DashMember[];
+}
+
+/** Whole days from a to b, both "YYYY-MM-DD". */
+export function daysBetween(a: string, b: string): number {
+  const t = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  return Math.round((t(b) - t(a)) / 86_400_000);
+}
+
+export const RECENT_LIMIT = 20;
+
+export function dashboardView(db: ReadDb, now: Date): Dashboard {
+  const today = sgtDate(now);
+  const games = new Map(db.games().map((g) => [g.game_id, g]));
+  const copies = db.copies();
+  const copyByCode = new Map(copies.map((c) => [c.code, c]));
+  const members = new Map(db.members().map((m) => [m.tg_id, m]));
+  const loans = db.loans().filter((l) => l.code !== '');
+  const attempts = db.attempts();
+
+  const nameOf = (tgId: string) => members.get(tgId)?.first_name || '—';
+  const cgOf = (tgId: string) => members.get(tgId)?.cg ?? '';
+  const titleOf = (code: string) => games.get(copyByCode.get(code)?.game_id ?? '')?.title ?? code;
+  const gameIdOf = (code: string) => copyByCode.get(code)?.game_id ?? '';
+
+  const open = loans.filter(isOpenLoan);
+  const openCodes = new Set(open.map((l) => l.code));
+  const checking = loans.filter(isAwaitingCrew);
+  const checkingCodes = new Set(checking.map((l) => l.code));
+
+  const out: DashLoan[] = open
+    .map((l) => ({
+      loanId: l.loan_id,
+      code: l.code,
+      title: titleOf(l.code),
+      gameId: gameIdOf(l.code),
+      name: nameOf(l.tg_id),
+      cg: cgOf(l.tg_id),
+      borrowedAt: l.borrowed_at,
+      dueOn: l.due_on,
+      overdueDays: l.due_on ? Math.max(0, daysBetween(l.due_on, today)) : 0,
+    }))
+    .sort((a, b) => b.overdueDays - a.overdueDays || a.borrowedAt.localeCompare(b.borrowedAt));
+
+  const checks: DashCheck[] = checking
+    .map((l) => {
+      const copy = copyByCode.get(l.code);
+      return {
+        loanId: l.loan_id,
+        code: l.code,
+        title: titleOf(l.code),
+        gameId: gameIdOf(l.code),
+        name: nameOf(l.tg_id),
+        cg: cgOf(l.tg_id),
+        returnedBy: l.returned_by && l.returned_by !== l.tg_id ? nameOf(l.returned_by) : '',
+        flaggedAt: l.flagged_at,
+        expectedG: copy?.weight_g ?? null,
+        toleranceG: copy ? toleranceFor(db, copy) : 0,
+        tries: attempts
+          .filter((a) => a.loan_id === l.loan_id)
+          .sort((a, b) => a.attempt - b.attempt)
+          .map((a) => ({ attempt: a.attempt, typedG: a.typed_g, verdict: a.verdict, at: a.at })),
+      };
+    })
+    .sort((a, b) => a.flaggedAt.localeCompare(b.flaggedAt));
+
+  const events: DashEvent[] = [];
+  const add = (l: LoanRow, at: string, kind: DashEvent['kind'], who: string) =>
+    at && events.push({ at, kind, code: l.code, title: titleOf(l.code), name: nameOf(who) });
+  for (const l of loans) {
+    add(l, l.borrowed_at, 'borrowed', l.tg_id);
+    if (l.returned_at) add(l, l.returned_at, l.check_result === 'crew' ? 'flagged' : 'returned', l.returned_by || l.tg_id);
+  }
+  const recent = events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENT_LIMIT);
+
+  const gameRows: DashGame[] = [...games.values()]
+    .filter((g) => g.active)
+    .map((g) => {
+      const mine = copies.filter((c) => c.game_id === g.game_id && c.status !== 'Inactive');
+      const active = mine.filter((c) => c.status === 'Active');
+      const outN = active.filter((c) => openCodes.has(c.code)).length;
+      const checkN = active.filter((c) => !openCodes.has(c.code) && checkingCodes.has(c.code)).length;
+      return {
+        gameId: g.game_id,
+        title: g.title,
+        shelf: [...new Set(mine.map((c) => c.shelf).filter(Boolean))].join(', '),
+        total: mine.length,
+        free: active.length - outN - checkN,
+        out: outN,
+        checking: checkN,
+        missing: mine.filter((c) => c.status === 'Missing').length,
+      };
+    })
+    .sort((a, b) => a.title.localeCompare(b.title));
+
+  const memberRows: DashMember[] = [...members.values()]
+    .map((m) => {
+      const theirs = loans.filter((l) => l.tg_id === m.tg_id);
+      return { name: m.first_name || '—', cg: m.cg, joinedAt: m.created_at, loans: theirs.length, open: theirs.filter(isOpenLoan).length };
+    })
+    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+
+  const activeCopies = copies.filter((c) => c.status === 'Active');
+  return {
+    today,
+    counts: {
+      out: out.length,
+      dueToday: out.filter((l) => l.overdueDays === 0).length,
+      overdue: out.filter((l) => l.overdueDays > 0).length,
+      checks: checks.length,
+      borrowedToday: loans.filter((l) => l.borrowed_at.startsWith(today)).length,
+      returnedToday: loans.filter((l) => l.returned_at.startsWith(today)).length,
+      members: members.size,
+      copies: activeCopies.length,
+      free: activeCopies.filter((c) => !openCodes.has(c.code) && !checkingCodes.has(c.code)).length,
+      missing: copies.filter((c) => c.status === 'Missing').length,
+    },
+    out,
+    checks,
+    recent,
+    games: gameRows,
+    members: memberRows,
+  };
+}

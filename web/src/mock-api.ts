@@ -7,7 +7,7 @@ import { csv as weightsCsv } from 'virtual:hogc-weights';
 import { dispatch } from '../../shared/actions.ts';
 import { buildCatalogue } from '../../shared/catalogue.ts';
 import { unsafeUser } from '../../shared/initdata.ts';
-import type { LoanRow, MemberRow } from '../../shared/rows.ts';
+import type { AttemptRow, LoanRow, MemberRow } from '../../shared/rows.ts';
 import { sgtIso } from '../../shared/time.ts';
 import { memoryDb, type Tables } from '../../shared/views.ts';
 import type { Transport } from './api.ts';
@@ -36,18 +36,43 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
     loan_id, code, tg_id, borrowed_at: now, due_on: now.slice(0, 10), returned_at: '',
     returned_by: '', check_result: '', flagged_at: '', resolved_by: '', resolved_at: '', by_crew: false, request_id: '',
   });
+  // Crew mode gets a busier library: an overdue loan and a return waiting for a crew check.
+  const crewExtras = (): { loans: LoanRow[]; attempts: AttemptRow[] } => {
+    if (!opts.asCrew) return { loans: [], attempts: [] };
+    const daysAgo = (n: number) => sgtIso(new Date(Date.now() - n * 86_400_000));
+    return {
+      loans: [
+        { ...loan('L-MOCK-3', 'RMK-A', '200000003'), borrowed_at: daysAgo(2), due_on: daysAgo(2).slice(0, 10) },
+        {
+          ...loan('L-MOCK-4', 'SPL-A', '200000002'), borrowed_at: daysAgo(1), due_on: daysAgo(1).slice(0, 10),
+          returned_at: now, returned_by: '200000002', check_result: 'crew', flagged_at: now,
+        },
+        { ...loan('L-MOCK-5', 'CDN-B', '200000003'), borrowed_at: daysAgo(3), due_on: daysAgo(3).slice(0, 10), returned_at: daysAgo(3), check_result: 'ok' },
+      ],
+      attempts: [1, 2].map((n) => ({
+        attempt_id: `A-MOCK-${n}`, loan_id: 'L-MOCK-4', attempt: n, typed_g: 900 + n, photo_file_id: '', verdict: n === 1 ? 'retry' : 'crew',
+        at: now, request_id: '',
+      })),
+    };
+  };
+  const extras = crewExtras();
+
   return {
     games,
     copies,
-    members: [...(opts.asNew ? [] : [member(String(MOCK_USER.id), MOCK_USER.first_name)]), member('200000002', 'Jun Hao')],
-    loans: [loan('L-MOCK-1', 'TTR-A', '200000002'), ...(opts.asNew ? [] : [loan('L-MOCK-2', 'AVL-B', String(MOCK_USER.id))])],
+    members: [
+      ...(opts.asNew ? [] : [member(String(MOCK_USER.id), MOCK_USER.first_name)]),
+      member('200000002', 'Jun Hao'),
+      ...(opts.asCrew ? [{ ...member('200000003', 'Wei Ling'), cg: 'YA 12' }] : []),
+    ],
+    loans: [loan('L-MOCK-1', 'TTR-A', '200000002'), ...(opts.asNew ? [] : [loan('L-MOCK-2', 'AVL-B', String(MOCK_USER.id))]), ...extras.loans],
     crew: opts.asCrew ? [{ tg_id: String(MOCK_USER.id), name: MOCK_USER.first_name, role: 'crew', active: true }] : [],
     settings: [
       { key: 'schema_version', value: '1' },
       { key: 'consent_version', value: '1' },
       { key: 'tolerance_default_g', value: '10' },
     ],
-    attempts: [],
+    attempts: extras.attempts,
   };
 }
 

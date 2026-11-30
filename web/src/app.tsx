@@ -10,6 +10,7 @@ import { T } from './copy.ts';
 import { useBackButton, useMainButton } from './hooks.ts';
 import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/BorrowScreens.tsx';
 import { CopyScreen } from './screens/CopyScreen.tsx';
+import { DashboardScreen } from './screens/DashboardScreen.tsx';
 import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
 import { HomeScreen, LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type ProblemKind } from './screens/OtherScreens.tsx';
@@ -50,6 +51,7 @@ export type View =
   | { name: 'returned'; result: ReturnResult }
   | { name: 'retry'; ret: Ret; triesLeft: number }
   | { name: 'crewcheck' }
+  | { name: 'dashboard' }
   | { name: 'note'; icon: string; title: string; hint: string; from: From }
   | { name: 'unknown'; shown: string; from: From }
   | { name: 'problem'; kind: ProblemKind; message?: string; code?: string; from: From };
@@ -334,7 +336,10 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   return (
     <Shell crew={role !== 'member'}>
       {view.name === 'outside' && <OutsideScreen startParam={view.startParam} />}
-      {view.name === 'home' && <HomeScreen canScan={tg.canScan()} />}
+      {view.name === 'home' && (
+        <HomeScreen canScan={tg.canScan()} onDashboard={role !== 'member' && api ? () => setView({ name: 'dashboard' }) : undefined} />
+      )}
+      {view.name === 'dashboard' && api && <DashboardScreen api={api} />}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} />}
       {view.name === 'copy' && <CopyScreen copy={view.copy} />}
       {view.name === 'welcome' && (

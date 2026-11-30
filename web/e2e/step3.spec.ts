@@ -182,3 +182,27 @@ test('Back steps through the return: weight → photo → steps', async ({ page 
   await page.getByRole('button', { name: '‹ Back' }).click();
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
 });
+
+test('crew dashboard: today, checks, overdue, games and members', async ({ page }, info) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await expect(page.getByText('Overdue · 2 days')).toBeVisible();
+  await expect(page.getByText('Wei Ling · YA 12', { exact: false })).toBeVisible();
+  await expect(page.getByText(/Expected: \d+ g ± 10/)).toBeVisible();
+  await shot(page, 'dashboard', info);
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('splen');
+  await expect(page.getByRole('rowheader', { name: /Splendor/ })).toBeVisible();
+  await expect(page.getByRole('rowheader')).toHaveCount(1);
+  await page.getByRole('tab', { name: /Members/ }).click();
+  await expect(page.getByRole('rowheader', { name: /Jun Hao/ })).toBeVisible();
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+});
+
+test('members have no dashboard button', async ({ page }) => {
+  await page.goto('?mock=1');
+  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Crew dashboard/ })).toHaveCount(0);
+});

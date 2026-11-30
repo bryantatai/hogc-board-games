@@ -3,11 +3,12 @@
 // the mock reads the user without checking.
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, recordWriteAccess } from './borrow.ts';
+import { dashboardView } from './dashboard.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
 import { isRequestId } from './request-id.ts';
-import { copyView, sessionView, type WriteDb } from './views.ts';
+import { copyView, roleOf, sessionView, type WriteDb } from './views.ts';
 
 /** Throw this from an action to answer {ok:false, code, message}. */
 export class ActionError extends Error {
@@ -76,6 +77,14 @@ export const ACTIONS: ActionTable = {
       const out = returnCopy(db, user, requestId, payload, now);
       if (!out.ok) throw new ActionError(out.code, out.message);
       return out.result;
+    },
+  },
+  'crew.dashboard': {
+    access: 'read',
+    parse: () => ({}),
+    run: ({ db, user, now }) => {
+      if (roleOf(db.crew(), user.id) === 'member') throw new ActionError('forbidden', 'Crew only.');
+      return dashboardView(db, now);
     },
   },
   'member.writeAccess': {

@@ -52,12 +52,17 @@ export function LoadingScreen({ slow }: { slow: boolean }) {
   );
 }
 
-export function HomeScreen({ canScan }: { canScan: boolean }) {
+export function HomeScreen({ canScan, onDashboard }: { canScan: boolean; onDashboard?: () => void }) {
   return (
     <div class="verdict" data-screen="home">
       <ScanPicture />
       <h1>{T.homeTitle}</h1>
       <p class="hint">{canScan ? T.homeHintCamera : T.homeHintNoScanner}</p>
+      {onDashboard && (
+        <button type="button" class="btn2" onClick={onDashboard}>
+          📊 {T.crewDashboard}
+        </button>
+      )}
     </div>
   );
 }
