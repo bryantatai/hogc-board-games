@@ -2796,3 +2796,33 @@ button.my-top:focus-visible {
   color: var(--hint, #6b6b66);
   padding-right: 4px;
 }
+
+/* Dashboard rows that open the game */
+.dcard.tap,
+.feed li.tap {
+  cursor: pointer;
+}
+.dcard.tap:active,
+.feed li.tap:active {
+  opacity: 0.7;
+}
+.dcard.tap:focus-visible,
+.feed li.tap:focus-visible {
+  outline: 3px solid var(--focus, #3d7dd8);
+  outline-offset: 2px;
+}
+tr[id^='g-'] {
+  scroll-margin-top: 12px;
+}
+
+/* YouTube Shorts play portrait (9:16), centred */
+.clip.portrait .clip-box {
+  aspect-ratio: 9 / 16;
+  width: min(100%, 62vh * 9 / 16);
+  margin: 0 auto;
+}
+.clip.portrait .clip-out {
+  text-align: center;
+  margin-left: auto;
+  margin-right: auto;
+}

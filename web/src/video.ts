@@ -6,7 +6,9 @@ export const CLIP_SECONDS = 20;
 export interface Clip {
   id: string;
   start: number;
-  end: number;
+  /** null = play to the end (Shorts). */
+  end: number | null;
+  portrait: boolean;
 }
 
 const ID = /^[A-Za-z0-9_-]{11}$/;
@@ -30,30 +32,35 @@ export function clipOf(url: string): Clip | null {
   }
   const host = u.hostname.replace(/^(www\.|m\.)/, '');
   let id: string | null = null;
+  let portrait = false;
   if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0] ?? null;
   else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
     const parts = u.pathname.split('/').filter(Boolean);
     if (parts[0] === 'watch') id = u.searchParams.get('v');
     else if (['embed', 'shorts', 'live', 'v'].includes(parts[0] ?? '')) id = parts[1] ?? null;
+    portrait = parts[0] === 'shorts';
   }
   if (!id || !ID.test(id)) return null;
   const start = seconds(u.searchParams.get('t') ?? u.searchParams.get('start')) ?? 0;
   const endRaw = seconds(u.searchParams.get('end'));
-  const end = endRaw !== null && endRaw > start ? endRaw : start + CLIP_SECONDS;
-  return { id, start, end };
+  // A Short is already short: play all of it unless an end is given.
+  const end = endRaw !== null && endRaw > start ? endRaw : portrait ? null : start + CLIP_SECONDS;
+  return { id, start, end, portrait };
 }
 
 /** The privacy-enhanced player: no YouTube cookies until someone presses play; muted so it can start on tap. */
 export function embedUrl(c: Clip): string {
   const p = new URLSearchParams({
     start: String(c.start),
-    end: String(c.end),
+    ...(c.end === null ? {} : { end: String(c.end) }),
     autoplay: '1',
     mute: '1',
     playsinline: '1',
     rel: '0',
     cc_load_policy: '1',
     modestbranding: '1',
+    // Shorts loop like they do on YouTube (loop needs the playlist param).
+    ...(c.portrait ? { loop: '1', playlist: c.id } : {}),
   });
   return `https://www.youtube-nocookie.com/embed/${c.id}?${p.toString()}`;
 }

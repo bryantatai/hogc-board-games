@@ -12,7 +12,7 @@ export function VideoClip({ video, onOpen }: { video: Video; onOpen: (url: strin
   // Not a YouTube link we understand: keep the old button.
   if (!clip) return <VideoButton video={video} label={T.seeInAction} onOpen={onOpen} />;
   return (
-    <section class="clip" aria-label={T.seeInAction}>
+    <section class={clip.portrait ? 'clip portrait' : 'clip'} aria-label={T.seeInAction}>
       <div class="clip-box">
         {playing ? (
           <iframe

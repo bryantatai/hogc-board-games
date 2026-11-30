@@ -448,3 +448,12 @@ test('My games: tapping a borrowed game opens its page; Back goes home', async (
   await page.getByRole('button', { name: '‹ Back' }).click();
   await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
 });
+
+test('crew: tapping a game in Out now opens it in the Games tab', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.locator('#d-out').getByRole('button', { name: /: details$/ }).first().click();
+  await expect(page.getByRole('tab', { name: /Games/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('button.gname[aria-expanded=true]')).toBeVisible();
+  await expect(page.locator('.ced').first()).toBeVisible();
+});

@@ -342,6 +342,13 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /** Out now / Recent → the Games tab with that game open (copies, shelf, weights). */
+  const openGame = (gameId: string) => {
+    setTab('games');
+    setQ('');
+    setOpen(gameId);
+    requestAnimationFrame(() => requestAnimationFrame(() => jump(`g-${gameId}`)));
+  };
   const go = (id: string, overdue = false) => {
     setOverdueOnly(overdue);
     requestAnimationFrame(() => jump(id));
@@ -463,7 +470,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
             ) : (
               <ul class="dlist">
                 {data.out.filter((l) => !overdueOnly || l.overdueDays > 0).map((l) => (
-                  <li key={l.loanId} class="dcard">
+                  <li key={l.loanId} class="dcard tap" role="button" tabIndex={0} aria-label={T.openGame(l.title)} onClick={() => openGame(l.gameId)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), openGame(l.gameId))}>
                     <Cover title={l.title} gameId={l.gameId} class="th" />
                     <div class="dmain">
                       <b>
@@ -488,7 +495,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
             ) : (
               <ol class="feed">
                 {data.recent.map((e, i) => (
-                  <li key={i}>
+                  <li key={i} class="tap" role="button" tabIndex={0} aria-label={T.openGame(e.title)} onClick={() => openGame(e.gameId)} onKeyDown={(k) => (k.key === 'Enter' || k.key === ' ') && (k.preventDefault(), openGame(e.gameId))}>
                     <span class="fdot" aria-hidden="true">
                       {e.kind === 'borrowed' ? '📤' : e.kind === 'returned' ? '📥' : '🛎️'}
                     </span>
@@ -541,7 +548,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
             </thead>
             <tbody>
               {games.flatMap((g) => [
-                <tr key={g.gameId}>
+                <tr key={g.gameId} id={`g-${g.gameId}`}>
                   <th scope="row">
                     <button type="button" class="gname" aria-expanded={open === g.gameId} onClick={() => setOpen(open === g.gameId ? null : g.gameId)}>
                       {open === g.gameId ? '▾' : '▸'} {g.title}

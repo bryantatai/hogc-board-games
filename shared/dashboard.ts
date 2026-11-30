@@ -45,6 +45,7 @@ export interface DashEvent {
   at: string;
   kind: 'borrowed' | 'returned' | 'flagged';
   code: string;
+  gameId: string;
   title: string;
   name: string;
 }
@@ -163,7 +164,7 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
 
   const events: DashEvent[] = [];
   const add = (l: LoanRow, at: string, kind: DashEvent['kind'], who: string) =>
-    at && events.push({ at, kind, code: l.code, title: titleOf(l.code), name: nameOf(who) });
+    at && events.push({ at, kind, code: l.code, gameId: gameIdOf(l.code), title: titleOf(l.code), name: nameOf(who) });
   for (const l of loans) {
     add(l, l.borrowed_at, 'borrowed', l.tg_id);
     if (l.returned_at) add(l, l.returned_at, l.check_result === 'crew' ? 'flagged' : 'returned', l.returned_by || l.tg_id);
