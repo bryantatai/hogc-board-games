@@ -8,6 +8,7 @@ import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
 import { readPhoto, savePhoto } from './photos.ts';
 import { appendRows, openBook, readTable, updateWhere, withScriptLock } from './sheet.ts';
+import { tidyIfNeeded } from './tidy.ts';
 
 /** Bot API errors are short JSON; keep only the description, never the URL (it contains the token). */
 function describeError(code: number, body: string): string {
@@ -24,6 +25,7 @@ export function sendQueued(now = new Date()): number {
   const cfg = readConfig();
   if (!cfg.botToken) return 0;
   ensureTriggers();
+  tidyIfNeeded();
   const book = openBook(cfg.sheetId);
   return withScriptLock(() => {
     const sheet = book.getSheetByName('Reminders');
@@ -51,9 +53,17 @@ export function sendQueued(now = new Date()): number {
     }
     if (toSend.length > 0) {
       const url = `https://api.telegram.org/bot${cfg.botToken}/sendMessage`;
-      const replies = UrlFetchApp.fetchAll(
-        toSend.map((s) => ({ url, method: 'post', contentType: 'application/json', payload: JSON.stringify(s.body), muteHttpExceptions: true })),
-      );
+      let replies: GasHttpResponse[] = [];
+      try {
+        replies = UrlFetchApp.fetchAll(
+          toSend.map((s) => ({ url, method: 'post', contentType: 'application/json', payload: JSON.stringify(s.body), muteHttpExceptions: true })),
+        );
+      } catch (err) {
+        // Network failure: mark the batch (never re-sent automatically). The error text can contain the URL, which
+        // contains the token, so only the error's name is logged.
+        console.warn(`sendQueued: network error (${err instanceof Error ? err.name : 'unknown'})`);
+        for (const s of toSend) results.set(s.row, 'error: network');
+      }
       replies.forEach((res, k) => {
         const code = res.getResponseCode();
         results.set(toSend[k]!.row, code === 200 ? `sent ${now.toISOString().slice(11, 16)}Z` : describeError(code, res.getContentText()));

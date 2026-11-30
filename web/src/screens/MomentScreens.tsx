@@ -56,7 +56,6 @@ export function MomentPost({
           {T.momentConsent}
         </label>
       </div>
-      <p class="hint left">{T.momentReviewed}</p>
       {form.error && (
         <p class="form-err" role="alert">
           {form.error}

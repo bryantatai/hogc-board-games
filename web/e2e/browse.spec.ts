@@ -293,7 +293,7 @@ test('moments: share one from My games; approved ones show on the game page; cre
   });
   await page.locator('input[type="file"]:not([capture])').first().setInputFiles({ name: 'm.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64') });
   await page.getByPlaceholder('Having fun with Avalon!').fill('Merlin was found in round 2');
-  await page.getByText('Everyone in this photo is OK with sharing it').click();
+  await page.getByText('Everyone in it is OK with sharing').click();
   await shot(page, 'moment-post', info);
   await mainButton(page).click();
   await expect(page.getByRole('heading', { name: 'Thanks for sharing!' })).toBeVisible();

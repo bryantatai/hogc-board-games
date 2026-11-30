@@ -41,6 +41,54 @@ export class FakeRange {
     );
     return this;
   }
+  /** A header formula like ={"↳ game (auto)"; ARRAYFORMULA(…)}: the fake keeps the formula and shows the header text. */
+  setFormula(formula: string): FakeRange {
+    this.sheet.formulas.set(`${this.row}:${this.col}`, formula);
+    const header = /^=\{"([^"]*)"/.exec(formula)?.[1] ?? formula;
+    const row = (this.sheet.values[this.row - 1] ??= []);
+    row[this.col - 1] = header;
+    return this;
+  }
+  private style(key: string, value: unknown): FakeRange {
+    for (let r = 0; r < this.numRows; r++)
+      for (let c = 0; c < this.numCols; c++) this.sheet.styles.set(`${this.row + r}:${this.col + c}:${key}`, value);
+    return this;
+  }
+  setFontWeight(w: string) {
+    return this.style('weight', w);
+  }
+  setFontSize(n: number) {
+    return this.style('size', n);
+  }
+  setFontColor(c: string) {
+    return this.style('color', c);
+  }
+  setBackground(c: string) {
+    return this.style('bg', c);
+  }
+  setNote(n: string) {
+    return this.style('note', n);
+  }
+  setWrap(on: boolean) {
+    return this.style('wrap', on);
+  }
+  setDataValidation(rule: unknown) {
+    return this.style('validation', rule);
+  }
+  protect() {
+    const p = { description: '', warningOnly: false, removed: false, api: null as unknown };
+    this.sheet.protections.push(p);
+    const api = {
+      setDescription: (d: string) => ((p.description = d), api),
+      getDescription: () => p.description,
+      setWarningOnly: (on: boolean) => ((p.warningOnly = on), api),
+      remove: () => {
+        p.removed = true;
+      },
+    };
+    p.api = api;
+    return api;
+  }
   setNumberFormats(formats: string[][]): FakeRange {
     world_calls.formatCalls++;
     formats.forEach((r, i) => r.forEach((f, j) => this.sheet.formats.set(`${this.row + i}:${this.col + j}`, f)));
@@ -57,6 +105,38 @@ export class FakeSheet {
   readonly name: string;
   values: Cell[][];
   readonly formats = new Map<string, string>();
+  readonly formulas = new Map<string, string>();
+  readonly styles = new Map<string, unknown>();
+  readonly protections: { description: string; warningOnly: boolean; removed: boolean; api: unknown }[] = [];
+  readonly hidden = new Set<number>();
+  frozenRows = 0;
+  tabColor = '';
+  rules: unknown[] = [];
+  getMaxRows(): number {
+    return Math.max(1000, this.values.length);
+  }
+  setFrozenRows(n: number): void {
+    this.frozenRows = n;
+  }
+  setTabColor(c: string): FakeSheet {
+    this.tabColor = c;
+    return this;
+  }
+  setColumnWidth(): FakeSheet {
+    return this;
+  }
+  autoResizeColumns(): FakeSheet {
+    return this;
+  }
+  hideColumns(col: number): void {
+    this.hidden.add(col);
+  }
+  getProtections() {
+    return this.protections.filter((p) => !p.removed).map((p) => p.api as GasProtection);
+  }
+  setConditionalFormatRules(rules: unknown[]): void {
+    this.rules = rules;
+  }
   constructor(name: string, values: Cell[][]) {
     this.name = name;
     this.values = values.map((r) => [...r]);
@@ -91,7 +171,7 @@ export class FakeSpreadsheet {
   getSheetByName(name: string): FakeSheet | null {
     return this.sheets.get(name) ?? null;
   }
-  insertSheet(name: string): FakeSheet {
+  insertSheet(name: string, _index?: number): FakeSheet {
     const s = new FakeSheet(name, []);
     this.sheets.set(name, s);
     return s;
@@ -150,6 +230,27 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
         world.calls.getActive++;
         return world.book;
       },
+      newDataValidation: () => {
+        const rule: Record<string, unknown> = {};
+        const b = {
+          requireValueInList: (values: string[]) => ((rule.list = values), b),
+          requireCheckbox: () => ((rule.checkbox = true), b),
+          setAllowInvalid: (on: boolean) => ((rule.allowInvalid = on), b),
+          build: () => rule,
+        };
+        return b;
+      },
+      newConditionalFormatRule: () => {
+        const rule: Record<string, unknown> = {};
+        const b = {
+          whenFormulaSatisfied: (f: string) => ((rule.formula = f), b),
+          setBackground: (c: string) => ((rule.background = c), b),
+          setRanges: () => b,
+          build: () => rule,
+        };
+        return b;
+      },
+      ProtectionType: { RANGE: 'RANGE' },
     },
     Utilities: {
       newBlob: (data: string | number[], contentType = '', name = '') => {
@@ -199,6 +300,11 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
         if (!f) throw new Error(`No item with the given ID could be found (${id}).`);
         return {
           getId: () => id,
+          getMimeType: () => f.contentType,
+          getParents: () => {
+            let done = false;
+            return { hasNext: () => !done, next: () => ((done = true), { getId: () => f.folderId }) };
+          },
           getBlob: () => ({ getBytes: () => f.bytes ?? [] }),
           setTrashed: (t: boolean) => ((f as { trashed?: boolean }).trashed = t),
         };

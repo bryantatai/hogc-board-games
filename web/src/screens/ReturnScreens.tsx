@@ -27,7 +27,14 @@ export function pressKey(typed: string, key: string): string {
 /** A live back-camera viewfinder with a shutter, full screen over the app. */
 function CameraOverlay({ onShot, onFail, onClose }: { onShot: (p: Shrunk) => void; onFail: () => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const shutter = useRef<HTMLButtonElement>(null);
   const [ready, setReady] = useState(false);
+  useEffect(() => {
+    shutter.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -75,7 +82,7 @@ function CameraOverlay({ onShot, onFail, onClose }: { onShot: (p: Shrunk) => voi
         <button type="button" class="icon-btn dark" aria-label={T.close} onClick={onClose}>
           <Icon.close />
         </button>
-        <button type="button" class="shutter" aria-label={T.shutter} disabled={!ready || busy} onClick={shoot} />
+        <button type="button" class="shutter" ref={shutter} aria-label={T.shutter} disabled={!ready || busy} onClick={shoot} />
         <span class="cam-sp" />
       </div>
     </div>

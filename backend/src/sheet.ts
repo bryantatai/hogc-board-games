@@ -66,12 +66,29 @@ export function appendRows(book: GasSpreadsheet, tab: TabName, rows: RawRow[]): 
   checkHeaders(tab, headers);
   const numbers = new Set<string>(NUMBER_COLUMNS[tab] ?? []);
   const booleans = new Set<string>(BOOLEAN_COLUMNS[tab] ?? []);
-  const start = sheet.getLastRow() + 1;
-  // Two Sheet calls for the whole block: each call to Google costs time, so never format column by column.
-  const formats = headers.map((h) => formatOf(h, numbers, booleans));
-  const range = sheet.getRange(start, 1, rows.length, headers.length);
-  range.setNumberFormats(rows.map(() => formats));
-  range.setValues(rows.map((r) => headers.map((h) => toCell(r[h], numbers.has(h), booleans.has(h)))));
+  // Only the app's own columns are written, so helper formulas and columns people add are never overwritten.
+  // The new row goes after the last row with app data (helper formulas can make the sheet look longer).
+  const contract = new Set<string>(TABS[tab]);
+  const own = headers.map((h, i) => (contract.has(h) ? i : -1)).filter((i) => i >= 0);
+  const values = sheet.getDataRange().getValues();
+  let last = 1;
+  values.forEach((row, i) => {
+    if (i > 0 && own.some((c) => row[c] !== '' && row[c] !== null && row[c] !== undefined)) last = i + 1;
+  });
+  const start = last + 1;
+  // One block per run of adjacent app columns (normally one): two Sheet calls each.
+  const runs: number[][] = [];
+  for (const c of own) {
+    const run = runs[runs.length - 1];
+    if (run && run[run.length - 1] === c - 1) run.push(c);
+    else runs.push([c]);
+  }
+  for (const run of runs) {
+    const names = run.map((c) => headers[c]!);
+    const range = sheet.getRange(start, run[0]! + 1, rows.length, run.length);
+    range.setNumberFormats(rows.map(() => names.map((h) => formatOf(h, numbers, booleans))));
+    range.setValues(rows.map((r) => names.map((h) => toCell(r[h], numbers.has(h), booleans.has(h)))));
+  }
 }
 
 function formatOf(header: string, numbers: Set<string>, booleans: Set<string>): string {
@@ -114,7 +131,11 @@ export function updateWhere(book: GasSpreadsheet, tab: TabName, keyHeader: strin
   const keyCol = headers.indexOf(keyHeader);
   const numbers = new Set<string>(NUMBER_COLUMNS[tab] ?? []);
   const booleans = new Set<string>(BOOLEAN_COLUMNS[tab] ?? []);
-  const asText = (v: GasCell) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v).toFixed(0) : String(v ?? '').trim());
+  // Keys are compared without case or spaces, like the app reads them (codes and game ids are upper-cased on read;
+  // ids the app makes are lower-case letters only, so this never merges two different ids).
+  const asText = (v: GasCell) =>
+    (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v).toFixed(0) : String(v ?? '')).replace(/\s+/g, '').toUpperCase();
+  const wanted = keyValue.replace(/\s+/g, '').toUpperCase();
   const cols = Object.keys(patch)
     .map((h) => headers.indexOf(h))
     .filter((c) => c >= 0);
@@ -123,7 +144,7 @@ export function updateWhere(book: GasSpreadsheet, tab: TabName, keyHeader: strin
   const last = Math.max(...cols);
   let changed = 0;
   values.forEach((row, i) => {
-    if (i === 0 || asText(row[keyCol] ?? '') !== keyValue) return;
+    if (i === 0 || asText(row[keyCol] ?? '') !== wanted) return;
     // One span from the first to the last patched column: unpatched cells inside it are written back unchanged.
     const span = headers.slice(first, last + 1).map((h, j) =>
       h in patch ? toCell(patch[h], numbers.has(h), booleans.has(h)) : (row[first + j] ?? ''),

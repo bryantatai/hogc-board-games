@@ -14,6 +14,14 @@ For: the maintainer (Bryan) and the Helpdesk IC. First-time setup is in `deploy-
 | Bot messages sent | Reminders tab: `sent …`, `skipped: …` or `error: …` per message |
 | Daily counts | Health tab (one row per day, counts only) |
 
+## The Sheet
+
+The **Guide** tab explains every tab. Hover a header cell for what the column means. Drop-downs and tick boxes guard the
+fields that only take certain values. Grey **↳ … (auto)** columns (game title, borrower, CG) fill themselves: don't type in
+them. Loans rows turn red (overdue), yellow (due today) or orange (crew check). To re-apply the layout after big hand
+edits: Apps Script → run **tidySheet**. Box photos for `box_photo_file_id` must be images inside the app's photo folder
+("HOGC Board Games: return photos (private)").
+
 ## Common jobs
 
 **Add a crew member.** They open the app, tap Crew dashboard (or any member who isn't crew sees "Crew only" with their

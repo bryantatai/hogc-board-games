@@ -15,12 +15,36 @@ type GasCell = string | number | boolean | Date | null;
 interface GasRange {
   getValues(): GasCell[][];
   setValues(values: unknown[][]): GasRange;
+  setFormula(formula: string): GasRange;
+  setFontWeight(w: string): GasRange;
+  setFontSize(n: number): GasRange;
+  setFontColor(c: string): GasRange;
+  setBackground(c: string): GasRange;
+  setNote(note: string): GasRange;
+  setWrap(on: boolean): GasRange;
+  setDataValidation(rule: unknown): GasRange;
+  protect(): GasProtection;
   setNumberFormat(format: string): GasRange;
   setNumberFormats(formats: string[][]): GasRange;
 }
 
+interface GasProtection {
+  setDescription(d: string): GasProtection;
+  getDescription(): string;
+  setWarningOnly(on: boolean): GasProtection;
+  remove(): void;
+}
+
 interface GasSheet {
   getName(): string;
+  getMaxRows(): number;
+  setFrozenRows(n: number): void;
+  setTabColor(c: string): GasSheet;
+  setColumnWidth(col: number, px: number): GasSheet;
+  autoResizeColumns(start: number, n: number): GasSheet;
+  hideColumns(col: number): void;
+  getProtections(type: unknown): GasProtection[];
+  setConditionalFormatRules(rules: unknown[]): void;
   getDataRange(): GasRange;
   getLastRow(): number;
   getLastColumn(): number;
@@ -29,12 +53,29 @@ interface GasSheet {
 
 interface GasSpreadsheet {
   getSheetByName(name: string): GasSheet | null;
-  insertSheet(name: string): GasSheet;
+  insertSheet(name: string, index?: number): GasSheet;
+}
+
+interface GasValidationBuilder {
+  requireValueInList(values: string[], showDropdown: boolean): GasValidationBuilder;
+  requireCheckbox(): GasValidationBuilder;
+  setAllowInvalid(on: boolean): GasValidationBuilder;
+  build(): unknown;
+}
+
+interface GasRuleBuilder {
+  whenFormulaSatisfied(f: string): GasRuleBuilder;
+  setBackground(c: string): GasRuleBuilder;
+  setRanges(r: GasRange[]): GasRuleBuilder;
+  build(): unknown;
 }
 
 declare const SpreadsheetApp: {
   openById(id: string): GasSpreadsheet;
   getActiveSpreadsheet(): GasSpreadsheet | null;
+  newDataValidation(): GasValidationBuilder;
+  newConditionalFormatRule(): GasRuleBuilder;
+  ProtectionType: { RANGE: unknown };
 };
 
 interface GasBlob {
@@ -64,8 +105,15 @@ interface GasProperties {
   setProperty(key: string, value: string): GasProperties;
 }
 
+interface GasFolderIterator {
+  hasNext(): boolean;
+  next(): GasFolder;
+}
+
 interface GasFile {
   getId(): string;
+  getMimeType(): string;
+  getParents(): GasFolderIterator;
   getBlob(): GasBlob;
   setTrashed(trashed: boolean): GasFile;
 }

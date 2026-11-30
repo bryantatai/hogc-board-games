@@ -2190,6 +2190,7 @@ section[id^='d-'] {
 }
 .status.in.sm {
   background: #fff;
+  color: var(--green-ink);
 }
 .status.out.sm {
   background: var(--grey);

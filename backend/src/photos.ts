@@ -17,7 +17,15 @@ export function savePhoto(base64: string, name: string): string {
   return photoFolder().createFile(blob).getId();
 }
 
-/** A stored return photo as base64 (the caller has checked the id belongs to a return attempt). */
+/**
+ * A stored photo as base64. Only images inside the app's photo folder are served: a file id typed into the Sheet
+ * can't be used to read any other file in the owner's Drive. (Crew put box photos in that folder too.)
+ */
 export function readPhoto(fileId: string): string {
-  return Utilities.base64Encode(DriveApp.getFileById(fileId).getBlob().getBytes());
+  const file = DriveApp.getFileById(fileId);
+  const folderId = photoFolder().getId();
+  let inFolder = false;
+  for (const parents = file.getParents(); parents.hasNext(); ) if (parents.next().getId() === folderId) inFolder = true;
+  if (!inFolder || !file.getMimeType().startsWith('image/')) throw new Error('Photo not in the app folder.');
+  return Utilities.base64Encode(file.getBlob().getBytes());
 }

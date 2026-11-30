@@ -4,7 +4,7 @@ import {
   toAttemptRow, toMomentRow, toCopyRow, toCrewRow, toGameRow, toLoanRow, toMemberRow, toSettingRow, type RawRow, type TabName,
 } from '../../shared/rows.ts';
 import type { WriteDb } from '../../shared/views.ts';
-import { appendRows, readTable, updateWhere, withScriptLock } from './sheet.ts';
+import { SetupError, appendRows, readTable, updateWhere, withScriptLock } from './sheet.ts';
 
 export interface PhotoStore {
   savePhoto(base64: string, name: string): string;
@@ -16,9 +16,12 @@ export interface PhotoStore {
  * requests skip reading them. Writes through the app drop the cached copy at once; hand edits in the Sheet show up
  * within CACHE_SECONDS. Loans, Members and the rest are always read fresh.
  */
-const SHARED: readonly TabName[] = ['Games', 'Copies', 'Crew', 'Settings'];
+// Crew is not cached: removing someone's crew access must take effect at once.
+const SHARED: readonly TabName[] = ['Games', 'Copies', 'Settings'];
 export const CACHE_SECONDS = 60;
-const cacheKey = (tab: TabName) => `tab:v1:${tab}`;
+const verKey = (tab: TabName) => `ver:${tab}`;
+/** The cached copy is stored under the tab's current version, so a read that raced a write can't be served later. */
+const cacheKey = (tab: TabName, ver: string) => `tab:v2:${tab}:${ver}`;
 
 function sharedCache(): GasCache | null {
   try {
@@ -36,18 +39,19 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore): Wri
   /** Raw rows for a tab: the script cache for SHARED tabs (outside a write), else the Sheet. */
   function rows(tab: TabName): RawRow[] {
     if (shared && SHARED.includes(tab) && !locked) {
-      const hit = shared.get(cacheKey(tab));
+      const ver = shared.get(verKey(tab)) ?? '0';
+      const hit = shared.get(cacheKey(tab, ver));
       if (hit) return JSON.parse(hit) as RawRow[];
       const fresh = readTable(open(), tab);
       const text = JSON.stringify(fresh);
-      if (text.length < 90_000) shared.put(cacheKey(tab), text, CACHE_SECONDS);
+      if (text.length < 90_000) shared.put(cacheKey(tab, ver), text, CACHE_SECONDS);
       return fresh;
     }
     return readTable(open(), tab);
   }
   const forget = (tab: TabName) => {
     cache.delete(tab);
-    if (SHARED.includes(tab)) shared?.remove(cacheKey(tab));
+    if (SHARED.includes(tab)) shared?.put(verKey(tab), String(Date.now()) + Math.random().toString(36).slice(2, 6), 21_600);
   };
   let locked = false;
   function load<T>(tab: TabName, convert: (r: RawRow) => T): T[] {
@@ -97,15 +101,17 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore): Wri
     savePhoto: photos.savePhoto,
     readPhoto: photos.readPhoto,
     updateCopy(code, patch) {
-      updateWhere(open(), 'Copies', 'code', code, patch as RawRow);
+      const n = updateWhere(open(), 'Copies', 'code', code, patch as RawRow);
       forget('Copies');
+      if (n === 0) throw new SetupError(`Copies row ${code} not found for an update.`);
     },
     addStatusEvent(row) {
       appendRows(open(), 'StatusEvents', [row as unknown as RawRow]);
     },
     updateGame(gameId, patch) {
-      updateWhere(open(), 'Games', 'game_id', gameId, patch as RawRow);
+      const n = updateWhere(open(), 'Games', 'game_id', gameId, patch as RawRow);
       forget('Games');
+      if (n === 0) throw new SetupError(`Games row ${gameId} not found for an update.`);
     },
     addMoment(row) {
       appendRows(open(), 'Moments', [row as unknown as RawRow]);

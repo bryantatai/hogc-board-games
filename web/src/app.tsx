@@ -58,9 +58,9 @@ export type View =
   | { name: 'retry'; ret: Ret; triesLeft: number }
   | { name: 'crewcheck' }
   | { name: 'dashboard' }
-  | { name: 'moment'; code: string; title: string; form: MomentForm }
+  | { name: 'moment'; code: string; title: string; form: MomentForm; requestId: string }
   | { name: 'momentDone'; title: string }
-  | { name: 'lend'; copy: CopyView; from: From; person: string; cg: string; error: string }
+  | { name: 'lend'; copy: CopyView; from: From; person: string; cg: string; error: string; requestId: string }
   | { name: 'lent'; person: string; title: string }
   | { name: 'note'; icon: string; title: string; hint: string; from: From; again?: () => void }
   | { name: 'unknown'; shown: string; from: From }
@@ -163,6 +163,12 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         // Fall back to the single calls (they show the right problem screen).
         if (start && current()) load(start.code, start.from);
         loadBrowse();
+        void api.call('session', {}).then((s) => {
+          if (s.kind !== 'ok') return;
+          setRole(s.data.role);
+          setMember(s.data.member);
+          if (!tg.launch.allowsWriteToPm) setWriteAccess(s.data.writeAccess);
+        });
         return;
       }
       const { session, browse: b, copy } = r.data;
@@ -284,35 +290,35 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
 
   const lend = (v: Extract<View, { name: 'lend' }>) => {
     if (!api) return;
-    const requestId = makeRequestId();
     setSaving('busy');
-    void trackPhases(api.call('crew.borrowFor', { code: v.copy.code, name: v.person, cg: v.cg }, requestId), (p) => p === 'slow' && setSaving('slow')).then((r) => {
+    void trackPhases(api.call('crew.borrowFor', { code: v.copy.code, name: v.person, cg: v.cg }, v.requestId), (p) => p === 'slow' && setSaving('slow')).then((r) => {
       setSaving(null);
       if (r.kind === 'ok') {
         tg.haptic.notify('success');
         setView({ name: 'lent', person: r.data.name, title: v.copy.title });
       } else {
         tg.haptic.notify('error');
-        setView({ ...v, error: r.message || T.unreachableHint });
+        // Keep what was typed meanwhile; the same request id is reused on the next tap.
+        setView((cur) => (cur.name === 'lend' ? { ...cur, error: r.message || T.unreachableHint } : cur));
       }
     });
   };
 
   const openMoment = (code: string, title: string) =>
-    setView({ name: 'moment', code, title, form: { photo: null, caption: '', consent: false, error: '' } });
+    setView({ name: 'moment', code, title, form: { photo: null, caption: '', consent: false, error: '' }, requestId: makeRequestId() });
 
   const postMoment = (v: Extract<View, { name: 'moment' }>) => {
     if (!api || !v.form.photo) return;
     setSaving('busy');
     const payload = { code: v.code, caption: v.form.caption, photo: v.form.photo.base64, consent: v.form.consent };
-    void trackPhases(api.call('moment.post', payload, makeRequestId()), (p) => p === 'slow' && setSaving('slow')).then((r) => {
+    void trackPhases(api.call('moment.post', payload, v.requestId), (p) => p === 'slow' && setSaving('slow')).then((r) => {
       setSaving(null);
       if (r.kind === 'ok') {
         tg.haptic.notify('success');
         setView({ name: 'momentDone', title: v.title });
       } else {
         tg.haptic.notify('error');
-        setView({ ...v, form: { ...v.form, error: r.message || T.unreachableHint } });
+        setView((cur) => (cur.name === 'moment' ? { ...cur, form: { ...cur.form, error: r.message || T.unreachableHint } } : cur));
       }
     });
   };
@@ -553,7 +559,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       )}
       {view.name === 'copy' && role !== 'member' && view.copy.status === 'free' && (
         <div class="pad lend-link">
-          <button type="button" class="btn2" onClick={() => view.name === 'copy' && setView({ name: 'lend', copy: view.copy, from: view.from, person: '', cg: '', error: '' })}>
+          <button type="button" class="btn2" onClick={() => view.name === 'copy' && setView({ name: 'lend', copy: view.copy, from: view.from, person: '', cg: '', error: '', requestId: makeRequestId() })}>
             🤝 {T.lendLink}
           </button>
         </div>

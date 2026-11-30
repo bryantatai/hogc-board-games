@@ -10,6 +10,7 @@ import { sheetDb } from './db.ts';
 import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
+export { tidySheet } from './tidy.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
 
 function json(value: unknown): GasTextOutput {

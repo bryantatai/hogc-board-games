@@ -622,7 +622,7 @@ describe('speed: boot and the shared cache', () => {
 
   it('reads Games/Copies/Crew/Settings once, then serves them from the cache; writes drop the cached copy', () => {
     call('boot', {});
-    expect([...world.cache!.keys()].sort()).toEqual(['tab:v1:Copies', 'tab:v1:Crew', 'tab:v1:Games', 'tab:v1:Settings']);
+    expect([...world.cache!.keys()].sort()).toEqual(['tab:v2:Copies:0', 'tab:v2:Games:0', 'tab:v2:Settings:0']);
     // A hand edit in the Sheet is not seen while the cached copy lives…
     const copies = world.book.getSheetByName('Copies')!;
     const h = copies.values[0] as string[];
@@ -640,6 +640,118 @@ describe('speed: boot and the shared cache', () => {
     const h = copies.values[0] as string[];
     copies.values.find((r) => r[h.indexOf('code')] === 'CDN-B')![h.indexOf('status')] = 'Inactive';
     expect(write('loan.borrow', { code: 'CDN-B' })).toMatchObject({ ok: false, code: 'not_found' });
+  });
+});
+
+describe('tidySheet (built Code.gs)', () => {
+  type Jobs = { tidySheet(): string; sendQueued(): number };
+  it('styles every tab, adds the Guide and helper columns, cleans data, and stays out of the app columns', () => {
+    const copies = world.book.getSheetByName('Copies')!;
+    const ch = copies.values[0] as string[];
+    copies.values[1]![ch.indexOf('status')] = ' missing ';
+    copies.values[1]![ch.indexOf('code')] = copies.values[1]![ch.indexOf('code')]!.toString().toLowerCase() + ' ';
+    const msg = (app as unknown as Jobs).tidySheet();
+    expect(msg).toMatch(/^tidySheet v\d+: 10 tabs styled, \d+ cell\(s\) cleaned/);
+    expect(world.book.getSheetByName('Guide')!.values[0]![0]).toBe('HOGC Board Games: how this Sheet works');
+    expect(copies.values[1]![ch.indexOf('status')]).toBe('Missing');
+    const loans = world.book.getSheetByName('Loans')!;
+    expect(loans.frozenRows).toBe(1);
+    expect((loans.values[0] as string[]).slice(-3)).toEqual(['↳ game (auto)', '↳ borrower (auto)', '↳ CG (auto)']);
+    expect([...loans.formulas.values()][0]).toMatch(/^=\{"↳ game \(auto\)"; ARRAYFORMULA/);
+    expect(loans.hidden.has(TABS.Loans.indexOf('request_id') + 1)).toBe(true);
+    expect(loans.rules).toHaveLength(3);
+    expect(loans.protections.filter((p) => !p.removed)).toHaveLength(1);
+    expect(world.props.TIDY_VERSION).toBeTruthy();
+
+    // A borrow after tidying writes only the app columns: the helper formulas stay.
+    const before = [...loans.formulas.entries()];
+    expect(write('loan.borrow', { code: 'CDN-B' })).toMatchObject({ ok: true });
+    expect([...loans.formulas.entries()]).toEqual(before);
+    const added = loans.values.at(-1)!;
+    expect(added[TABS.Loans.indexOf('code')]).toBe('CDN-B');
+    expect(added.length).toBeLessThanOrEqual(TABS.Loans.length);
+
+    // Running it again replaces (not doubles) the header protection.
+    (app as unknown as Jobs).tidySheet();
+    expect(loans.protections.filter((p) => !p.removed)).toHaveLength(1);
+    expect((loans.values[0] as string[]).filter((h) => h.startsWith('↳'))).toHaveLength(3);
+  });
+
+  it('runs once by itself from the every-minute job', () => {
+    expect(world.props.TIDY_VERSION).toBeUndefined();
+    (app as unknown as Jobs).sendQueued();
+    expect(world.book.getSheetByName('Guide')).not.toBeNull();
+    const v = world.props.TIDY_VERSION;
+    world.book.sheets.delete('Guide');
+    (app as unknown as Jobs).sendQueued();
+    expect(world.book.getSheetByName('Guide')).toBeNull();
+    expect(world.props.TIDY_VERSION).toBe(v);
+  });
+});
+
+describe('bug sweep fixes (server)', () => {
+  it('crew edits reach rows typed by hand in lower case', () => {
+    const copies = world.book.getSheetByName('Copies')!;
+    const h = copies.values[0] as string[];
+    const row = copies.values.find((r) => r[h.indexOf('code')] === 'CDN-B')!;
+    row[h.indexOf('code')] = ' cdn-b';
+    expect(write('crew.shelf', { code: 'CDN-B', shelf: 'C2' }, { userId: CREW, requestId: 'r-tttttttttttttttttttt' })).toMatchObject({ ok: true });
+    expect(row[h.indexOf('shelf')]).toBe('C2');
+  });
+
+  it('an update that finds no row fails instead of saying Saved', () => {
+    write('crew.shelf', { code: 'CDN-B', shelf: 'C2' }, { userId: CREW, requestId: 'r-uuuuuuuuuuuuuuuuuuuu' });
+    const copies = world.book.getSheetByName('Copies')!;
+    const h = copies.values[0] as string[];
+    // The row disappears between the read and the write (deleted by hand): no silent "Saved".
+    const games = world.book.getSheetByName('Games')!;
+    const gh = games.values[0] as string[];
+    games.values = games.values.filter((r, i) => i === 0 || r[gh.indexOf('game_id')] !== 'CDN');
+    expect(write('crew.video', { gameId: 'CDN', which: 'hook', ok: false }, { userId: CREW, requestId: 'r-vvvvvvvvvvvvvvvvvvvv' })).toMatchObject({ ok: false });
+    expect(h.length).toBeGreaterThan(0);
+  });
+
+  it('a network failure marks queued messages "error: network", is not re-sent, and logs no token', () => {
+    const m = world.book.getSheetByName('Members')!;
+    const mh = m.values[0] as string[];
+    m.values[1]![mh.indexOf('write_access')] = 'allowed';
+    write('loan.borrow', { code: 'CDN-B' });
+    world.telegram = { sent: [] };
+    const services = fakeServices(world) as { UrlFetchApp: unknown };
+    void services;
+    const ctx = app as unknown as { UrlFetchApp: { fetchAll: () => never }; sendQueued(): number };
+    ctx.UrlFetchApp.fetchAll = () => {
+      throw new Error(`Address unavailable: https://api.telegram.org/bot${TEST_BOT_TOKEN}/sendMessage`);
+    };
+    ctx.sendQueued();
+    expect(rowsOf('Reminders')[0]!.result).toBe('error: network');
+    expect(world.logs.join('\n')).not.toContain(TEST_BOT_TOKEN);
+    expect(ctx.sendQueued()).toBe(0);
+  });
+
+  it('photos outside the app folder (or not images) are never served', () => {
+    world.drive.folders.set('elsewhere', { name: 'Private' });
+    world.drive.files.push({ id: 'secret-doc', folderId: 'elsewhere', name: 'tax.pdf', contentType: 'application/pdf', size: 3, bytes: [1, 2, 3] });
+    const games = world.book.getSheetByName('Games')!;
+    const gh = games.values[0] as string[];
+    games.values.find((r) => r[gh.indexOf('game_id')] === 'CDN')![gh.indexOf('box_photo_file_id')] = 'secret-doc';
+    expect(call('game.photo', { gameId: 'CDN' })).toMatchObject({ ok: false, code: 'error' });
+  });
+
+  it('removing someone from Crew takes effect at once (Crew is never cached)', () => {
+    expect(call('crew.dashboard', {}, CREW)).toMatchObject({ ok: true });
+    const crew = world.book.getSheetByName('Crew')!;
+    const h = crew.values[0] as string[];
+    crew.values.find((r) => r[h.indexOf('tg_id')] === CREW)![h.indexOf('active')] = false;
+    expect(call('crew.dashboard', {}, CREW)).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+
+  it('a cached tab is never served after a write bumped its version', () => {
+    call('browse', {});
+    write('crew.shelf', { code: 'CDN-B', shelf: 'D4' }, { userId: CREW, requestId: 'r-wwwwwwwwwwwwwwwwwwww' });
+    const stale = [...world.cache!.keys()].filter((k) => k.startsWith('tab:v2:Copies:0'));
+    expect(stale).toHaveLength(1); // the old entry may linger, but nothing reads version 0 any more
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { shelf: 'D4' } });
   });
 });
 
