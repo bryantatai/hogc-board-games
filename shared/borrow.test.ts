@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dispatch } from './actions.ts';
-import { MSG, borrow, cleanCg, loanIdFor, recordWriteAccess } from './borrow.ts';
+import { MSG, borrow, borrowMany, cleanCg, dueDay, itemRequestId, loanIdFor, recordWriteAccess } from './borrow.ts';
+import { compose, dayLabel, queued } from './messages.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { CopyRow, GameRow, LoanRow, MemberRow } from './rows.ts';
 import { memoryDb, type Tables } from './views.ts';
@@ -213,5 +214,47 @@ describe('dispatch: writes', () => {
     expect(locks).toBe(1);
     dispatch({ action: 'copy.get', initData: 'good', payload: { code: 'CDN-B' } }, deps(counted));
     expect(locks).toBe(1);
+  });
+});
+
+describe('return day and borrowing several', () => {
+  it('dueDay: blank = today, up to 7 days ahead, nothing in the past or junk', () => {
+    expect(dueDay(undefined, '2026-11-30', 7)).toBe('2026-11-30');
+    expect(dueDay('2026-12-07', '2026-11-30', 7)).toBe('2026-12-07');
+    expect(dueDay('2026-12-08', '2026-11-30', 7)).toBeNull();
+    expect(dueDay('2026-11-29', '2026-11-30', 7)).toBeNull();
+    expect(dueDay('2026-02-31', '2026-11-30', 400)).toBeNull();
+    expect(dueDay('tomorrow', '2026-11-30', 7)).toBeNull();
+    expect(dayLabel('2026-12-06')).toBe('Sun 6 Dec');
+  });
+
+  it('a chosen day is stored, said in the bot message, and checked against max_loan_days', () => {
+    const { t, db } = setup({ settings: [{ key: 'max_loan_days', value: '3' }] });
+    t.members[0]!.write_access = 'allowed';
+    expect(borrow(db, user('100'), RID, { code: 'CDN-B', dueOn: '2026-12-05' }, NOW)).toMatchObject({ ok: false, code: 'invalid', message: MSG.badDue });
+    const out = borrow(db, user('100'), RID, { code: 'CDN-B', dueOn: '2026-12-02' }, NOW);
+    expect(out).toMatchObject({ ok: true, result: { dueOn: '2026-12-02' } });
+    const m = compose(db, queued(t.loans[0]!.loan_id, 'borrowed', NOW));
+    expect('text' in m && m.text).toContain('back by Wed 2 Dec');
+  });
+
+  it('borrows several in one go; a taken one is reported, the rest go through', () => {
+    const { t, db } = setup({ loans: [{ loan_id: 'L-x', code: 'JNS-A', tg_id: '200', borrowed_at: '', due_on: '2026-11-30', returned_at: '', returned_by: '', check_result: '', flagged_at: '', resolved_by: '', resolved_at: '', by_crew: false, request_id: '' }] });
+    const out = borrowMany(db, user('100'), RID, { codes: ['cdn-b', 'JNS-A', 'CDN-B'] }, NOW);
+    expect(out).toMatchObject({ ok: true, many: { borrowed: [{ code: 'CDN-B' }], failed: [{ code: 'JNS-A', message: MSG.taken }] } });
+    expect(t.loans.filter((l) => l.tg_id === '100')).toHaveLength(1);
+    // the same request again: same answer, no new rows
+    expect(borrowMany(db, user('100'), RID, { codes: ['cdn-b', 'JNS-A'] }, NOW)).toEqual(out);
+    expect(t.loans.filter((l) => l.tg_id === '100')).toHaveLength(1);
+    expect(itemRequestId(RID, 1)).toMatch(/^r-[a-z2-7]{20}$/);
+  });
+
+  it('a first-timer joins once with the first game; limits and the welcome still apply', () => {
+    const { t, db } = setup({ copies: [copy('CDN-B'), copy('JNS-A'), copy('JNS-B'), copy('JNS-C'), copy('JNS-D')] });
+    expect(borrowMany(db, user('300'), RID, { codes: ['CDN-B', 'JNS-A'] }, NOW)).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(borrowMany(db, user('300'), RID, { codes: ['CDN-B', 'JNS-A', 'JNS-B', 'JNS-C'], join: { cg: 'BE5' } }, NOW)).toMatchObject({ ok: false, code: 'invalid' });
+    const out = borrowMany(db, user('300'), RID, { codes: ['CDN-B', 'JNS-A'], join: { cg: 'BE5' } }, NOW);
+    expect(out).toMatchObject({ ok: true, many: { borrowed: [{ code: 'CDN-B' }, { code: 'JNS-A' }], failed: [] } });
+    expect(t.members.filter((m) => m.tg_id === '300')).toHaveLength(1);
   });
 });

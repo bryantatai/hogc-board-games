@@ -1710,6 +1710,96 @@ section[id^='d-'] {
 .boxph .btn2.sm {
   width: auto;
 }
+.borrow-extras {
+  padding-top: 0;
+}
+.due {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.due-l {
+  font-weight: 800;
+  font-size: 15px;
+}
+.due-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.due-c {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 99px;
+  background: var(--card);
+  box-shadow: var(--sh);
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--text);
+  cursor: pointer;
+}
+.due-c[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--yellow);
+}
+.due-date {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.bag {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--vbig-bg);
+  border: 2px dashed var(--y-edge);
+}
+.bag-l {
+  font-weight: 800;
+}
+.bag-items {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bag-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+.bag-item .th {
+  width: 30px;
+  aspect-ratio: 3 / 4;
+  border-radius: 4px;
+  flex: none;
+}
+.bag-item span {
+  flex: 1;
+}
+.bag-x {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--card);
+}
+.also {
+  font-weight: 700;
+  font-size: 15px;
+  max-width: 300px;
+}
+.also.warn {
+  color: #6b4f00;
+}
 .vbtn {
   display: inline-flex;
   align-items: center;

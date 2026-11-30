@@ -7,6 +7,8 @@ import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { ScanPicture } from '../components/ScanPicture.tsx';
 import { VideoButton } from '../components/VideoButton.tsx';
+import { dayLabel } from '../../../shared/messages.ts';
+import { todaySgt } from './BagAndDue.tsx';
 import { MOODS, T, minutesText, playersText } from '../copy.ts';
 
 export const MOOD_ORDER = ['fast', 'party', 'brainy', 'liars', 'talk', 'mystery'] as const;
@@ -50,7 +52,15 @@ export function TabBar({
   );
 }
 
-function DueChip({ overdueDays }: { overdueDays: number }) {
+function DueChip({ overdueDays, dueOn }: { overdueDays: number; dueOn?: string }) {
+  if (overdueDays === 0 && dueOn && dueOn > todaySgt()) {
+    return (
+      <span class="st st-warn">
+        <span aria-hidden="true">📅</span>
+        {T.dueBy(dayLabel(dueOn))}
+      </span>
+    );
+  }
   return overdueDays > 0 ? (
     <span class="st st-crit">
       <span aria-hidden="true">⚠️</span>
@@ -107,7 +117,7 @@ export function MyGamesScreen({
                 <b>
                   {l.title} <span class="mono">{l.code}</span>
                 </b>
-                <DueChip overdueDays={l.overdueDays} />
+                <DueChip overdueDays={l.overdueDays} dueOn={l.dueOn} />
               </div>
             </div>
             <div class="my-acts">

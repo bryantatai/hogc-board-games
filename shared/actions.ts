@@ -2,7 +2,7 @@
 // so the mock behaves like the real thing. Authentication is passed in: the backend checks the initData hash;
 // the mock reads the user without checking.
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
-import { borrow, recordWriteAccess } from './borrow.ts';
+import { borrow, borrowMany, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
 import { addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
@@ -59,14 +59,34 @@ export const ACTIONS: ActionTable = {
     access: 'write',
     parse: (p) => {
       if (!isObject(p) || typeof p.code !== 'string' || p.code.length > 40) return null;
-      if (p.join === undefined) return { code: p.code };
+      if (p.dueOn !== undefined && (typeof p.dueOn !== 'string' || p.dueOn.length > 10)) return null;
+      const due = typeof p.dueOn === 'string' && p.dueOn ? { dueOn: p.dueOn } : {};
+      if (p.join === undefined) return { code: p.code, ...due };
       if (!isObject(p.join) || typeof p.join.cg !== 'string' || p.join.cg.length > 60) return null;
-      return { code: p.code, join: { cg: p.join.cg } };
+      return { code: p.code, join: { cg: p.join.cg }, ...due };
     },
     run: ({ db, user, requestId, now }, payload) => {
       const out = borrow(db, user, requestId, payload, now);
       if (!out.ok) throw new ActionError(out.code, out.message);
       return out.result;
+    },
+  },
+  'loan.borrowMany': {
+    access: 'write',
+    parse: (p) => {
+      if (!isObject(p) || !Array.isArray(p.codes) || p.codes.length > 10 || !p.codes.every((c) => typeof c === 'string' && c.length <= 40)) return null;
+      if (p.dueOn !== undefined && (typeof p.dueOn !== 'string' || p.dueOn.length > 10)) return null;
+      if (p.join !== undefined && (!isObject(p.join) || typeof p.join.cg !== 'string' || p.join.cg.length > 60)) return null;
+      return {
+        codes: p.codes as string[],
+        ...(typeof p.dueOn === 'string' && p.dueOn ? { dueOn: p.dueOn } : {}),
+        ...(isObject(p.join) ? { join: { cg: String(p.join.cg) } } : {}),
+      };
+    },
+    run: ({ db, user, requestId, now }, payload) => {
+      const out = borrowMany(db, user, requestId, payload, now);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return 'many' in out ? out.many : { borrowed: [out.result], failed: [] };
     },
   },
   'loan.return': {

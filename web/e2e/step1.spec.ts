@@ -45,7 +45,7 @@ test('copy screen (light): a free copy from its sticker', async ({ page }, info)
   await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   await expect(page.getByText('Available · 1 of 1')).toBeVisible();
   await expect(page.getByText('Shelf ?')).toBeVisible();
-  await expect(page.getByText('End of day')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Tonight/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('img', { name: 'Codenames box' })).toBeVisible();
   await expect(mainButton(page)).toHaveText('Borrow');
   await expect(mainButton(page)).not.toHaveAttribute('aria-disabled', 'true');

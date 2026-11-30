@@ -72,6 +72,20 @@ export interface JoinPayload {
 export interface BorrowPayload {
   code: string;
   join?: JoinPayload;
+  /** "YYYY-MM-DD": back by the end of this day. Blank = today. Up to Settings max_loan_days ahead. */
+  dueOn?: string;
+}
+
+export interface BorrowManyPayload {
+  codes: string[];
+  join?: JoinPayload;
+  dueOn?: string;
+}
+
+/** One line per game: borrowed, or why not (e.g. just taken). */
+export interface BorrowManyResult {
+  borrowed: BorrowResult[];
+  failed: { code: string; message: string }[];
 }
 
 export interface BorrowResult {
@@ -126,6 +140,7 @@ export interface ActionMap {
   session: { payload: Record<string, never>; data: SessionData };
   'copy.get': { payload: { code: string }; data: CopyView };
   'loan.borrow': { payload: BorrowPayload; data: BorrowResult };
+  'loan.borrowMany': { payload: BorrowManyPayload; data: BorrowManyResult };
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   browse: { payload: Record<string, never>; data: Browse };
   boot: { payload: { code?: string }; data: BootData };

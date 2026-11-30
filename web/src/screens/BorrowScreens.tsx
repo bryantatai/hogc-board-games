@@ -4,6 +4,7 @@ import type { BorrowResult, CopyView } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { VideoButton } from '../components/VideoButton.tsx';
+import { dueText, todaySgt } from './BagAndDue.tsx';
 import { T } from '../copy.ts';
 
 export interface WelcomeForm {
@@ -155,18 +156,22 @@ function Confetti({ n = 38 }: { n?: number }) {
 }
 
 export function BorrowedScreen({
-  result,
+  results,
+  failed,
   reminder,
   onDone,
   onOpenVideo,
   onMoment,
 }: {
-  result: BorrowResult;
+  results: BorrowResult[];
+  failed: { code: string; title: string; message: string }[];
   reminder: boolean;
   onDone: () => void;
   onOpenVideo: (url: string) => void;
   onMoment: () => void;
 }) {
+  const result = results[0]!;
+  const more = results.slice(1);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -185,8 +190,14 @@ export function BorrowedScreen({
         </h1>
         <span class="due-big">
           <span aria-hidden="true">🌙</span>
-          {T.endOfDay}
+          {result.dueOn && result.dueOn !== todaySgt() ? T.dueBy(dueText(result.dueOn)) : T.endOfDay}
         </span>
+        {more.length > 0 && <span class="also">{T.alsoBorrowed(more.map((m) => m.title).join(', '))}</span>}
+        {failed.length > 0 && (
+          <span class="also warn" role="status">
+            {T.notBorrowed(failed.map((f) => `${f.title} (${f.message.replace(/\.$/, '')})`).join(', '))}
+          </span>
+        )}
         {reminder && (
           <span class="remind">
             <span class="bi">

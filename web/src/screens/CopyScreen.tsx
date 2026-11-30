@@ -74,11 +74,6 @@ export function CopyScreen({ copy, onOpenVideo }: { copy: CopyView; onOpenVideo:
           </span>
           {T.shelf} <span class="code">{copy.shelf}</span>
         </span>
-        {copy.status === 'free' && (
-          <span class="chip">
-            <span aria-hidden="true">🌙</span> {T.endOfDay}
-          </span>
-        )}
       </div>
       {(copy.hook || copy.howto) && (
         <div class="row">

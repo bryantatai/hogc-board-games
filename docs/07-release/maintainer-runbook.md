@@ -42,6 +42,9 @@ Anyone can return it by scanning.
 **Moments.** Members share a photo + caption of a game night; it waits under Crew dashboard → Moments to approve.
 Approve (shows on the game page, initials only) or Hide (photo deleted overnight).
 
+**Borrowing limits.** Settings rows (add if missing): `max_games_per_borrow` (default 3) and `max_loan_days` (how far ahead
+people may pick a return day; default 7).
+
 **Featured games.** Settings tab: add a row `featured` with game ids, e.g. `CDN, TTB, AVL` (crew picks, in order).
 Leave it out to feature the most borrowed games.
 

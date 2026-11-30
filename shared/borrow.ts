@@ -19,6 +19,8 @@ export const MSG = {
   taken: 'Just taken. Try another copy.',
   missing: 'This copy is missing. Ask the Helpdesk.',
   checking: 'Crew is checking this copy. Try another.',
+  badDue: 'Pick a return day from today on.',
+  tooMany: (n: number) => `Up to ${n} games at a time.`,
 } as const;
 
 /** "be 5" → "BE 5". Letters, digits, spaces and - / & only, 1–20 characters; anything else → null. */
@@ -41,8 +43,30 @@ function resultOf(db: WriteDb, loan: LoanRow, writeAccess: WriteAccess): BorrowR
   return { loanId: loan.loan_id, code: copy.code, title: game.title, gameId: game.game_id, dueOn: loan.due_on, writeAccess, ...(howto ? { howto } : {}) };
 }
 
+export const DEFAULT_MAX_LOAN_DAYS = 7;
+export const DEFAULT_MAX_GAMES = 3;
+
+/** A whole-number Settings value, or the fallback. */
+function settingNumber(db: WriteDb, key: string, fallback: number, max: number): number {
+  const n = Number(setting(db, key));
+  return setting(db, key) !== '' && Number.isInteger(n) && n >= 0 && n <= max ? n : fallback;
+}
+
+export const maxLoanDays = (db: WriteDb) => settingNumber(db, 'max_loan_days', DEFAULT_MAX_LOAN_DAYS, 60);
+export const maxGames = (db: WriteDb) => settingNumber(db, 'max_games_per_borrow', DEFAULT_MAX_GAMES, 10);
+
+/** The return day: blank = today; otherwise a real date from today to today + max days (Singapore). */
+export function dueDay(dueOn: string | undefined, today: string, maxDays: number): string | null {
+  if (!dueOn) return today;
+  if (!/^\d{4}-\d\d-\d\d$/.test(dueOn) || Number.isNaN(Date.parse(`${dueOn}T00:00:00Z`))) return null;
+  const last = new Date(Date.parse(`${today}T00:00:00Z`) + maxDays * 86_400_000).toISOString().slice(0, 10);
+  return dueOn >= today && dueOn <= last ? dueOn : null;
+}
+
 export function borrow(db: WriteDb, user: TelegramUser, requestId: string, payload: BorrowPayload, now: Date): BorrowOutcome {
   const me = user.id;
+  const due = dueDay(payload.dueOn, sgtDate(now), maxLoanDays(db));
+  if (due === null) return { ok: false, code: 'invalid', message: MSG.badDue };
   let member = db.members().find((m) => m.tg_id === me);
 
   const repeat = db.loans().find((l) => l.request_id === requestId && l.tg_id === me);
@@ -101,7 +125,7 @@ export function borrow(db: WriteDb, user: TelegramUser, requestId: string, paylo
     code: copy.code,
     tg_id: me,
     borrowed_at: sgtIso(now),
-    due_on: sgtDate(now),
+    due_on: due,
     returned_at: '',
     returned_by: '',
     check_result: '',
@@ -123,4 +147,34 @@ export function recordWriteAccess(db: WriteDb, user: TelegramUser, allowed: bool
   const value: WriteAccess = allowed || user.allowsWriteToPm ? 'allowed' : 'denied';
   if (member.write_access !== value) db.setWriteAccess(user.id, value);
   return value;
+}
+
+/** A request id per game in a multi-borrow, so each one is still idempotent ("r-" + 19 chars + the game's slot). */
+export function itemRequestId(requestId: string, i: number): string {
+  return requestId.slice(0, -1) + 'abcdefghijklmnopqrstuvwxyz234567'[i % 32];
+}
+
+/**
+ * Several games in one go (same lock). The first-time join happens with the first game; a game that can't be borrowed
+ * (just taken, missing…) is reported and the others still go through.
+ */
+export function borrowMany(
+  db: WriteDb,
+  user: TelegramUser,
+  requestId: string,
+  payload: { codes: string[]; join?: { cg: string }; dueOn?: string },
+  now: Date,
+): BorrowOutcome | { ok: true; many: { borrowed: BorrowResult[]; failed: { code: string; message: string }[] } } {
+  const codes = [...new Set(payload.codes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
+  const limit = maxGames(db);
+  if (codes.length === 0 || codes.length > limit) return { ok: false, code: 'invalid', message: MSG.tooMany(limit) };
+  const borrowed: BorrowResult[] = [];
+  const failed: { code: string; message: string }[] = [];
+  for (const [i, code] of codes.entries()) {
+    const out = borrow(db, user, itemRequestId(requestId, i), { code, dueOn: payload.dueOn, ...(payload.join ? { join: payload.join } : {}) }, now);
+    if (out.ok) borrowed.push(out.result);
+    else if (out.code === 'forbidden' || out.code === 'invalid') return out; // needs the welcome, a CG, or a valid day: nothing to report per game
+    else failed.push({ code, message: out.message });
+  }
+  return { ok: true, many: { borrowed, failed } };
 }

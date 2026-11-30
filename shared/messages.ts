@@ -59,8 +59,10 @@ export function compose(db: ReadDb, row: ReminderRow): Outgoing | { skip: string
   const shelf = copy?.shelf && copy.shelf !== '?' ? ` (shelf ${copy.shelf})` : '';
   const out = (text: string, button?: Outgoing['button']): Outgoing => ({ chatId: loan.tg_id, text, ...(button ? { button } : {}) });
   switch (row.kind) {
-    case 'borrowed':
-      return out(`🎲 You borrowed ${title} (${loan.code}) · back by end of day. Have fun!`);
+    case 'borrowed': {
+      const sameDay = !loan.due_on || !loan.borrowed_at || loan.borrowed_at.slice(0, 10) === loan.due_on;
+      return out(`🎲 You borrowed ${title} (${loan.code}) · back by ${sameDay ? 'end of day' : dayLabel(loan.due_on)}. Have fun!`);
+    }
     case 'due_tonight':
       if (!isOpenLoan(loan)) return { skip: 'already returned' };
       return out(`🌙 ${title} is due back tonight. Bring it to the Helpdesk and scan it to return.`, returnNow);
@@ -102,4 +104,14 @@ export function sendMessageBody(m: Outgoing): Record<string, unknown> {
     disable_web_page_preview: true,
     ...(m.button ? { reply_markup: { inline_keyboard: [[{ text: m.button.text, url: m.button.url }]] } } : {}),
   };
+}
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-12-06" → "Sat 6 Dec". */
+export function dayLabel(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return ymd;
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }

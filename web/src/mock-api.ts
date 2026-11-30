@@ -93,8 +93,9 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
   let raced = false;
   return async (body) => {
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
-    const req = JSON.parse(body) as { action?: string; payload?: { code?: string } };
-    if (opts.raceCode && !raced && req.action === 'loan.borrow' && req.payload?.code?.toUpperCase() === opts.raceCode.toUpperCase()) {
+    const req = JSON.parse(body) as { action?: string; payload?: { code?: string; codes?: string[] } };
+    const asked = [req.payload?.code, ...(req.payload?.codes ?? [])].filter(Boolean).map((c) => c!.toUpperCase());
+    if (opts.raceCode && !raced && (req.action === 'loan.borrow' || req.action === 'loan.borrowMany') && asked.includes(opts.raceCode.toUpperCase())) {
       raced = true;
       const at = sgtIso();
       tables.loans.push({

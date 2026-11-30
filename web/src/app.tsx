@@ -14,6 +14,7 @@ import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/Borro
 import { CopyScreen } from './screens/CopyScreen.tsx';
 import { DashboardScreen } from './screens/DashboardScreen.tsx';
 import { MomentPost, MomentsStrip, type MomentForm } from './screens/MomentScreens.tsx';
+import { BagStrip, DuePicker, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
 import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
@@ -25,10 +26,12 @@ type From = 'start' | 'scan';
 
 /** A borrow that was sent: kept so "Check again" re-sends the same request id (the server answers it once). */
 interface Pending {
-  copy: CopyView;
+  /** The games to borrow together (one or more). */
+  copies: CopyView[];
   join?: JoinPayload;
   requestId: string;
   from: From;
+  dueOn: string;
 }
 
 /** A return in progress: which copy, whose loan, the photo and the typed grams. */
@@ -48,7 +51,7 @@ export type View =
   | { name: 'loading'; code: string; slow: boolean; from: From }
   | { name: 'copy'; copy: CopyView; from: From }
   | { name: 'welcome'; copy: CopyView; from: From }
-  | { name: 'borrowed'; result: BorrowResult }
+  | { name: 'borrowed'; results: BorrowResult[]; failed: { code: string; title: string; message: string }[] }
   | { name: 'taken'; message: string; from: From }
   | { name: 'unconfirmed'; retry: () => void; from: From }
   | { name: 'return'; ret: Ret }
@@ -85,6 +88,9 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   const [writeAccess, setWriteAccess] = useState<WriteAccess>(tg.launch.allowsWriteToPm ? 'allowed' : 'unknown');
   const [form, setForm] = useState<WelcomeForm>(EMPTY_FORM);
   const [saving, setSaving] = useState<'busy' | 'slow' | null>(null);
+  // Several games at once, and the return day (default: tonight).
+  const [bag, setBag] = useState<CopyView[]>([]);
+  const [dueOn, setDueOn] = useState(todaySgt);
   const latest = useRef(0);
   const asked = useRef(false);
   // My games and Find show the last visit's data at once (this phone, this person), then refresh.
@@ -200,9 +206,11 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       if (!api) return;
       const ticket = ++latest.current;
       const current = () => latest.current === ticket;
-      const { copy, join, requestId, from } = pending;
+      const { copies, join, requestId, from } = pending;
+      const copy = copies[copies.length - 1]!;
+      const payload = { codes: copies.map((c) => c.code), ...(pending.dueOn !== todaySgt() ? { dueOn: pending.dueOn } : {}), ...(join ? { join } : {}) };
       setSaving('busy');
-      void trackPhases(api.call('loan.borrow', join ? { code: copy.code, join } : { code: copy.code }, requestId), (phase) => {
+      void trackPhases(api.call('loan.borrowMany', payload, requestId), (phase) => {
         if (!current()) return;
         if (phase === 'slow') setSaving('slow');
         if (phase === 'stuck') {
@@ -212,13 +220,21 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       }).then((r) => {
         if (!current()) return;
         setSaving(null);
-        if (r.kind === 'ok') {
-          tg.haptic.notify('success');
+        const titleOf = (code: string) => copies.find((c) => c.code === code)?.title ?? code;
+        if (r.kind === 'ok' && r.data.borrowed.length === 0) {
+          // Nothing could be borrowed (e.g. the one game was just taken): same screen as before.
+          tg.haptic.notify('warning');
+          setView({ name: 'taken', message: r.data.failed[0]?.message ?? '', from });
+        } else if (r.kind === 'ok') {
+          const first = r.data.borrowed[0]!;
+          tg.haptic.notify(r.data.failed.length ? 'warning' : 'success');
           setMember(true);
           setForm(EMPTY_FORM);
-          setWriteAccess(r.data.writeAccess);
-          setView({ name: 'borrowed', result: r.data });
-          askForReminders(r.data.writeAccess);
+          setBag([]);
+          setDueOn(todaySgt());
+          setWriteAccess(first.writeAccess);
+          setView({ name: 'borrowed', results: r.data.borrowed, failed: r.data.failed.map((f) => ({ ...f, title: titleOf(f.code) })) });
+          askForReminders(first.writeAccess);
         } else if (r.kind === 'conflict') {
           tg.haptic.notify('warning');
           setView({ name: 'taken', message: r.message, from });
@@ -323,6 +339,18 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     });
   };
 
+  const addToBag = (copy: CopyView) => {
+    setBag((b) => (b.some((c) => c.code === copy.code) || b.length >= MAX_BAG ? b : [...b, copy]));
+    tg.haptic.impact('light');
+    scan();
+  };
+  const removeFromBag = (code: string) => setBag((b) => b.filter((c) => c.code !== code));
+  const borrowBag = (from: From) => {
+    if (bag.length === 0) return;
+    if (member === false) setView({ name: 'welcome', copy: bag[bag.length - 1]!, from });
+    else borrow({ copies: bag, requestId: makeRequestId(), from, dueOn });
+  };
+
   const startReturn = (ret: Ret, photo: Shrunk) => setView({ name: 'photo', ret: { ...ret, photo } });
 
   const scanRef = useRef<() => void>(() => {});
@@ -396,15 +424,18 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
 
   let main: MainButtonOptions | null = null;
   if (view.name === 'spot' && tg.canScan()) main = { text: T.scanToBorrow, onClick: scan };
+  // What one tap of Borrow takes: the bag plus the copy on screen (if it isn't in the bag already).
+  const withBag = (copy: CopyView) => [...bag.filter((c) => c.code !== copy.code), copy];
   if (view.name === 'copy' && view.copy.status === 'free') {
     const { copy, from } = view;
+    const n = withBag(copy).length;
     main = saving
-      ? savingButton(T.borrow)
+      ? savingButton(n > 1 ? T.borrowN(n) : T.borrow)
       : {
-          text: T.borrow,
+          text: n > 1 ? T.borrowN(n) : T.borrow,
           onClick: () => {
             if (member === false) setView({ name: 'welcome', copy, from });
-            else borrow({ copy, requestId: makeRequestId(), from });
+            else borrow({ copies: withBag(copy), requestId: makeRequestId(), from, dueOn });
           },
         };
   }
@@ -416,7 +447,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       : {
           text: T.borrow,
           active: form.agree && cg !== null,
-          onClick: () => cg && borrow({ copy, join: { cg }, requestId: makeRequestId(), from }),
+          onClick: () => cg && borrow({ copies: withBag(copy), join: { cg }, requestId: makeRequestId(), from, dueOn }),
         };
   }
   if (view.name === 'unconfirmed') {
@@ -518,6 +549,11 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       }
     >
       {view.name === 'outside' && <OutsideScreen startParam={view.startParam} />}
+      {view.name === 'home' && bag.length > 0 && (
+        <div class="pad borrow-extras">
+          <BagStrip bag={bag} onRemove={removeFromBag} onBorrowBag={() => borrowBag('start')} />
+        </div>
+      )}
       {view.name === 'home' && (
         <MyGamesScreen
           mine={browse?.mine ?? []}
@@ -551,6 +587,18 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       {view.name === 'dashboard' && api && <DashboardScreen api={api} userId={tg.launch.userId} onOpenVideo={openVideo} />}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} />}
       {view.name === 'copy' && <CopyScreen copy={view.copy} onOpenVideo={openVideo} />}
+      {view.name === 'copy' && (
+        <div class="pad borrow-extras">
+          <BagStrip bag={bag.filter((c) => c.code !== view.copy.code)} onRemove={removeFromBag} onBorrowBag={view.copy.status === 'free' ? undefined : () => borrowBag(view.from)} />
+          {view.copy.status === 'free' && <DuePicker value={dueOn} onChange={setDueOn} />}
+          {view.copy.status === 'free' && tg.canScan() && withBag(view.copy).length < MAX_BAG && (
+            <button type="button" class="btn2" onClick={() => view.name === 'copy' && addToBag(view.copy)}>
+              ＋ {T.addAnother}
+            </button>
+          )}
+          {view.copy.status === 'free' && withBag(view.copy).length >= MAX_BAG && <p class="hint left">{T.bagFull(MAX_BAG)}</p>}
+        </div>
+      )}
       {view.name === 'copy' && api && (
         <div class="pad moments-pad">
           <MomentsStrip api={api} gameId={view.copy.gameId} title={view.copy.title} />
@@ -614,12 +662,18 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           onChange={(next) => setForm((f) => ({ ...f, ...next }))}
         />
       )}
+      {view.name === 'welcome' && (
+        <div class="pad borrow-extras">
+          <DuePicker value={dueOn} onChange={setDueOn} />
+        </div>
+      )}
       {view.name === 'borrowed' && <BorrowedScreen
-          result={view.result}
+          results={view.results}
+          failed={view.failed}
           reminder={writeAccess === 'allowed'}
           onDone={goHome}
           onOpenVideo={openVideo}
-          onMoment={() => view.name === 'borrowed' && openMoment(view.result.code, view.result.title)}
+          onMoment={() => view.name === 'borrowed' && openMoment(view.results[0]!.code, view.results[0]!.title)}
         />}
       {view.name === 'taken' &&
         (view.message === MSG.missing ? (

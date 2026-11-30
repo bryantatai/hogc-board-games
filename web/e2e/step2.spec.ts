@@ -143,3 +143,38 @@ test('a copy opened from a sticker has Back, which goes home', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
   await expect(page.getByRole('button', { name: '‹ Back' })).toBeHidden();
 });
+
+test("borrow two games in one go, back on a chosen day", async ({ page }, info) => {
+  await page.goto("?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/SPL-A#tgWebAppStartParam=c_CDN-B");
+  await expect(page.getByRole("heading", { name: "Codenames", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Tonight/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Add another game/ }).click();
+  await expect(page.getByRole("heading", { name: "Splendor" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "In your bag · 1" })).toContainText("Codenames");
+  await expect(mainButton(page)).toHaveText("Borrow 2 games");
+  await page.getByRole("button", { name: /^Tomorrow/ }).click();
+  await shot(page, "bag", info);
+  await mainButton(page).click();
+  await expect(page.getByRole("heading", { name: "Have fun!" })).toBeVisible();
+  await expect(page.locator('.due-big')).toHaveText(/Due [A-Z][a-z]{2} \d+ [A-Z][a-z]{2}/);
+  await expect(page.getByText("Also: Splendor")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator(".mycard")).toHaveCount(3);
+  await expect(page.locator('.mycard .st-warn', { hasText: /Due [A-Z][a-z]{2} \d+/ })).toHaveCount(2);
+});
+
+test("a bag game taken meanwhile is reported; the others are borrowed", async ({ page }) => {
+  await page.goto("?mock=1&race=CDN-B&scan=https://bryantatai.github.io/hogc-board-games/c/SPL-A#tgWebAppStartParam=c_CDN-B");
+  await page.getByRole("button", { name: /Add another game/ }).click();
+  await expect(mainButton(page)).toHaveText("Borrow 2 games");
+  await mainButton(page).click();
+  await expect(page.getByRole("heading", { name: "Have fun!" })).toBeVisible();
+  await expect(page.getByText(/Not borrowed: Codenames/)).toBeVisible();
+});
+
+test("remove a game from the bag", async ({ page }) => {
+  await page.goto("?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/SPL-A#tgWebAppStartParam=c_CDN-B");
+  await page.getByRole("button", { name: /Add another game/ }).click();
+  await page.getByRole("button", { name: "Remove Codenames" }).click();
+  await expect(mainButton(page)).toHaveText("Borrow");
+});
