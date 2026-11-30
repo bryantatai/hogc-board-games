@@ -123,14 +123,19 @@ export function MyGamesScreen({
             </button>
           </article>
         ))}
-        {mine.length === 0 && !loading && (
+        {/* Shown at once (not after the server answers): scanning is the next step either way. */}
+        {mine.length === 0 && (
           <div class="verdict home-empty">
             <ScanPicture />
             <h2>{T.homeTitle}</h2>
             <p class="hint">{canScan ? T.homeHintCamera : T.homeHintNoScanner}</p>
+            {loading && (
+              <p class="checking" role="status">
+                <span class="spin-sm" aria-hidden="true" /> {T.checkingGames}
+              </p>
+            )}
           </div>
         )}
-        {mine.length === 0 && loading && <span class="sk sk-card" />}
         {onDashboard && (
           <button type="button" class="btn2" onClick={onDashboard}>
             📊 {T.crewDashboard}

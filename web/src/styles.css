@@ -1969,6 +1969,14 @@ section[id^='d-'] {
   line-height: 1;
   text-transform: uppercase;
 }
+.checking {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
 .home-body > .btn2 {
   align-self: center;
 }

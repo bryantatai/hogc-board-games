@@ -311,3 +311,10 @@ test('moments: share one from My games; approved ones show on the game page; cre
   await review.getByRole('button', { name: /Approve/ }).click();
   await expect(review.getByText('Approved')).toBeVisible();
 });
+
+test("home: Scan a sticker to borrow shows at once while My games is still loading", async ({ page }) => {
+  await page.goto("?mock=1&as=new&delay=3000");
+  await expect(page.getByRole("heading", { name: "Scan a sticker to borrow" })).toBeVisible({ timeout: 1500 });
+  await expect(page.getByText("Checking your games…")).toBeVisible();
+  await expect(page.getByText("Checking your games…")).toBeHidden({ timeout: 6000 });
+});

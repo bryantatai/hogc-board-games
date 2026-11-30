@@ -207,6 +207,7 @@ export const T = {
   stickerCode: (code: string) => `Sticker ${code}`,
 
   homeTitle: 'Scan a sticker to borrow',
+  checkingGames: 'Checking your games…',
   homeHintCamera: 'Or point your phone camera at the sticker.',
   homeHintNoScanner: 'Point your phone camera at the sticker.',
   scan: 'Scan a sticker',
