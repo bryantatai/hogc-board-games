@@ -101,7 +101,7 @@ export interface FakeWorld {
   logs: string[];
   drive: {
     folders: Map<string, { name: string }>;
-    files: { id: string; folderId: string; name: string; contentType: string; size: number }[];
+    files: { id: string; folderId: string; name: string; contentType: string; size: number; bytes?: number[] }[];
   };
 }
 
@@ -125,7 +125,7 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       getId: () => id,
       createFile: (blob: { name: string; contentType: string; size: number; getBytes(): number[] }) => {
         const fileId = `file-${world.drive.files.length + 1}`;
-        world.drive.files.push({ id: fileId, folderId: id, name: blob.name, contentType: blob.contentType, size: blob.size });
+        world.drive.files.push({ id: fileId, folderId: id, name: blob.name, contentType: blob.contentType, size: blob.size, bytes: blob.getBytes() });
         return { getId: () => fileId };
       },
     };
@@ -156,6 +156,7 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
         return { getBytes: () => toSigned(bytes), contentType, name, size: bytes.length };
       },
       base64Decode: (s: string) => toSigned(Buffer.from(s, 'base64')),
+      base64Encode: (bytes: number[]) => toBuffer(bytes).toString('base64'),
       computeHmacSha256Signature: (value: number[] | string, key: number[] | string) =>
         toSigned(createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest()),
       getUuid: () => randomUUID(),
@@ -186,6 +187,11 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
     ContentService: { createTextOutput: textOutput, MimeType: { JSON: 'JSON', TEXT: 'TEXT' } },
     DriveApp: {
       createFolder: (name: string) => folderOf(`folder-${world.drive.folders.size + 1}`, name),
+      getFileById: (id: string) => {
+        const f = world.drive.files.find((x) => x.id === id);
+        if (!f) throw new Error(`No item with the given ID could be found (${id}).`);
+        return { getId: () => id, getBlob: () => ({ getBytes: () => f.bytes ?? [] }) };
+      },
       getFolderById: (id: string) => {
         const f = world.drive.folders.get(id);
         if (!f) throw new Error(`No item with the given ID could be found (${id}).`);

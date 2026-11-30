@@ -7,7 +7,7 @@ import { toSettingRow } from '../../shared/rows.ts';
 import { authenticate } from './auth.ts';
 import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
-import { photoFolder, savePhoto } from './photos.ts';
+import { photoFolder, readPhoto, savePhoto } from './photos.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
 
 function json(value: unknown): GasTextOutput {
@@ -44,7 +44,7 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
       return json(fail('invalid', 'Bad request.'));
     }
     const result = dispatch(body, {
-      db: sheetDb(() => openBook(cfg.sheetId), savePhoto),
+      db: sheetDb(() => openBook(cfg.sheetId), { savePhoto, readPhoto }),
       authenticate: (initData, maxAgeSec) => authenticate(initData, maxAgeSec, cfg.botToken),
     });
     return json(result);

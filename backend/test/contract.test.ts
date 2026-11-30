@@ -340,7 +340,7 @@ describe('doPost: loan.return', () => {
     expect(res).toMatchObject({ ok: true, data: { verdict: 'ok', code: 'JNS-A', forSomeoneElse: false, triesLeft: 0 } });
     expect(JSON.stringify(res)).not.toContain(String(expectedOf('JNS-A')));
     expect(rowsOf('Loans').find((l) => l.loan_id === 'L-2')).toMatchObject({ returned_by: String(ME), check_result: 'ok' });
-    expect(world.drive.files).toEqual([{ id: 'file-1', folderId: 'folder-1', name: 'L-2-1.jpg', contentType: 'image/jpeg', size: 303 }]);
+    expect(world.drive.files).toEqual([expect.objectContaining({ id: 'file-1', folderId: 'folder-1', name: 'L-2-1.jpg', contentType: 'image/jpeg', size: 303 })]);
     expect(world.props.DRIVE_FOLDER_ID).toBe('folder-1');
     expect(rowsOf('ReturnAttempts')).toEqual([
       expect.objectContaining({ loan_id: 'L-2', attempt: 1, photo_file_id: 'file-1', verdict: 'ok', request_id: 'r-eeeeeeeeeeeeeeeeeeee' }),
@@ -384,6 +384,33 @@ describe('doPost: loan.return', () => {
     expect(write('loan.return', { code: 'JNS-A', typedG: 300, photo: 'iVBOR' + 'A'.repeat(400) })).toMatchObject({ ok: false, code: 'invalid' });
     expect(world.drive.files).toHaveLength(0);
     expect(rowsOf('ReturnAttempts')).toHaveLength(0);
+  });
+});
+
+describe('doPost: crew.resolve and crew.photo', () => {
+  function flagJnsA(): string {
+    const off = expectedOf('JNS-A') + 60;
+    write('loan.return', { code: 'JNS-A', typedG: off, photo: PHOTO }, { requestId: 'r-iiiiiiiiiiiiiiiiiiii' });
+    write('loan.return', { code: 'JNS-A', typedG: off, photo: PHOTO }, { requestId: 'r-jjjjjjjjjjjjjjjjjjjj' });
+    return rowsOf('ReturnAttempts')[0]!.photo_file_id as string;
+  }
+
+  it('members are refused; crew get the photo bytes back from Drive', () => {
+    const fileId = flagJnsA();
+    expect(write('crew.resolve', { loanId: 'L-2', outcome: 'ok' })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(call('crew.photo', { fileId })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(call('crew.photo', { fileId }, CREW)).toEqual({ ok: true, data: { base64: PHOTO } });
+  });
+
+  it('Pieces missing: Loans resolved, Copies row Missing, a StatusEvents row', () => {
+    flagJnsA();
+    expect(write('crew.resolve', { loanId: 'L-2', outcome: 'missing' }, { userId: CREW, requestId: 'r-kkkkkkkkkkkkkkkkkkkk' })).toEqual({
+      ok: true,
+      data: { loanId: 'L-2', outcome: 'missing' },
+    });
+    expect(rowsOf('Loans').find((l) => l.loan_id === 'L-2')).toMatchObject({ check_result: 'missing', resolved_by: String(CREW) });
+    expect(rowsOf('Copies').find((c) => c.code === 'JNS-A')).toMatchObject({ status: 'Missing', status_reason: 'Pieces missing (return check)' });
+    expect(rowsOf('StatusEvents')).toEqual([expect.objectContaining({ code: 'JNS-A', from: 'Active', to: 'Missing', by: String(CREW) })]);
   });
 });
 

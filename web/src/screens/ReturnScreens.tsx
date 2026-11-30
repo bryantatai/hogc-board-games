@@ -214,7 +214,9 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
       <h1 class="h-anton">{forThem ? T.returnForThem : T.returnTitle}</h1>
       <div class="loan-flat">
         <Cover title={copy.title} gameId={copy.gameId} class="th" />
-        <b>{copy.title}</b>
+        <b>
+          {copy.title} <span class="mono">{copy.code}</span>
+        </b>
         {forThem && copy.outWithInitials && <span class="chip">{T.outWith(copy.outWithInitials)}</span>}
       </div>
       <ol class="steps" aria-label={T.threeSteps}>

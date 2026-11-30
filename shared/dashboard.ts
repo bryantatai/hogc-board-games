@@ -20,6 +20,7 @@ export interface DashLoan {
 
 export interface DashTry {
   attempt: number;
+  photoFileId: string;
   typedG: number | null;
   verdict: string;
   at: string;
@@ -145,7 +146,7 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
         tries: attempts
           .filter((a) => a.loan_id === l.loan_id)
           .sort((a, b) => a.attempt - b.attempt)
-          .map((a) => ({ attempt: a.attempt, typedG: a.typed_g, verdict: a.verdict, at: a.at })),
+          .map((a) => ({ attempt: a.attempt, photoFileId: a.photo_file_id, typedG: a.typed_g, verdict: a.verdict, at: a.at })),
       };
     })
     .sort((a, b) => a.flaggedAt.localeCompare(b.flaggedAt));

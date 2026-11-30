@@ -37,22 +37,77 @@ function DueChip({ loan }: { loan: DashLoan }) {
   );
 }
 
-function Tile({ value, label, tone, icon }: { value: number; label: string; tone?: 'crit' | 'warn' | 'serious'; icon?: string }) {
+function Tile({
+  value,
+  label,
+  tone,
+  icon,
+  onOpen,
+}: {
+  value: number;
+  label: string;
+  tone?: 'crit' | 'warn' | 'serious';
+  icon?: string;
+  onOpen: () => void;
+}) {
   const alert = tone && value > 0;
   return (
-    <div class={`tile${alert ? ` tile-${tone}` : ''}`}>
+    <button type="button" class={`tile${alert ? ` tile-${tone}` : ''}`} onClick={onOpen}>
       <b>{value}</b>
       <span>
         {alert && icon && <span aria-hidden="true">{icon} </span>}
         {label}
       </span>
-    </div>
+      <span class="tile-go" aria-hidden="true">
+        ›
+      </span>
+    </button>
   );
 }
 
-function CheckCard({ c, today }: { c: DashCheck; today: string }) {
+/** Scrolls a section of the dashboard into view (instant when the person prefers less motion). */
+function jump(id: string): void {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+}
+
+function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api: Api; onDone: () => void }) {
+  const [photos, setPhotos] = useState<Record<string, string> | null>(null);
+  const [busy, setBusy] = useState<'' | 'photos' | 'ok' | 'missing'>('');
+  const [confirm, setConfirm] = useState(false);
+  const [done, setDone] = useState<'' | 'ok' | 'missing'>('');
+  const [error, setError] = useState('');
+
+  const loadPhotos = async () => {
+    if (photos) return setPhotos(null);
+    setBusy('photos');
+    const got: Record<string, string> = {};
+    for (const t of c.tries) {
+      if (!t.photoFileId) continue;
+      const r = await api.call('crew.photo', { fileId: t.photoFileId });
+      if (r.kind === 'ok') got[t.photoFileId] = `data:image/jpeg;base64,${r.data.base64}`;
+    }
+    setBusy('');
+    setPhotos(got);
+  };
+
+  const resolve = async (outcome: 'ok' | 'missing') => {
+    if (outcome === 'missing' && !confirm) return setConfirm(true);
+    setBusy(outcome);
+    setError('');
+    const r = await api.call('crew.resolve', { loanId: c.loanId, outcome });
+    setBusy('');
+    if (r.kind === 'ok') {
+      setDone(outcome);
+      setTimeout(onDone, 900);
+    } else setError(r.message || T.unreachableHint);
+  };
+
   return (
-    <li class="dcard">
+    <li class="dcard check">
+      <div class="check-row">
       <Cover title={c.title} gameId={c.gameId} class="th" />
       <div class="dmain">
         <b>
@@ -68,6 +123,41 @@ function CheckCard({ c, today }: { c: DashCheck; today: string }) {
         </span>
       </div>
       <span class="dwhen">{when(c.flaggedAt, today)}</span>
+      </div>
+      {photos && (
+        <div class="shots">
+          {c.tries.map((t) => (
+            <figure key={t.attempt}>
+              {photos[t.photoFileId] ? <img src={photos[t.photoFileId]} alt={`${T.tryN(t.attempt)}: ${t.typedG ?? '—'} g`} /> : <span class="noshot">—</span>}
+              <figcaption>
+                {T.tryN(t.attempt)} · {T.typed} {t.typedG ?? '—'} g
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {done ? (
+        <p class={`resolved ${done}`} role="status">
+          {done === 'ok' ? `✅ ${T.resolvedOk}` : `🧩 ${T.resolvedMissing}`}
+        </p>
+      ) : (
+        <div class="check-acts">
+          <button type="button" class="btn2 sm" onClick={() => void loadPhotos()} aria-busy={busy === 'photos'}>
+            📷 {photos ? T.hidePhotos : T.viewPhotos}
+          </button>
+          <button type="button" class="btn2 sm good" disabled={busy !== ''} onClick={() => void resolve('ok')}>
+            ✅ {T.allGood}
+          </button>
+          <button type="button" class={`btn2 sm bad${confirm ? ' armed' : ''}`} disabled={busy !== ''} onClick={() => void resolve('missing')}>
+            🧩 {confirm ? T.confirmMissing : T.piecesMissing}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p class="form-err" role="alert">
+          {error}
+        </p>
+      )}
     </li>
   );
 }
@@ -77,6 +167,11 @@ export function DashboardScreen({ api }: { api: Api }) {
   const [state, setState] = useState<'loading' | 'slow' | 'ok' | 'error' | 'forbidden'>('loading');
   const [tab, setTab] = useState<Tab>('today');
   const [q, setQ] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const go = (id: string, overdue = false) => {
+    setOverdueOnly(overdue);
+    requestAnimationFrame(() => jump(id));
+  };
 
   const load = useCallback(() => {
     setState((s) => (s === 'ok' ? 'ok' : 'loading'));
@@ -137,15 +232,15 @@ export function DashboardScreen({ api }: { api: Api }) {
       {tab === 'today' && (
         <>
           <div class="tiles">
-            <Tile value={counts.out} label={T.outNow} />
-            <Tile value={counts.overdue} label={T.overdue} tone="crit" icon="⚠️" />
-            <Tile value={counts.checks} label={T.crewChecks} tone="serious" icon="🛎️" />
-            <Tile value={counts.borrowedToday} label={T.borrowedToday} />
-            <Tile value={counts.returnedToday} label={T.returnedToday} />
-            <Tile value={counts.free} label={T.onShelf(counts.copies)} />
+            <Tile value={counts.out} label={T.outNow} onOpen={() => go('d-out')} />
+            <Tile value={counts.overdue} label={T.overdue} tone="crit" icon="⚠️" onOpen={() => go('d-out', true)} />
+            <Tile value={counts.checks} label={T.crewChecks} tone="serious" icon="🛎️" onOpen={() => go('d-checks')} />
+            <Tile value={counts.borrowedToday} label={T.borrowedToday} onOpen={() => go('d-recent')} />
+            <Tile value={counts.returnedToday} label={T.returnedToday} onOpen={() => go('d-recent')} />
+            <Tile value={counts.free} label={T.onShelf(counts.copies)} onOpen={() => setTab('games')} />
           </div>
 
-          <section>
+          <section id="d-checks">
             <h2 class="dh2">
               {T.crewChecks} <span class="cnt">{counts.checks}</span>
             </h2>
@@ -154,21 +249,26 @@ export function DashboardScreen({ api }: { api: Api }) {
             ) : (
               <ul class="dlist">
                 {data.checks.map((c) => (
-                  <CheckCard key={c.loanId} c={c} today={today} />
+                  <CheckCard key={c.loanId} c={c} today={today} api={api} onDone={load} />
                 ))}
               </ul>
             )}
           </section>
 
-          <section>
+          <section id="d-out">
             <h2 class="dh2">
-              {T.outNow} <span class="cnt">{counts.out}</span>
+              {overdueOnly ? T.overdue : T.outNow} <span class="cnt">{overdueOnly ? counts.overdue : counts.out}</span>
+              {overdueOnly && (
+                <button type="button" class="linkbtn" onClick={() => setOverdueOnly(false)}>
+                  {T.showAll}
+                </button>
+              )}
             </h2>
             {data.out.length === 0 ? (
               <p class="dempty">📦 {T.nothingOut}</p>
             ) : (
               <ul class="dlist">
-                {data.out.map((l) => (
+                {data.out.filter((l) => !overdueOnly || l.overdueDays > 0).map((l) => (
                   <li key={l.loanId} class="dcard">
                     <Cover title={l.title} gameId={l.gameId} class="th" />
                     <div class="dmain">
@@ -187,7 +287,7 @@ export function DashboardScreen({ api }: { api: Api }) {
             )}
           </section>
 
-          <section>
+          <section id="d-recent">
             <h2 class="dh2">{T.recent}</h2>
             {data.recent.length === 0 ? (
               <p class="dempty">{T.noActivity}</p>

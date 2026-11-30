@@ -2,7 +2,7 @@
 // can't leak to members by accident.
 import type { CopyView, Role, SessionData, WriteAccess } from './api.ts';
 import { normaliseCode } from './codes.ts';
-import type { AttemptRow, CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow } from './rows.ts';
+import type { AttemptRow, CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow, StatusEventRow } from './rows.ts';
 
 /** Read access to the tabs. The backend reads the Sheet; the mock API keeps arrays in memory. */
 export interface ReadDb {
@@ -25,6 +25,10 @@ export interface WriteDb extends ReadDb {
   addAttempt(row: AttemptRow): void;
   /** Stores a return photo privately (Drive on the backend) and gives back its id. */
   savePhoto(base64Jpeg: string, name: string): string;
+  /** A stored return photo as base64 JPEG (crew only, checked by the caller). */
+  readPhoto(fileId: string): string;
+  updateCopy(code: string, patch: Partial<CopyRow>): void;
+  addStatusEvent(row: StatusEventRow): void;
 }
 
 export interface Tables {
@@ -35,6 +39,7 @@ export interface Tables {
   crew: CrewRow[];
   settings: SettingRow[];
   attempts: AttemptRow[];
+  statusEvents?: StatusEventRow[];
 }
 
 /** A WriteDb over arrays in memory (mock API and tests). Writes change the arrays in place. */
@@ -70,6 +75,12 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
     },
     addAttempt: (row) => void tables.attempts.push(row),
     savePhoto: () => `memory-photo-${++photos}`,
+    readPhoto: () => '/9j/' + 'A'.repeat(200),
+    updateCopy(code, patch) {
+      const c = tables.copies.find((r) => r.code === code);
+      if (c) Object.assign(c, patch);
+    },
+    addStatusEvent: (row) => void (t.statusEvents ??= []).push(row),
   };
 }
 

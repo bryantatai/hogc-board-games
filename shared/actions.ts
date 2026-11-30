@@ -4,6 +4,7 @@
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
+import { crewPhoto, resolveCheck } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
@@ -91,6 +92,27 @@ export const ACTIONS: ActionTable = {
     run: ({ db, user, now }) => {
       if (roleOf(db.crew(), user.id) === 'member') throw new ActionError('forbidden', 'Crew only.');
       return dashboardView(db, now);
+    },
+  },
+  'crew.resolve': {
+    access: 'write',
+    parse: (p) =>
+      isObject(p) && typeof p.loanId === 'string' && p.loanId.length <= 40 && (p.outcome === 'ok' || p.outcome === 'missing')
+        ? { loanId: p.loanId, outcome: p.outcome }
+        : null,
+    run: ({ db, user, now }, { loanId, outcome }) => {
+      const out = resolveCheck(db, user, loanId, outcome, now);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return out.data;
+    },
+  },
+  'crew.photo': {
+    access: 'read',
+    parse: (p) => (isObject(p) && typeof p.fileId === 'string' && p.fileId.length <= 100 ? { fileId: p.fileId } : null),
+    run: ({ db, user }, { fileId }) => {
+      const out = crewPhoto(db, user, fileId);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return out.data;
     },
   },
   'member.writeAccess': {

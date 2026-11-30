@@ -74,3 +74,50 @@ test('a game that is out shows Out in Find', async ({ page }) => {
   await page.getByRole('searchbox', { name: 'Search games' }).fill('ticket');
   await expect(page.getByRole('button', { name: 'Ticket to Ride, Out' })).toBeVisible();
 });
+
+test('Return from My games: the wrong sticker says so, with Scan again', async ({ page }, info) => {
+  await page.goto('?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/JNS-A');
+  await page.locator('.mycard').getByRole('button', { name: 'Return' }).click();
+  await expect(page.getByRole('heading', { name: 'Wrong sticker' })).toBeVisible();
+  await expect(page.getByText(/That's Jungle Speed \(JNS-A\)\. Scan the sticker on Avalon \(AVL-B\)\./)).toBeVisible();
+  await expect(mainButton(page)).toHaveText('Scan again');
+  await shot(page, 'wrong-sticker', info);
+});
+
+test('scanning a QR that is not ours says so, with Scan again', async ({ page }) => {
+  await page.goto('?mock=1&scan=https://example.com/hello');
+  await page.getByRole('button', { name: 'Scan a sticker' }).click();
+  await expect(page.getByRole('heading', { name: 'Not our sticker' })).toBeVisible();
+  await expect(mainButton(page)).toHaveText('Scan again');
+});
+
+test('My games shows the copy code next to the title', async ({ page }) => {
+  await page.goto('?mock=1');
+  await expect(page.locator('.mycard b')).toHaveText('Avalon AVL-B');
+});
+
+test('crew: view photos, then All good clears the check', async ({ page }, info) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  const check = page.locator('.dcard.check');
+  await check.getByRole('button', { name: /View photos/ }).click();
+  await expect(check.getByText('Try 1 · Typed 901 g')).toBeVisible();
+  await check.getByRole('button', { name: /Pieces missing/ }).click();
+  await expect(check.getByRole('button', { name: /Tap again to mark Missing/ })).toBeVisible();
+  await shot(page, 'crew-check', info);
+  await check.getByRole('button', { name: /All good/ }).click();
+  await expect(check.getByText('Back on the shelf')).toBeVisible();
+  await expect(page.getByText('Nothing to check.')).toBeVisible();
+});
+
+test('crew: the Overdue tile filters the list; On shelf opens Games', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('button', { name: /Overdue/ }).first().click();
+  await expect(page.getByRole('heading', { name: /^Overdue 1/ })).toBeVisible();
+  await expect(page.locator('#d-out .dcard')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Show all' }).click();
+  await expect(page.locator('#d-out .dcard')).toHaveCount(3);
+  await page.getByRole('button', { name: /On shelf/ }).click();
+  await expect(page.getByRole('tab', { name: /Games/ })).toHaveAttribute('aria-selected', 'true');
+});

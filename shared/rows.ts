@@ -113,6 +113,15 @@ export interface AttemptRow {
   request_id: string;
 }
 
+export interface StatusEventRow {
+  at: string;
+  code: string;
+  from: string;
+  to: string;
+  reason: string;
+  by: string;
+}
+
 export interface CrewRow {
   tg_id: string;
   name: string;

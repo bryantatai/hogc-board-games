@@ -55,7 +55,7 @@ export type View =
   | { name: 'retry'; ret: Ret; triesLeft: number }
   | { name: 'crewcheck' }
   | { name: 'dashboard' }
-  | { name: 'note'; icon: string; title: string; hint: string; from: From }
+  | { name: 'note'; icon: string; title: string; hint: string; from: From; again?: () => void }
   | { name: 'unknown'; shown: string; from: From }
   | { name: 'problem'; kind: ProblemKind; message?: string; code?: string; from: From };
 
@@ -252,18 +252,22 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
 
   const startReturn = (ret: Ret, photo: Shrunk) => setView({ name: 'photo', ret: { ...ret, photo } });
 
+  const scanRef = useRef<() => void>(() => {});
   const scan = useCallback(() => {
     tg.scanQr(T.scanHint, (text) => {
       const code = codeFromScan(text);
       if (!code) {
+        // Not one of our stickers: close the scanner and say so, with Scan again.
         tg.haptic.notify('error');
-        return false; // not one of our stickers: keep the scanner open
+        setView({ name: 'note', icon: '🤷', title: T.notOurQrTitle, hint: T.notOurQrHint, from: 'scan', again: () => scanRef.current() });
+        return true;
       }
       tg.haptic.impact('light');
       load(code, 'scan');
       return true;
     });
   }, [tg, load]);
+  scanRef.current = scan;
 
   const goHome = useCallback(() => {
     latest.current++; // ignore any answer still on its way
@@ -280,13 +284,26 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   }, [loadBrowse]);
 
   /** My games → Return: scanning that copy's sticker proves it is physically back (SPEC 0a.2). */
+  const returnLoanRef = useRef<(loan: MyLoan) => void>(() => {});
   const returnLoan = useCallback(
     (loan: MyLoan) => {
       const opened = tg.scanQr(T.scanOn(loan.title), (text) => {
         const code = codeFromScan(text);
         if (code !== loan.code) {
+          // Close the scanner and say what was scanned, then offer Scan again for the right box.
           tg.haptic.notify('error');
-          return false;
+          const scanned = code
+            ? `${browseRef.current?.games.find((g) => g.gameId === code.split('-')[0])?.title ?? 'another game'} (${code})`
+            : T.notOurQrTitle.toLowerCase();
+          setView({
+            name: 'note',
+            icon: '🔁',
+            title: T.wrongStickerTitle,
+            hint: T.wrongSticker(scanned, `${loan.title} (${loan.code})`),
+            from: 'scan',
+            again: () => returnLoanRef.current(loan),
+          });
+          return true;
         }
         tg.haptic.impact('light');
         load(code, 'scan');
@@ -296,6 +313,9 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     },
     [tg, load],
   );
+  returnLoanRef.current = returnLoan;
+  const browseRef = useRef(browse);
+  browseRef.current = browse;
 
   const savingButton = (text: string): MainButtonOptions => ({ text: saving === 'slow' ? T.stillSaving : text, progress: true });
 
@@ -347,6 +367,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     main = { text: T.snapAgain(triesLeft), onClick: () => setView({ name: 'return', ret }) };
   }
   if (view.name === 'crewcheck') main = { text: T.done, onClick: goHome };
+  if (view.name === 'note' && view.again && tg.canScan()) main = { text: T.scanAgain, onClick: view.again };
   if ((view.name === 'unknown' || view.name === 'taken') && tg.canScan()) main = { text: T.scanAnother, onClick: scan };
   if (view.name === 'problem' && view.code && (view.kind === 'unreachable' || view.kind === 'server')) {
     const { code, from } = view;

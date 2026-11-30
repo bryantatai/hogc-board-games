@@ -110,6 +110,8 @@ export interface ActionMap {
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   browse: { payload: Record<string, never>; data: Browse };
   'crew.dashboard': { payload: Record<string, never>; data: Dashboard };
+  'crew.resolve': { payload: { loanId: string; outcome: 'ok' | 'missing' }; data: { loanId: string; outcome: 'ok' | 'missing' } };
+  'crew.photo': { payload: { fileId: string }; data: { base64: string } };
   'member.writeAccess': { payload: { allowed: boolean }; data: { writeAccess: WriteAccess } };
 }
 

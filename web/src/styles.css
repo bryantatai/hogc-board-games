@@ -1266,6 +1266,34 @@ label.btn2 {
   font-size: 14px;
   color: var(--muted);
 }
+button.tile {
+  position: relative;
+  text-align: left;
+  width: 100%;
+  color: var(--text);
+}
+button.tile:active {
+  transform: translateY(2px);
+}
+.tile .tile-go {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.linkbtn {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--text);
+}
+section[id^='d-'] {
+  scroll-margin-top: 12px;
+}
 .tile-crit {
   border-left-color: var(--red);
 }
@@ -1473,6 +1501,65 @@ label.btn2 {
 .dtable .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.dcard.check {
+  flex-direction: column;
+  align-items: stretch;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.check-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.check-acts .btn2 {
+  flex: 1 1 auto;
+  max-width: none;
+}
+.btn2.good {
+  color: var(--green-ink);
+}
+.btn2.bad {
+  color: var(--red-ink);
+}
+.btn2.bad.armed {
+  background: #fde3df;
+}
+:root[data-scheme='dark'] .btn2.good {
+  color: #7be0a0;
+}
+:root[data-scheme='dark'] .btn2.bad {
+  color: #ffb3a8;
+}
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.shots figure {
+  margin: 0;
+}
+.shots img,
+.noshot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #111;
+}
+.shots figcaption {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.resolved {
+  font-weight: 800;
 }
 .verdict .btn2 {
   margin-top: 8px;

@@ -16,3 +16,8 @@ export function savePhoto(base64: string, name: string): string {
   const blob = Utilities.newBlob(Utilities.base64Decode(base64), 'image/jpeg', name);
   return photoFolder().createFile(blob).getId();
 }
+
+/** A stored return photo as base64 (the caller has checked the id belongs to a return attempt). */
+export function readPhoto(fileId: string): string {
+  return Utilities.base64Encode(DriveApp.getFileById(fileId).getBlob().getBytes());
+}

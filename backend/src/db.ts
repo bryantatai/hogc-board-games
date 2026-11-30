@@ -6,7 +6,12 @@ import {
 import type { WriteDb } from '../../shared/views.ts';
 import { appendRows, readTable, updateWhere, withScriptLock } from './sheet.ts';
 
-export function sheetDb(openBook: () => GasSpreadsheet, savePhoto: (base64: string, name: string) => string): WriteDb {
+export interface PhotoStore {
+  savePhoto(base64: string, name: string): string;
+  readPhoto(fileId: string): string;
+}
+
+export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore): WriteDb {
   let book: GasSpreadsheet | null = null;
   const open = () => (book ??= openBook());
   const cache = new Map<TabName, unknown[]>();
@@ -47,6 +52,14 @@ export function sheetDb(openBook: () => GasSpreadsheet, savePhoto: (base64: stri
       appendRows(open(), 'ReturnAttempts', [row as unknown as RawRow]);
       cache.delete('ReturnAttempts');
     },
-    savePhoto,
+    savePhoto: photos.savePhoto,
+    readPhoto: photos.readPhoto,
+    updateCopy(code, patch) {
+      updateWhere(open(), 'Copies', 'code', code, patch as RawRow);
+      cache.delete('Copies');
+    },
+    addStatusEvent(row) {
+      appendRows(open(), 'StatusEvents', [row as unknown as RawRow]);
+    },
   };
 }

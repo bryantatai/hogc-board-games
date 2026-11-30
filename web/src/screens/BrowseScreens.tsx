@@ -97,7 +97,9 @@ export function MyGamesScreen({
             <div class="my-top">
               <Cover title={l.title} gameId={l.gameId} class="my-cv" />
               <div class="my-info">
-                <b>{l.title}</b>
+                <b>
+                  {l.title} <span class="mono">{l.code}</span>
+                </b>
                 <DueChip overdueDays={l.overdueDays} />
               </div>
             </div>
