@@ -4,6 +4,7 @@ import approvals from '../../data/video-approvals.json';
 import cleanup from '../../data/title-cleanup.json';
 import ranks from '../../data/loan-ranks.json';
 import newGames from '../../data/new-games.json';
+import shorts from '../../data/shorts.json';
 import { sgtIso } from '../../shared/time.ts';
 import { appendRows, readTable } from './sheet.ts';
 import { readConfig } from './config.ts';
@@ -161,12 +162,41 @@ function addSettingRows(book: GasSpreadsheet): string {
   return `${rows.length} setting row(s) added`;
 }
 
+/** "See it in action" → official portrait Shorts, only where crew have not changed the hook link meanwhile. */
+function useShorts(book: GasSpreadsheet): string {
+  const sheet = book.getSheetByName('Games');
+  if (!sheet) return 'no Games tab';
+  const values = sheet.getDataRange().getValues();
+  const headers = (values[0] ?? []).map((h) => String(h ?? '').trim());
+  const [id, url, title, ok] = ['game_id', 'hook_url', 'hook_title', 'hook_ok'].map((h) => headers.indexOf(h));
+  if ([id, url, title, ok].some((c) => c! < 0)) return 'Games columns missing';
+  const list = (shorts as { swaps: { gameId: string; from: string; url: string; title: string }[] }).swaps;
+  let n = 0;
+  values.slice(1).forEach((r, i) => {
+    const s = list.find((x) => x.gameId === String(r[id!] ?? '').trim().toUpperCase());
+    const now = String(r[url!] ?? '').trim();
+    if (!s || (now !== s.from && now !== s.url)) return;
+    const row = i + 2;
+    sheet.getRange(row, url! + 1, 1, 1).setValues([[s.url]]);
+    sheet.getRange(row, title! + 1, 1, 1).setValues([[s.title]]);
+    sheet.getRange(row, ok! + 1, 1, 1).setValues([[true]]);
+    n++;
+  });
+  try {
+    CacheService.getScriptCache().put('ver:Games', String(Date.now()), 21_600);
+  } catch {
+    // shows within a minute anyway
+  }
+  return `${n} hook(s) now a Short`;
+}
+
 const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'videos-2026-12-01', run: approveCheckedVideos },
   { id: 'titles-2026-12-01', run: cleanTitles },
   { id: 'new-games-2026-12-01', run: addMissingGames },
   { id: 'settings-2026-12-01', run: addSettingRows },
   { id: 'ranks-2026-12-01', run: realRanks },
+  { id: 'shorts-2026-12-01', run: useShorts },
 ];
 
 export function runMigrations(): void {

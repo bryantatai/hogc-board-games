@@ -65,4 +65,5 @@ export function embedUrl(c: Clip): string {
   return `https://www.youtube-nocookie.com/embed/${c.id}?${p.toString()}`;
 }
 
-export const thumbUrl = (c: Clip): string => `https://i.ytimg.com/vi/${c.id}/hqdefault.jpg`;
+/** Shorts have a sharp portrait thumbnail (oar2); videos the usual 4:3 one. */
+export const thumbUrl = (c: Clip): string => `https://i.ytimg.com/vi/${c.id}/${c.portrait ? 'oar2' : 'hqdefault'}.jpg`;

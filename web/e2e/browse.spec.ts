@@ -203,7 +203,7 @@ test('videos: See it in action on a copy, How to play on My games; both open wit
   await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>player</p>' }));
   await page.getByRole('button', { name: 'See it in action' }).click();
   const player = page.locator('.clip iframe');
-  await expect(player).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?start=\d+&end=\d+&autoplay=1&mute=1/);
+  await expect(player).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?start=\d+(&end=\d+)?&autoplay=1&mute=1/);
   expect((await calls(page)).some((c) => c.startsWith('openLink:'))).toBe(false); // stays in the app
   await page.getByRole('button', { name: 'Not playing? Open in YouTube' }).click();
   expect((await calls(page)).some((c) => c.startsWith('openLink:https://www.youtube.com/'))).toBe(true);
@@ -456,4 +456,17 @@ test('crew: tapping a game in Out now opens it in the Games tab', async ({ page 
   await expect(page.getByRole('tab', { name: /Games/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('button.gname[aria-expanded=true]')).toBeVisible();
   await expect(page.locator('.ced').first()).toBeVisible();
+});
+
+test('a YouTube Short plays portrait on the game page', async ({ page }, info) => {
+  await page.goto('?mock=1');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('uno flip');
+  await page.getByRole('button', { name: /^Uno Flip/ }).first().click();
+  await expect(page.locator('.clip.portrait .clip-poster img')).toHaveAttribute('src', /\/oar2\.jpg$/);
+  await page.locator('.clip.portrait').scrollIntoViewIfNeeded();
+  await shot(page, 'clip-short', info);
+  await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>player</p>' }));
+  await page.locator('.clip-poster').click();
+  await expect(page.locator('.clip iframe')).toHaveAttribute('src', /\/embed\/mqGPynMqm2o\?start=0&autoplay=1&mute=1.*loop=1&playlist=mqGPynMqm2o/);
 });

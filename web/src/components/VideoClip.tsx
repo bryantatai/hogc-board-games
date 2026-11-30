@@ -24,7 +24,18 @@ export function VideoClip({ video, onOpen }: { video: Video; onOpen: (url: strin
           />
         ) : (
           <button type="button" class="clip-poster" onClick={() => setPlaying(true)}>
-            <img src={thumbUrl(clip)} alt="" loading="lazy" decoding="async" />
+            <img
+              src={thumbUrl(clip)}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              onError={(e) => {
+                // A Short without a portrait thumbnail: the standard one (cropped to fit).
+                const img = e.currentTarget as HTMLImageElement;
+                const fallback = `https://i.ytimg.com/vi/${clip.id}/hqdefault.jpg`;
+                if (img.src !== fallback) img.src = fallback;
+              }}
+            />
             <span class="clip-cta">
               <span class="vplay" aria-hidden="true">
                 ▶

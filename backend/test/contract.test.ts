@@ -766,7 +766,10 @@ describe('one-off migrations', () => {
     expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
-    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01');
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01');
+    expect(row('UNF')[h.indexOf('hook_url')]).toBe('https://www.youtube.com/shorts/mqGPynMqm2o');
+    expect(row('UNF')[h.indexOf('hook_ok')]).toBe(true);
+    expect(String(row('CDN')[h.indexOf('hook_url')])).not.toContain('/shorts/');
     expect(row('AZL')[h.indexOf('title')]).toBe('Azul');
     expect(rowsOf('Copies').filter((c) => String(c.code).startsWith('CHS-'))).toHaveLength(3);
     expect(rowsOf('Copies').find((c) => c.code === 'MNI-A')).toMatchObject({ game_id: 'MNI', status: 'Active', weight_g: '' });

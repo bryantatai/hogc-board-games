@@ -1,0 +1,27 @@
+{
+ "checkedOn": "2026-12-01",
+ "method": "Official publisher channels; YouTube oEmbed says public and embeddable; title names the game",
+ "swaps": [
+  {
+   "gameId": "UNM",
+   "from": "",
+   "url": "https://www.youtube.com/shorts/YlWLHGBFvd0",
+   "title": "UNO No Mercy: Short",
+   "source": "@UNO: One More Card... | UNO No Mercy | #shorts"
+  },
+  {
+   "gameId": "UNP",
+   "from": "",
+   "url": "https://www.youtube.com/shorts/rNMzV-b0fpQ",
+   "title": "UNO Party: Short",
+   "source": "@UNO: UNO Party! | #shorts"
+  },
+  {
+   "gameId": "UNF",
+   "from": "",
+   "url": "https://www.youtube.com/shorts/mqGPynMqm2o",
+   "title": "UNO Flip: Short",
+   "source": "@UNO: when your friends team up so you can't win UNO 😒 | UNO Flip | #shorts"
+  }
+ ]
+}
