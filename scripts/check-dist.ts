@@ -15,6 +15,7 @@ if (!/<head>\s*<script src="https:\/\/telegram\.org\/js\/telegram-web-app\.js"><
   problems.push('index.html: the Telegram script must be the first thing in <head>.');
 }
 if (!html.includes('http-equiv="Content-Security-Policy"')) problems.push('index.html: Content-Security-Policy missing.');
+if (!/<meta name="hogc-api" content="[^"]*" \/>/.test(html)) problems.push('index.html: hogc-api meta missing.');
 for (const f of ['404.html', 'config.json']) if (!existsSync(resolve(dist, f))) problems.push(`${f} missing.`);
 
 const { copies } = buildCatalogue(readFileSync(resolve(root, 'data/games.csv'), 'utf8'), readFileSync(SAMPLE_WEIGHTS, 'utf8'), '');

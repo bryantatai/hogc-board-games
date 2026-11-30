@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
 import { MSG, cleanCg } from '../../shared/borrow.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
-import { makeRequestId, trackPhases, type Api } from './api.ts';
+import { makeRequestId, trackPhases, type Api, type ApiResult } from './api.ts';
+import { readCachedBrowse, writeCachedBrowse } from './browse-cache.ts';
 import { Message, Shell } from './components/Shell.tsx';
 import { T } from './copy.ts';
 import { useBackButton, useMainButton } from './hooks.ts';
@@ -85,8 +86,16 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   const [saving, setSaving] = useState<'busy' | 'slow' | null>(null);
   const latest = useRef(0);
   const asked = useRef(false);
-  const [browse, setBrowse] = useState<Browse | null>(null);
+  // My games and Find show the last visit's data at once (this phone, this person), then refresh.
+  const [browse, setBrowseState] = useState<Browse | null>(() => readCachedBrowse(tg.launch.userId));
   const [browseLoading, setBrowseLoading] = useState(false);
+  const setBrowse = useCallback(
+    (b: Browse) => {
+      setBrowseState(b);
+      writeCachedBrowse(tg.launch.userId, b);
+    },
+    [tg],
+  );
 
   /** Catalogue + my loans for My games and Find. Refreshed whenever the person comes back to them. */
   const loadBrowse = useCallback(() => {
@@ -96,22 +105,11 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       setBrowseLoading(false);
       if (r.kind === 'ok') setBrowse(r.data);
     });
-  }, [api, tg]);
-  useEffect(loadBrowse, [loadBrowse]);
+  }, [api, tg, setBrowse]);
 
-  const load = useCallback(
-    (code: string, from: From) => {
-      if (!api) return;
-      const ticket = ++latest.current;
-      const current = () => latest.current === ticket;
-      setSaving(null);
-      setView({ name: 'loading', code, slow: false, from });
-      void trackPhases(api.call('copy.get', { code }), (phase) => {
-        if (!current()) return;
-        if (phase === 'slow') setView((v) => (v.name === 'loading' ? { ...v, slow: true } : v));
-        if (phase === 'stuck') setView({ name: 'problem', kind: 'unreachable', code, from });
-      }).then((r) => {
-        if (!current()) return;
+  /** What a copy lookup leads to: Return (my copy), the copy, unknown sticker, or a problem. */
+  const showCopy = useCallback(
+    (r: ApiResult<CopyView>, code: string, from: From) => {
         if (r.kind === 'ok' && r.data.status === 'out' && r.data.mine) {
           // My own copy: scanning it means I am bringing it back (SPEC 0a.2).
           setView({ name: 'return', ret: { copy: r.data, from, forThem: false, photo: null, typed: '' } });
@@ -125,29 +123,57 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           tg.haptic.notify('error');
           setView({ name: 'problem', kind: 'unreachable', code, from });
         }
-      });
     },
-    [api, tg],
+    [tg],
   );
 
-  // First screen: a sticker start parameter loads that copy. Runs once, on start.
+  const load = useCallback(
+    (code: string, from: From) => {
+      if (!api) return;
+      const ticket = ++latest.current;
+      const current = () => latest.current === ticket;
+      setSaving(null);
+      setView({ name: 'loading', code, slow: false, from });
+      void trackPhases(api.call('copy.get', { code }), (phase) => {
+        if (!current()) return;
+        if (phase === 'slow') setView((v) => (v.name === 'loading' ? { ...v, slow: true } : v));
+        if (phase === 'stuck') setView({ name: 'problem', kind: 'unreachable', code, from });
+      }).then((r) => current() && showCopy(r, code, from));
+    },
+    [api, showCopy],
+  );
+
+  // Start-up: ONE call for who this is, My games / Find, and the sticker's copy (each Apps Script call costs ~2 s).
   const started = useRef(false);
   useEffect(() => {
-    if (started.current) return;
+    if (started.current || !api || !tg.launch.inTelegram) return;
     started.current = true;
-    if (view.name === 'loading') load(view.code, view.from);
-  }, [view, load]);
-
-  // Who this is: member or first-timer, crew role, and whether reminders can reach them.
-  useEffect(() => {
-    if (!api || !tg.launch.inTelegram) return;
-    void api.call('session', {}).then((r) => {
-      if (r.kind !== 'ok') return;
-      setRole(r.data.role);
-      setMember(r.data.member);
-      if (!tg.launch.allowsWriteToPm) setWriteAccess(r.data.writeAccess);
+    const start = view.name === 'loading' ? { code: view.code, from: view.from } : null;
+    const ticket = ++latest.current;
+    const current = () => latest.current === ticket;
+    setBrowseLoading(true);
+    void trackPhases(api.call('boot', start ? { code: start.code } : {}), (phase) => {
+      if (!start || !current()) return;
+      if (phase === 'slow') setView((v) => (v.name === 'loading' ? { ...v, slow: true } : v));
+      if (phase === 'stuck') setView({ name: 'problem', kind: 'unreachable', code: start.code, from: start.from });
+    }).then((r) => {
+      setBrowseLoading(false);
+      if (r.kind !== 'ok') {
+        // Fall back to the single calls (they show the right problem screen).
+        if (start && current()) load(start.code, start.from);
+        loadBrowse();
+        return;
+      }
+      const { session, browse: b, copy } = r.data;
+      setRole(session.role);
+      setMember(session.member);
+      if (!tg.launch.allowsWriteToPm) setWriteAccess(session.writeAccess);
+      setBrowse(b);
+      if (start && current()) {
+        showCopy(copy ? { kind: 'ok', data: copy } : { kind: 'not_found', message: '' }, start.code, start.from);
+      }
     });
-  }, [api, tg]);
+  }, [api, tg, view, load, loadBrowse, showCopy, setBrowse]);
 
   /** After a borrow: ask once to let the bot send the reminder (SPEC US-BOR-03), and store the answer. */
   const askForReminders = useCallback(

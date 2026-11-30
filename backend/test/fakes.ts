@@ -107,6 +107,8 @@ export interface FakeWorld {
   /** Bot API calls made through UrlFetchApp, and what Telegram answers (default 200 ok). */
   telegram?: { sent: { url: string; body: Record<string, unknown> }[]; reply?: (body: Record<string, unknown>) => { code: number; text: string } };
   triggers?: { handler: string; every: string }[];
+  /** CacheService script cache (values with no expiry in tests). */
+  cache?: Map<string, string>;
   drive: {
     folders: Map<string, { name: string }>;
     files: { id: string; folderId: string; name: string; contentType: string; size: number; bytes?: number[] }[];
@@ -184,6 +186,12 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       },
     },
     ContentService: { createTextOutput: textOutput, MimeType: { JSON: 'JSON', TEXT: 'TEXT' } },
+    CacheService: {
+      getScriptCache: () => {
+        const c = (world.cache ??= new Map());
+        return { get: (k: string) => c.get(k) ?? null, put: (k: string, v: string) => void c.set(k, v), remove: (k: string) => void c.delete(k) };
+      },
+    },
     DriveApp: {
       createFolder: (name: string) => folderOf(`folder-${world.drive.folders.size + 1}`, name),
       getFileById: (id: string) => {

@@ -115,12 +115,20 @@ export type { MomentView, PendingMoment } from './moments.ts';
 import type { MomentView } from './moments.ts';
 import type { Browse } from './browse.ts';
 
+/** Everything the first screen needs, in one round trip. copy is null when the sticker is unknown (or hidden). */
+export interface BootData {
+  session: SessionData;
+  browse: Browse;
+  copy?: CopyView | null;
+}
+
 export interface ActionMap {
   session: { payload: Record<string, never>; data: SessionData };
   'copy.get': { payload: { code: string }; data: CopyView };
   'loan.borrow': { payload: BorrowPayload; data: BorrowResult };
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   browse: { payload: Record<string, never>; data: Browse };
+  boot: { payload: { code?: string }; data: BootData };
   'moment.post': { payload: { code: string; caption: string; photo: string; consent: boolean }; data: { id: string; status: string } };
   'moment.list': { payload: { gameId: string }; data: { moments: MomentView[] } };
   'moment.photo': { payload: { id: string }; data: { base64: string } };

@@ -66,3 +66,28 @@ describe('styles', () => {
     for (const u of uses) expect(u).toContain('var(--tg-viewport-stable-height, 100vh)');
   });
 });
+
+import { readCachedBrowse, writeCachedBrowse } from './browse-cache.ts';
+import { metaApiUrl } from './config.ts';
+
+describe('speed helpers', () => {
+  it('the browse cache is per user and ignores junk', () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    const data = { games: [], mine: [], featured: [], crewPicks: false };
+    writeCachedBrowse('1', data, store);
+    expect(readCachedBrowse('1', store)).toEqual(data);
+    expect(readCachedBrowse('2', store)).toBeNull();
+    m.set('hogc.browse.v1', '{not json');
+    expect(readCachedBrowse('1', store)).toBeNull();
+    expect(readCachedBrowse('', store)).toBeNull();
+  });
+
+  it('reads the API URL built into the page', () => {
+    const url = 'https://script.google.com/macros/s/AKfycbxethdFK1jZujmehEEC3_j3HnCEoObuqcZY4mgg6_Abr0P1gs-qsvclA9BmkdZ0ZA1e/exec';
+    const doc = (content: string | null) => ({ querySelector: () => (content === null ? null : { getAttribute: () => content }) }) as unknown as Document;
+    expect(metaApiUrl(doc(url))).toBe(url);
+    expect(metaApiUrl(doc('https://evil.example/exec'))).toBeNull();
+    expect(metaApiUrl(doc(null))).toBeNull();
+  });
+});

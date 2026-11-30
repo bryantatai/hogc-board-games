@@ -116,6 +116,8 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 30 Nov | One overdue nudge per loan (not daily) | Spec: "a nudge the next morning"; no nagging | Ask IC |
 | 30 Nov | Not done from ⑤: the cabinet drawing on Where is it | Shelves are still "?"; the big shelf code is enough until crew record shelves | When shelves are set |
 
+| 1 Dec | Speed: one `boot` call at start (session + browse + the sticker copy) instead of three; Games/Copies/Crew/Settings in the Apps Script cache for 60 s (writes through the app drop it; writes always read the Sheet); My games / Find from the last visit (localStorage, per user) then refreshed; API URL built into index.html (<meta name=hogc-api>); preconnect to Google | Measured ~2 s per Apps Script call; that was paid 3× at start plus a config.json round trip | No |
+
 ## Blocked
 - Nothing.
 

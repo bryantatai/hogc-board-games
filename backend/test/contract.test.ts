@@ -609,6 +609,40 @@ describe('moments (built Code.gs)', () => {
   });
 });
 
+describe('speed: boot and the shared cache', () => {
+  it('boot answers session, browse and the sticker copy in one call', () => {
+    const r = call('boot', { code: 'cdn-b' }) as { ok: true; data: { session: unknown; browse: { games: unknown[] }; copy: { code: string } } };
+    expect(r.ok).toBe(true);
+    expect(r.data.session).toEqual({ member: true, role: 'member', writeAccess: 'unknown' });
+    expect(r.data.browse.games.length).toBeGreaterThan(50);
+    expect(r.data.copy).toMatchObject({ code: 'CDN-B', status: 'free' });
+    expect(call('boot', { code: 'ZZZ-9' })).toMatchObject({ ok: true, data: { copy: null } });
+    expect(call('boot', {})).not.toHaveProperty('data.copy');
+  });
+
+  it('reads Games/Copies/Crew/Settings once, then serves them from the cache; writes drop the cached copy', () => {
+    call('boot', {});
+    expect([...world.cache!.keys()].sort()).toEqual(['tab:v1:Copies', 'tab:v1:Crew', 'tab:v1:Games', 'tab:v1:Settings']);
+    // A hand edit in the Sheet is not seen while the cached copy lives…
+    const copies = world.book.getSheetByName('Copies')!;
+    const h = copies.values[0] as string[];
+    const row = copies.values.find((r) => r[h.indexOf('code')] === 'CDN-B')!;
+    row[h.indexOf('shelf')] = 'Z9';
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { shelf: '?' } });
+    // …but a crew edit through the app is seen at once.
+    write('crew.shelf', { code: 'CDN-B', shelf: 'B3' }, { userId: CREW, requestId: 'r-ssssssssssssssssssss' });
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { shelf: 'B3' } });
+  });
+
+  it('writes never trust the cache: a borrow sees a copy that was just set Inactive in the Sheet', () => {
+    call('browse', {});
+    const copies = world.book.getSheetByName('Copies')!;
+    const h = copies.values[0] as string[];
+    copies.values.find((r) => r[h.indexOf('code')] === 'CDN-B')![h.indexOf('status')] = 'Inactive';
+    expect(write('loan.borrow', { code: 'CDN-B' })).toMatchObject({ ok: false, code: 'not_found' });
+  });
+});
+
 describe('authorize (run once from the editor)', () => {
   it('is a top-level function that checks the Sheet and creates the photo folder', () => {
     expect(code).toMatch(/^function authorize\(e\) \{ return __app\.authorize\(e\); \}$/m);

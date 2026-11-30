@@ -82,6 +82,18 @@ export const ACTIONS: ActionTable = {
       return out.result;
     },
   },
+  boot: {
+    access: 'read',
+    parse: (p) => {
+      if (!isObject(p) || p.code === undefined) return {};
+      return typeof p.code === 'string' && p.code.length <= 40 ? { code: p.code } : null;
+    },
+    run: ({ db, user, now }, { code }) => ({
+      session: sessionView(db, user.id),
+      browse: browseView(db, user.id, now),
+      ...(code !== undefined ? { copy: copyView(db, user.id, code) } : {}),
+    }),
+  },
   browse: {
     access: 'read',
     parse: () => ({}),

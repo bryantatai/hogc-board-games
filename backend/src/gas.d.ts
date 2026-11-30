@@ -125,6 +125,16 @@ declare const ScriptApp: {
   newTrigger(handler: string): GasTriggerBuilder;
 };
 
+interface GasCache {
+  get(key: string): string | null;
+  put(key: string, value: string, seconds: number): void;
+  remove(key: string): void;
+}
+
+declare const CacheService: {
+  getScriptCache(): GasCache;
+};
+
 interface GasTextOutput {
   setMimeType(mimeType: string): GasTextOutput;
 }

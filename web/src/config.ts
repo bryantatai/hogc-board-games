@@ -9,8 +9,16 @@ export function isApiUrl(url: unknown): url is string {
   );
 }
 
-/** The API URL, or null when config.json still has the placeholder or can't be read. */
+/** The API URL baked into index.html at build time (<meta name="hogc-api">), if any. */
+export function metaApiUrl(doc: Pick<Document, 'querySelector'> = document): string | null {
+  const v = doc.querySelector('meta[name="hogc-api"]')?.getAttribute('content') ?? '';
+  return isApiUrl(v) ? v : null;
+}
+
+/** The API URL: from the page itself when it was built in, else config.json; null when neither has one. */
 export async function loadApiUrl(base: string = import.meta.env.BASE_URL): Promise<string | null> {
+  const built = metaApiUrl();
+  if (built) return built;
   try {
     const res = await fetch(`${base}config.json`, { cache: 'no-store' });
     if (!res.ok) return null;

@@ -30,6 +30,19 @@ function stickerPages(): Plugin {
  * Production only: a Content Security Policy so the app can load nothing but its own files, the Telegram script
  * and the Apps Script API (Apps Script answers through a redirect to script.googleusercontent.com).
  */
+/** Puts the API URL from public/config.json into <meta name="hogc-api">, so start-up needs no extra request. */
+function apiUrlMeta(): Plugin {
+  return {
+    name: 'hogc-api-meta',
+    apply: 'build',
+    transformIndexHtml(html) {
+      const { apiUrl } = JSON.parse(readFileSync(`${repoRoot}web/public/config.json`, 'utf8')) as { apiUrl?: string };
+      const safe = String(apiUrl ?? '').replace(/[^A-Za-z0-9:/._-]/g, '');
+      return html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta name="hogc-api" content="${safe}" />`);
+    },
+  };
+}
+
 function contentSecurityPolicy(): Plugin {
   const policy = [
     "default-src 'self'",
@@ -68,5 +81,5 @@ export default defineConfig({
     fs: { allow: [repoRoot] },
   },
   // weightsPlugin feeds the dev-only mock API (private/weights.csv if present, else the sample).
-  plugins: [stickerPages(), contentSecurityPolicy(), weightsPlugin()],
+  plugins: [stickerPages(), contentSecurityPolicy(), weightsPlugin(), apiUrlMeta()],
 });
