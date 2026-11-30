@@ -1,6 +1,10 @@
-# Build progress: HOGC Board Games · Current step: ① foundation + walking skeleton (built and tested locally; live deploy waiting on the user) · Last good state: step ① local commits on `main`, 29 Nov 2026
+# Build progress: HOGC Board Games · Current step: ② borrow (not started) · Last good state: tag `step-1-complete`, 30 Nov 2026
 
 ## Done (verified)
+- [x] 30 Nov, step ① live on staging: public repo bryantatai/hogc-board-games, CI and Pages green; Sheet "HOGC Board
+  Games (staging)" on the PO's personal account, from a seed with real weights; bound Apps Script deployed by clasp
+  (one deployment; `npm run deploy:backend` redeploys the same /exec URL); `BOT_TOKEN` set by the PO; BotFather Main
+  Mini App set; phone test passed (CDN-B, cdn-b, ZZZ-9, home). Tagged `step-1-complete`.
 - [x] Phase 0: SPEC.md, decision log, CLAUDE.md, design references, seed data copied (29 Nov 2026)
 - [x] Step ① scaffold: one package (`web/`, `backend/`, `shared/`, `scripts/`), strict TypeScript (three configs: browser,
   Apps Script without DOM, Node), ESLint, Vitest, Playwright (:5174, Chromium 390×844), Vite (base `/hogc-board-games/`),
@@ -36,8 +40,7 @@
 Totals at this state: see the latest check run in the step ① report (Vitest and Playwright counts).
 
 ## In progress
-- Step ① live check: the user follows `docs/07-release/deploy-runbook.md` (Sheet, Apps Script, token, Pages, BotFather),
-  then opens `…/c/CDN-B` on a phone. Tag `step-1-complete` after that.
+- Nothing yet.
 
 ## Decisions made without the user
 | Date | Decision | Reasoning | Revisit? |
@@ -63,9 +66,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 29 Nov | Dependencies (all exact pins, ≥ 2 weeks old): preact (UI), @fontsource/anton + plus-jakarta-sans (self-hosted fonts), vite (build), typescript, eslint + @eslint/js + typescript-eslint (lint), vitest (tests), @playwright/test 1.63.0 (matches the pre-installed Chromium), esbuild (Code.gs bundle), write-excel-file (seed.xlsx, small, writes "@" text format), @types/node | Each is used by a step ① deliverable; no React, no component-test library (Playwright covers screens) | No |
 
 ## Blocked
-- Repo `bryantatai/hogc-board-games` not created yet (user is creating it). Work happens locally until then; CI and
-  Pages have not run on GitHub.
-- Live check of step ① needs the user's deploy (runbook steps 1–8).
+- Nothing.
 
 ## Open questions for the user (defaults in brackets)
 1. Crew view inside the Telegram app? [yes, plus the Sheet for bulk edits]
@@ -80,7 +81,6 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 8. ~~Weights in the public repo?~~ Answered by lead ruling L-01: real weights only in gitignored `private/`.
 
 ## Next action
-- User: create the GitHub repo, then follow `docs/07-release/deploy-runbook.md`; send the `/exec` URL.
-- Lead: keep a copy of `private/` somewhere safe (it is the only home of the real weights and the prototypes); add the
-  remote, push, confirm CI + Pages go green; send the user `seed.xlsx` built locally (prints "private/weights.csv");
-  tag `step-1-complete` after the phone test. Then dispatch step ② (borrow, first time, consent, write access, 409 race).
+- Step ② (borrow, first time, consent, write access, 409 race). Backend changes ship with `npm run deploy:backend`
+  (needs `clasp login` on the machine; `.clasp.json` is local only). Keep `private/` backed up: it is the only home of
+  the real weights and the prototypes.
