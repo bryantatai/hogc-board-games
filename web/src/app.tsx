@@ -221,7 +221,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   }
   useMainButton(tg, main);
 
-  let back: (() => void) | null = 'from' in view && view.from === 'scan' ? goHome : null;
+  // Every screen except home leads back home, including a copy opened straight from a sticker.
+  let back: (() => void) | null = view.name === 'home' || view.name === 'outside' || saving ? null : goHome;
   if (view.name === 'welcome' && !saving) {
     const { copy, from } = view;
     back = () => setView({ name: 'copy', copy, from });

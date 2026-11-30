@@ -132,3 +132,11 @@ test('a slow save shows progress, then "Still saving…"', async ({ page }, info
   await shot(page, 'saving', info);
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible({ timeout: 8000 });
 });
+
+test('a copy opened from a sticker has Back, which goes home', async ({ page }) => {
+  await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
+  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '‹ Back' })).toBeHidden();
+});
