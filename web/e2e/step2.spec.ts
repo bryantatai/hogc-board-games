@@ -51,15 +51,15 @@ test('a returning member borrows in one tap', async ({ page }, info) => {
   await shot(page, 'borrowed', info);
 
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
 });
 
-test('after borrowing, the copy shows as out with you', async ({ page }) => {
+test('after borrowing, scanning that copy again opens Return', async ({ page }) => {
   await page.goto('?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/CDN-B#tgWebAppStartParam=c_CDN-B');
   await mainButton(page).click();
   await page.getByRole('button', { name: 'Done' }).click();
-  await mainButton(page).click(); // scan the same sticker again
-  await expect(page.getByText('Out · with you')).toBeVisible();
+  await page.getByRole('button', { name: 'Scan a sticker' }).click();
+  await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
   await expect(page.locator('#tgm-bar')).toBeHidden();
 });
 
@@ -137,6 +137,6 @@ test('a copy opened from a sticker has Back, which goes home', async ({ page }) 
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
   await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
   await page.getByRole('button', { name: '‹ Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
   await expect(page.getByRole('button', { name: '‹ Back' })).toBeHidden();
 });

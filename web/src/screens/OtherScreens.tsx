@@ -1,7 +1,6 @@
 // (b) unknown sticker · (c) outside Telegram · (d) loading skeleton · home · problems.
 import { telegramStartLink } from '../../../shared/constants.ts';
 import { codeFromStartParam } from '../../../shared/codes.ts';
-import { ScanPicture } from '../components/ScanPicture.tsx';
 import { Icon, Message } from '../components/Shell.tsx';
 import { T } from '../copy.ts';
 
@@ -47,21 +46,6 @@ export function LoadingScreen({ slow }: { slow: boolean }) {
         <p class="slow" role="status">
           {T.stillLoading}
         </p>
-      )}
-    </div>
-  );
-}
-
-export function HomeScreen({ canScan, onDashboard }: { canScan: boolean; onDashboard?: () => void }) {
-  return (
-    <div class="verdict" data-screen="home">
-      <ScanPicture />
-      <h1>{T.homeTitle}</h1>
-      <p class="hint">{canScan ? T.homeHintCamera : T.homeHintNoScanner}</p>
-      {onDashboard && (
-        <button type="button" class="btn2" onClick={onDashboard}>
-          📊 {T.crewDashboard}
-        </button>
       )}
     </div>
   );

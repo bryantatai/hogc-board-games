@@ -52,7 +52,7 @@ async function cameraPhoto(page: Page): Promise<Buffer> {
 }
 
 async function snap(page: Page): Promise<void> {
-  await page.locator('input[type="file"][capture]').first().setInputFiles({ name: 'scale.jpg', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) });
+  await page.locator('input[type="file"]:not([capture])').first().setInputFiles({ name: 'scale.jpg', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) });
 }
 
 async function typeGrams(page: Page, grams: number): Promise<void> {
@@ -107,7 +107,7 @@ test('my own copy opens Return; the right weight closes it', async ({ page }, in
   await expect(page.getByText('Put it back on shelf')).toBeVisible();
   await shot(page, 'returned', info);
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
 });
 
 test('the number pad: no leading zero, five digits at most, delete works', async ({ page }) => {
@@ -152,7 +152,7 @@ test('off twice: "Weight looks off", then "Crew will check"', async ({ page }, i
   await expect(page.getByText('Leave it at the Helpdesk')).toBeVisible();
   await shot(page, 'crew', info);
   await mainButton(page).click();
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
 });
 
 test('return it for someone else', async ({ page }, info) => {
@@ -198,11 +198,12 @@ test('crew dashboard: today, checks, overdue, games and members', async ({ page 
   await page.getByRole('tab', { name: /Members/ }).click();
   await expect(page.getByRole('rowheader', { name: /Jun Hao/ })).toBeVisible();
   await page.getByRole('button', { name: '‹ Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
 });
 
 test('members have no dashboard button', async ({ page }) => {
   await page.goto('?mock=1');
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Crew dashboard/ })).toHaveCount(0);
 });
+

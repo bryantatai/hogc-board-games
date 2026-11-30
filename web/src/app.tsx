@@ -1,7 +1,7 @@
 // The whole app as a few screens in a state variable (no URL routing, so Telegram's launch data in the address
 // is never disturbed).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { BorrowResult, CopyView, JoinPayload, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
+import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
 import { MSG, cleanCg } from '../../shared/borrow.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
 import { makeRequestId, trackPhases, type Api } from './api.ts';
@@ -11,9 +11,10 @@ import { useBackButton, useMainButton } from './hooks.ts';
 import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/BorrowScreens.tsx';
 import { CopyScreen } from './screens/CopyScreen.tsx';
 import { DashboardScreen } from './screens/DashboardScreen.tsx';
+import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
 import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
-import { HomeScreen, LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type ProblemKind } from './screens/OtherScreens.tsx';
+import { LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type ProblemKind } from './screens/OtherScreens.tsx';
 import type { Launch, MainButtonOptions, Tg } from './tg.ts';
 
 /** How the person got to a screen: straight from a sticker, or from the in-app scanner (then Back goes home). */
@@ -39,6 +40,8 @@ interface Ret {
 export type View =
   | { name: 'outside'; startParam: string }
   | { name: 'home' }
+  | { name: 'find'; q: string; mood: string | null }
+  | { name: 'spot'; game: BrowseGame }
   | { name: 'loading'; code: string; slow: boolean; from: From }
   | { name: 'copy'; copy: CopyView; from: From }
   | { name: 'welcome'; copy: CopyView; from: From }
@@ -77,6 +80,19 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   const [saving, setSaving] = useState<'busy' | 'slow' | null>(null);
   const latest = useRef(0);
   const asked = useRef(false);
+  const [browse, setBrowse] = useState<Browse | null>(null);
+  const [browseLoading, setBrowseLoading] = useState(false);
+
+  /** Catalogue + my loans for My games and Find. Refreshed whenever the person comes back to them. */
+  const loadBrowse = useCallback(() => {
+    if (!api || !tg.launch.inTelegram) return;
+    setBrowseLoading(true);
+    void api.call('browse', {}).then((r) => {
+      setBrowseLoading(false);
+      if (r.kind === 'ok') setBrowse(r.data);
+    });
+  }, [api, tg]);
+  useEffect(loadBrowse, [loadBrowse]);
 
   const load = useCallback(
     (code: string, from: From) => {
@@ -253,12 +269,38 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     latest.current++; // ignore any answer still on its way
     setSaving(null);
     setView({ name: 'home' });
-  }, []);
+    loadBrowse();
+  }, [loadBrowse]);
+
+  const goFind = useCallback(() => {
+    latest.current++;
+    setSaving(null);
+    setView({ name: 'find', q: '', mood: null });
+    loadBrowse();
+  }, [loadBrowse]);
+
+  /** My games → Return: scanning that copy's sticker proves it is physically back (SPEC 0a.2). */
+  const returnLoan = useCallback(
+    (loan: MyLoan) => {
+      const opened = tg.scanQr(T.scanOn(loan.title), (text) => {
+        const code = codeFromScan(text);
+        if (code !== loan.code) {
+          tg.haptic.notify('error');
+          return false;
+        }
+        tg.haptic.impact('light');
+        load(code, 'scan');
+        return true;
+      });
+      if (!opened) load(loan.code, 'scan');
+    },
+    [tg, load],
+  );
 
   const savingButton = (text: string): MainButtonOptions => ({ text: saving === 'slow' ? T.stillSaving : text, progress: true });
 
   let main: MainButtonOptions | null = null;
-  if (view.name === 'home' && tg.canScan()) main = { text: T.scan, onClick: scan };
+  if (view.name === 'spot' && tg.canScan()) main = { text: T.scanToBorrow, onClick: scan };
   if (view.name === 'copy' && view.copy.status === 'free') {
     const { copy, from } = view;
     main = saving
@@ -314,6 +356,11 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
 
   // Every screen except home leads back home, including a copy opened straight from a sticker.
   let back: (() => void) | null = view.name === 'home' || view.name === 'outside' || saving ? null : goHome;
+  if (view.name === 'find' && view.mood) {
+    const { q } = view;
+    back = () => setView({ name: 'find', q, mood: null });
+  }
+  if (view.name === 'spot') back = () => setView({ name: 'find', q: '', mood: null });
   if (view.name === 'welcome' && !saving) {
     const { copy, from } = view;
     back = () => setView({ name: 'copy', copy, from });
@@ -334,11 +381,45 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   useBackButton(tg, back);
 
   return (
-    <Shell crew={role !== 'member'}>
+    <Shell
+      crew={role !== 'member'}
+      band={view.name !== 'home' && view.name !== 'find'}
+      tabs={
+        view.name === 'home' || view.name === 'find' || view.name === 'spot' ? (
+          <TabBar
+            active={view.name === 'home' ? 'mine' : 'find'}
+            badge={browse?.mine.length ?? 0}
+            canScan={tg.canScan()}
+            onMine={goHome}
+            onScan={scan}
+            onFind={goFind}
+          />
+        ) : undefined
+      }
+    >
       {view.name === 'outside' && <OutsideScreen startParam={view.startParam} />}
       {view.name === 'home' && (
-        <HomeScreen canScan={tg.canScan()} onDashboard={role !== 'member' && api ? () => setView({ name: 'dashboard' }) : undefined} />
+        <MyGamesScreen
+          mine={browse?.mine ?? []}
+          popular={browse?.games ?? []}
+          loading={browseLoading && !browse}
+          canScan={tg.canScan()}
+          onReturn={returnLoan}
+          onDashboard={role !== 'member' && api ? () => setView({ name: 'dashboard' }) : undefined}
+        />
       )}
+      {view.name === 'find' && (
+        <FindScreen
+          games={browse?.games ?? []}
+          loading={browseLoading}
+          q={view.q}
+          mood={view.mood}
+          onQuery={(q) => setView((v) => (v.name === 'find' ? { ...v, q } : v))}
+          onMood={(mood) => setView((v) => (v.name === 'find' ? { ...v, mood } : v))}
+          onOpen={(game) => setView({ name: 'spot', game })}
+        />
+      )}
+      {view.name === 'spot' && <SpotScreen g={view.game} />}
       {view.name === 'dashboard' && api && <DashboardScreen api={api} />}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} />}
       {view.name === 'copy' && <CopyScreen copy={view.copy} />}

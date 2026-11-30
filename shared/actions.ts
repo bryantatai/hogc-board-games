@@ -3,6 +3,7 @@
 // the mock reads the user without checking.
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, recordWriteAccess } from './borrow.ts';
+import { browseView } from './browse.ts';
 import { dashboardView } from './dashboard.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
@@ -78,6 +79,11 @@ export const ACTIONS: ActionTable = {
       if (!out.ok) throw new ActionError(out.code, out.message);
       return out.result;
     },
+  },
+  browse: {
+    access: 'read',
+    parse: () => ({}),
+    run: ({ db, user, now }) => browseView(db, user.id, now),
   },
   'crew.dashboard': {
     access: 'read',

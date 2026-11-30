@@ -1,7 +1,7 @@
-// Step ③: return. Three picture steps → the phone's camera → number pad in grams → verdict.
-// The camera is a plain <input type=file capture>: a <label> tap is a real user gesture on every Telegram client,
-// which Telegram's MainButton is not, so the photo buttons live on the page.
-import { useEffect, useRef, useState } from 'preact/hooks';
+// Step ③: return. Three picture steps → the camera → number pad in grams → verdict.
+// "Take photo" opens a camera inside the app (getUserMedia): Telegram on Android sends <input capture> to the photo
+// picker, so the file input alone never reaches the camera there. If the camera can't start, the gallery is offered.
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { CopyView, ReturnResult } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
@@ -22,6 +22,104 @@ export function pressKey(typed: string, key: string): string {
   if (!/^\d$/.test(key) || typed.length >= MAX_DIGITS) return typed;
   if (typed === '' && key === '0') return typed;
   return typed + key;
+}
+
+/** A live back-camera viewfinder with a shutter, full screen over the app. */
+function CameraOverlay({ onShot, onFail, onClose }: { onShot: (p: Shrunk) => void; onFail: () => void; onClose: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let stopped = false;
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false })
+      .then((s) => {
+        if (stopped) return s.getTracks().forEach((t) => t.stop());
+        stream = s;
+        const v = video.current!;
+        v.srcObject = s;
+        void v.play().then(() => setReady(true), onFail);
+      })
+      .catch(onFail);
+    return () => {
+      stopped = true;
+      stream?.getTracks().forEach((t) => t.stop());
+    };
+  }, [onFail]);
+
+  const shoot = () => {
+    const v = video.current;
+    if (!v || !v.videoWidth || busy) return;
+    setBusy(true);
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth;
+    c.height = v.videoHeight;
+    c.getContext('2d')!.drawImage(v, 0, 0);
+    c.toBlob(
+      (blob) => {
+        if (!blob) return onFail();
+        shrinkPhoto(blob).then(onShot, onFail);
+      },
+      'image/jpeg',
+      0.92,
+    );
+  };
+
+  return (
+    <div class="cam" role="dialog" aria-modal="true" aria-label={T.takePhoto}>
+      <video ref={video} class="cam-v" playsInline muted autoPlay />
+      <div class="cam-frame" aria-hidden="true" />
+      <p class="cam-hint">{ready ? T.camHint : T.camStarting}</p>
+      <div class="cam-ctl">
+        <button type="button" class="icon-btn dark" aria-label={T.close} onClick={onClose}>
+          <Icon.close />
+        </button>
+        <button type="button" class="shutter" aria-label={T.shutter} disabled={!ready || busy} onClick={shoot} />
+        <span class="cam-sp" />
+      </div>
+    </div>
+  );
+}
+
+const canUseCamera = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+
+/** Take photo: in-app camera when the browser has one; otherwise (or if it fails) the file picker. */
+function CameraButton({ label, className, onPicked }: { label: string; className: string; onPicked: (p: Shrunk) => void }) {
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(!canUseCamera());
+  const fail = useCallback(() => {
+    setOpen(false);
+    setFailed(true);
+  }, []);
+  if (failed) {
+    return (
+      <>
+        <p class="form-err" role="status">
+          {T.cameraBlocked}
+        </p>
+        <PhotoButton label={label} className={className} camera onPicked={onPicked} />
+      </>
+    );
+  }
+  return (
+    <>
+      <button type="button" class={className} onClick={() => setOpen(true)}>
+        <Icon.camera />
+        {label}
+      </button>
+      {open && (
+        <CameraOverlay
+          onShot={(p) => {
+            setOpen(false);
+            onPicked(p);
+          }}
+          onFail={fail}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
 }
 
 function PhotoButton({
@@ -137,7 +235,7 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
         </li>
       </ol>
       <div class="photo-btns">
-        <PhotoButton label={T.takePhoto} className="btn" camera onPicked={onPicked} />
+        <CameraButton label={T.takePhoto} className="btn" onPicked={onPicked} />
         <PhotoButton label={T.fromGallery} className="btn2" camera={false} onPicked={onPicked} />
       </div>
     </div>
@@ -152,7 +250,7 @@ export function PhotoCheck({ photo, onRetake }: { photo: Shrunk; onRetake: (p: S
       <p class="hint left">{T.checkPhotoHint}</p>
       <img class="shot" src={photo.dataUrl} alt={T.yourPhoto} />
       <div class="photo-btns">
-        <PhotoButton label={T.retake} className="btn2" camera onPicked={onRetake} />
+        <CameraButton label={T.retake} className="btn2" onPicked={onRetake} />
         <PhotoButton label={T.fromGallery} className="btn2" camera={false} onPicked={onRetake} />
       </div>
     </div>

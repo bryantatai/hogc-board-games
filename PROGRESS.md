@@ -96,7 +96,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 30 Nov | Telegram messages on return (incl. "returned for you") wait for step ④ with the Bot API work | One place for all bot messages | No |
 
 | 30 Nov | Crew dashboard (PO asked for an HTML dashboard; chose "Crew tab in the app"): `crew.dashboard`, crew/IC only, from the home screen | Live, behind Telegram sign-in, no extra login; first piece of step ⑥ | No |
-| 30 Nov | Crew see a borrower's first name + CG on the dashboard (SPEC §4 said initials only) | Crew must follow up overdue loans; they see the same in the Sheet | Ask PO / IC |
+| 30 Nov | Crew see a borrower's first name + CG on the dashboard (SPEC §4 said initials only) | Crew must follow up overdue loans; they see the same in the Sheet | No: PO confirmed 30 Nov |
 | 30 Nov | Writes use one format call per block (was one per column); photos shrink to 250 KB | PO saw ~5 s to "Thanks!" | No |
 
 ## Blocked

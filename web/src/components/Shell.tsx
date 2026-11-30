@@ -1,16 +1,32 @@
 import type { ComponentChildren } from 'preact';
 import { T } from '../copy.ts';
 
-/** The black brand band (logo + name) above every screen, from the prototype's `mhead`. */
-export function Shell({ crew = false, children }: { crew?: boolean; children: ComponentChildren }) {
+/**
+ * The black brand band (logo + name) above every screen, from the prototype's `mhead`. My games and Find draw their
+ * own black header instead (band=false). `tabs` is the bottom tab bar.
+ */
+export function Shell({
+  crew = false,
+  band = true,
+  tabs,
+  children,
+}: {
+  crew?: boolean;
+  band?: boolean;
+  tabs?: ComponentChildren;
+  children: ComponentChildren;
+}) {
   return (
     <>
-      <header class="mhead">
-        <span class="logo" role="img" aria-label="Heart of God Church" />
-        <span class="mhead-name">{T.brand}</span>
-        {crew && <span class="crew-chip">{T.crew}</span>}
-      </header>
+      {band && (
+        <header class="mhead">
+          <span class="logo" role="img" aria-label="Heart of God Church" />
+          <span class="mhead-name">{T.brand}</span>
+          {crew && <span class="crew-chip">{T.crew}</span>}
+        </header>
+      )}
       <main class="scroll">{children}</main>
+      {tabs}
     </>
   );
 }
@@ -65,5 +81,7 @@ export const Icon = {
   camera: () => sv('M4 8h3l1.6-2.4h6.8L17 8h3v11H4zM12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z'),
   image: () => sv('M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01'),
   del: () => sv('M9 5h11v14H9l-6-7zM12.5 9.5l5 5M17.5 9.5l-5 5'),
+  scan: () => sv('M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M7 12h10'),
+  search: () => sv('M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l5 5'),
   ret: () => sv('M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11'),
 };

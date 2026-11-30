@@ -100,12 +100,15 @@ export interface ReturnResult {
 
 export type { Dashboard } from './dashboard.ts';
 import type { Dashboard } from './dashboard.ts';
+export type { Browse, BrowseGame, MyLoan } from './browse.ts';
+import type { Browse } from './browse.ts';
 
 export interface ActionMap {
   session: { payload: Record<string, never>; data: SessionData };
   'copy.get': { payload: { code: string }; data: CopyView };
   'loan.borrow': { payload: BorrowPayload; data: BorrowResult };
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
+  browse: { payload: Record<string, never>; data: Browse };
   'crew.dashboard': { payload: Record<string, never>; data: Dashboard };
   'member.writeAccess': { payload: { allowed: boolean }; data: { writeAccess: WriteAccess } };
 }

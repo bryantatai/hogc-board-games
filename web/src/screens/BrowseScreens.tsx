@@ -1,0 +1,278 @@
+// My games (home), Find (search, moods, cover grid) and Where is it (shelf), with the bottom tab bar
+// (SPEC 0a: My games · [Scan] · Find). Ported from the member prototype's home / find / results / spot screens.
+import type { BrowseGame, MyLoan } from '../../../shared/api.ts';
+import { Cover } from '../components/Cover.tsx';
+import { Icon } from '../components/Shell.tsx';
+import { ScanPicture } from '../components/ScanPicture.tsx';
+import { MOODS, T, minutesText, playersText } from '../copy.ts';
+
+export const MOOD_ORDER = ['fast', 'party', 'brainy', 'liars', 'talk', 'mystery'] as const;
+
+export function TabBar({
+  active,
+  badge,
+  canScan,
+  onMine,
+  onScan,
+  onFind,
+}: {
+  active: 'mine' | 'find' | null;
+  badge: number;
+  canScan: boolean;
+  onMine: () => void;
+  onScan: () => void;
+  onFind: () => void;
+}) {
+  return (
+    <nav class="tabbar" aria-label={T.tabsLabel}>
+      <button type="button" class="tab" aria-current={active === 'mine' ? 'page' : undefined} onClick={onMine}>
+        <span class="ti">
+          <Icon.bag />
+          {badge > 0 && <span class="badge">{badge}</span>}
+        </span>
+        <span class="tl">{T.myGames}</span>
+      </button>
+      {canScan && (
+        <button type="button" class="tab-scan" aria-label={T.scan} onClick={onScan}>
+          <Icon.scan />
+        </button>
+      )}
+      <button type="button" class="tab" aria-current={active === 'find' ? 'page' : undefined} onClick={onFind}>
+        <span class="ti">
+          <Icon.search />
+        </span>
+        <span class="tl">{T.find}</span>
+      </button>
+    </nav>
+  );
+}
+
+function DueChip({ overdueDays }: { overdueDays: number }) {
+  return overdueDays > 0 ? (
+    <span class="st st-crit">
+      <span aria-hidden="true">⚠️</span>
+      {T.overdueDays(overdueDays)}
+    </span>
+  ) : (
+    <span class="st st-warn">
+      <span aria-hidden="true">🌙</span>
+      {T.endOfDay}
+    </span>
+  );
+}
+
+export function MyGamesScreen({
+  mine,
+  popular,
+  loading,
+  canScan,
+  onReturn,
+  onDashboard,
+}: {
+  mine: MyLoan[];
+  popular: BrowseGame[];
+  loading: boolean;
+  canScan: boolean;
+  onReturn: (loan: MyLoan) => void;
+  onDashboard?: () => void;
+}) {
+  const fan = popular.slice(0, 2);
+  return (
+    <div class="home" data-screen="home">
+      <section class="hero">
+        <span class="logo" role="img" aria-label="Heart of God Church" />
+        <h1 class="hero-h">
+          <span>{T.libraryLine1}</span>{' '}
+          <span>{T.libraryLine2}</span>
+        </h1>
+        <div class="hero-fan" aria-hidden="true">
+          {fan.map((g) => (
+            <Cover key={g.gameId} title={g.title} gameId={g.gameId} />
+          ))}
+        </div>
+      </section>
+      <div class="pad home-body">
+        {mine.map((l) => (
+          <article key={l.loanId} class="mycard">
+            <div class="my-top">
+              <Cover title={l.title} gameId={l.gameId} class="my-cv" />
+              <div class="my-info">
+                <b>{l.title}</b>
+                <DueChip overdueDays={l.overdueDays} />
+              </div>
+            </div>
+            <button type="button" class="btn" onClick={() => onReturn(l)}>
+              <Icon.ret />
+              {T.returnTitle}
+            </button>
+          </article>
+        ))}
+        {mine.length === 0 && !loading && (
+          <div class="verdict home-empty">
+            <ScanPicture />
+            <h2>{T.homeTitle}</h2>
+            <p class="hint">{canScan ? T.homeHintCamera : T.homeHintNoScanner}</p>
+          </div>
+        )}
+        {mine.length === 0 && loading && <span class="sk sk-card" />}
+        {onDashboard && (
+          <button type="button" class="btn2" onClick={onDashboard}>
+            📊 {T.crewDashboard}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Availability({ g }: { g: BrowseGame }) {
+  return g.free > 0 ? (
+    <span class="status in sm">
+      <span class="ck">
+        <Icon.check />
+      </span>
+      {T.available(g.free, g.total)}
+    </span>
+  ) : (
+    <span class="status out sm">⏳ {T.out}</span>
+  );
+}
+
+function GameCard({ g, onOpen }: { g: BrowseGame; onOpen: (g: BrowseGame) => void }) {
+  const mood = MOODS[g.mood];
+  const players = playersText(g.players);
+  const minutes = minutesText(g.minutes);
+  return (
+    <li>
+      <button type="button" class="gcard" onClick={() => onOpen(g)} aria-label={`${g.title}, ${g.free > 0 ? T.available(g.free, g.total) : T.out}`}>
+        <span class="gc-cv">
+          <Cover title={g.title} gameId={g.gameId} />
+          <Availability g={g} />
+        </span>
+        <span class="gc-meta">
+          {players && <span>👥 {players}</span>}
+          {minutes && <span>⏱ {minutes}</span>}
+          {mood && (
+            <span class="gc-mood" aria-hidden="true">
+              {mood.emoji}
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+export function FindScreen({
+  games,
+  loading,
+  q,
+  mood,
+  onQuery,
+  onMood,
+  onOpen,
+}: {
+  games: BrowseGame[];
+  loading: boolean;
+  q: string;
+  mood: string | null;
+  onQuery: (q: string) => void;
+  onMood: (m: string | null) => void;
+  onOpen: (g: BrowseGame) => void;
+}) {
+  const needle = q.trim().toLowerCase();
+  const shown = games.filter((g) => (!mood || g.mood === mood) && (!needle || g.title.toLowerCase().includes(needle)));
+  const count = (m: string) => games.filter((g) => g.mood === m).length;
+  const picked = mood ? MOODS[mood] : null;
+  return (
+    <div class="find" data-screen="find">
+      <div class="find-bar">
+        <span class="logo" role="img" aria-label="Heart of God Church" />
+        <label class="searchpill">
+          <Icon.search />
+          <input
+            type="search"
+            value={q}
+            placeholder={T.searchPlaceholder}
+            aria-label={T.searchGames}
+            onInput={(e) => onQuery((e.currentTarget as HTMLInputElement).value)}
+          />
+        </label>
+      </div>
+      <div class="pad">
+        {!mood && !needle && (
+          <ul class="moods" aria-label={T.moods}>
+            {MOOD_ORDER.map((m) => (
+              <li key={m}>
+                <button type="button" class={`mood m-${m}`} onClick={() => onMood(m)}>
+                  <span class="mi" aria-hidden="true">
+                    {MOODS[m]!.emoji}
+                  </span>
+                  <span class="mn">{count(m)}</span>
+                  <b>{MOODS[m]!.label}</b>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div class="find-head">
+          {picked ? (
+            <h2 class="h-anton">
+              <span aria-hidden="true">{picked.emoji}</span> {picked.label} <span class="cnt">{shown.length}</span>
+            </h2>
+          ) : (
+            <h2 class="find-count">
+              🎲 {needle ? T.results(shown.length) : T.allGames(games.length)}
+            </h2>
+          )}
+          <span class="pop">🔥 {T.popularFirst}</span>
+        </div>
+        {loading && games.length === 0 ? (
+          <ul class="ggrid">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i}>
+                <span class="sk sk-gcard" />
+              </li>
+            ))}
+          </ul>
+        ) : shown.length === 0 ? (
+          <p class="dempty">{T.noResults}</p>
+        ) : (
+          <ul class="ggrid">
+            {shown.map((g) => (
+              <GameCard key={g.gameId} g={g} onOpen={onOpen} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function SpotScreen({ g }: { g: BrowseGame }) {
+  const players = playersText(g.players);
+  const minutes = minutesText(g.minutes);
+  return (
+    <div class="pad" data-screen="spot">
+      <div class="spot-top">
+        <Cover title={g.title} gameId={g.gameId} class="spot-cv" />
+        <div class="spot-info">
+          <h1 class={`g-title${g.title.length > 11 ? ' long' : ''}`}>{g.title}</h1>
+          <Availability g={g} />
+          <span class="spot-facts">
+            {players && <span>👥 {players}</span>}
+            {minutes && <span>⏱ {minutes}</span>}
+          </span>
+        </div>
+      </div>
+      <section class="shelfcard" aria-label={T.whereIsIt}>
+        <span class="sc-pin">
+          <Icon.pin />
+        </span>
+        <span class="sc-l">{T.shelf}</span>
+        <b class="sc-code">{g.shelf || '?'}</b>
+      </section>
+      {(!g.shelf || g.shelf === '?') && <p class="hint left">{T.shelfUnknown}</p>}
+    </div>
+  );
+}

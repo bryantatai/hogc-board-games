@@ -62,11 +62,11 @@ test('copy screen (dark): follows the Telegram theme, and switches live', async 
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light');
 });
 
-test('a copy out with someone else shows their initials and no Borrow button', async ({ page }, info) => {
+test('a copy out with someone else shows their initials and offers Return it for them', async ({ page }, info) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_TTR-A');
   await expect(page.getByRole('heading', { name: 'Ticket to Ride' })).toBeVisible();
   await expect(page.getByText('Out · with J.H.')).toBeVisible();
-  await expect(page.locator('#tgm-bar')).toBeHidden();
+  await expect(mainButton(page)).toHaveText('Return it for them');
   await shot(page, 'copy-out', info);
 });
 
@@ -107,15 +107,15 @@ test('loading skeleton, then "Still loading…" after 3 s, then the copy', async
 
 test('home: the in-app scanner opens a copy, and Back returns home', async ({ page }, info) => {
   await page.goto('?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/jns-b');
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
   await shot(page, 'home', info);
-  await expect(mainButton(page)).toHaveText('Scan a sticker');
-  await mainButton(page).click();
+  await expect(page.locator('#tgm-bar')).toBeHidden();
+  await page.getByRole('button', { name: 'Scan a sticker' }).click();
   await expect(page.getByRole('heading', { name: 'Jungle Speed' })).toBeVisible();
   await expect(page.getByText('Available · 3 of 3')).toBeVisible();
   expect(await calls(page)).toEqual(expect.arrayContaining(['showScanQrPopup:Scan the QR sticker on the box', 'haptic:impact:light']));
   await page.getByRole('button', { name: '‹ Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
 });
 
 test('an old Telegram (6.0) skips newer features but still works', async ({ page }) => {
