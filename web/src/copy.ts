@@ -95,6 +95,7 @@ export const T = {
   swipeHint: 'Swipe for more',
   seeInAction: 'See it in action',
   howToPlay: 'How to play',
+  clipOpenYoutube: 'Not playing? Open in YouTube',
   yourTelegramId: (id: string) => `Your Telegram ID: ${id}`,
   foundIt: (code: string) => `Found ${code}`,
   videoHook: 'Hook',

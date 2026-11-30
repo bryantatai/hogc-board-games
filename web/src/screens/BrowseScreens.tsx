@@ -7,6 +7,7 @@ import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { ScanPicture } from '../components/ScanPicture.tsx';
 import { VideoButton } from '../components/VideoButton.tsx';
+import { VideoClip } from '../components/VideoClip.tsx';
 import { dayLabel } from '../../../shared/messages.ts';
 import { todaySgt } from './BagAndDue.tsx';
 import { MOODS, T, minutesText, playersText } from '../copy.ts';
@@ -454,10 +455,10 @@ export function SpotScreen({ g, onOpenVideo }: { g: BrowseGame; onOpenVideo: (ur
         <b class="sc-code">{g.shelf || '?'}</b>
       </section>
       {(!g.shelf || g.shelf === '?') && <p class="hint left">{T.shelfUnknown}</p>}
-      {(g.hook || g.howto) && (
+      {g.hook && <VideoClip video={g.hook} onOpen={onOpenVideo} />}
+      {g.howto && (
         <div class="row">
-          {g.hook && <VideoButton video={g.hook} label={T.seeInAction} onOpen={onOpenVideo} />}
-          {g.howto && <VideoButton video={g.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
+          <VideoButton video={g.howto} label={T.howToPlay} onOpen={onOpenVideo} />
         </div>
       )}
     </div>

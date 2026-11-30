@@ -3,6 +3,7 @@ import type { CopyView } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { VideoButton } from '../components/VideoButton.tsx';
+import { VideoClip } from '../components/VideoClip.tsx';
 import { MOODS, T, minutesText, playersText } from '../copy.ts';
 
 function StatusPill({ copy }: { copy: CopyView }) {
@@ -75,10 +76,10 @@ export function CopyScreen({ copy, onOpenVideo }: { copy: CopyView; onOpenVideo:
           {T.shelf} <span class="code">{copy.shelf}</span>
         </span>
       </div>
-      {(copy.hook || copy.howto) && (
+      {copy.hook && <VideoClip video={copy.hook} onOpen={onOpenVideo} />}
+      {copy.howto && (
         <div class="row">
-          {copy.hook && <VideoButton video={copy.hook} label={T.seeInAction} onOpen={onOpenVideo} />}
-          {copy.howto && <VideoButton video={copy.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
+          <VideoButton video={copy.howto} label={T.howToPlay} onOpen={onOpenVideo} />
         </div>
       )}
     </div>

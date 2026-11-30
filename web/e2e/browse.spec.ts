@@ -200,7 +200,12 @@ test('crew: photos and All good show loading states while waiting', async ({ pag
 test('videos: See it in action on a copy, How to play on My games; both open with Telegram', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
   await expect(page.getByRole('button', { name: 'How to play' })).toBeVisible();
+  await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>player</p>' }));
   await page.getByRole('button', { name: 'See it in action' }).click();
+  const player = page.locator('.clip iframe');
+  await expect(player).toHaveAttribute('src', /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}\?start=\d+&end=\d+&autoplay=1&mute=1/);
+  expect((await calls(page)).some((c) => c.startsWith('openLink:'))).toBe(false); // stays in the app
+  await page.getByRole('button', { name: 'Not playing? Open in YouTube' }).click();
   expect((await calls(page)).some((c) => c.startsWith('openLink:https://www.youtube.com/'))).toBe(true);
   await page.getByRole('button', { name: '‹ Back' }).click();
   await expect(page.locator('.mycard').getByRole('button', { name: 'How to play' })).toBeVisible();
@@ -426,4 +431,11 @@ test('crew: weigh a new box in the copy editor', async ({ page }) => {
   await first.getByRole('button', { name: 'Save' }).nth(1).click();
   await expect(first.getByRole('button', { name: 'Save' }).nth(1)).toBeDisabled();
   await expect(weight).toHaveValue('912');
+});
+
+test('See it in action: a clip poster on the game page', async ({ page }, info) => {
+  await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
+  await expect(page.locator('.clip-poster')).toBeVisible();
+  await expect(page.locator('.clip iframe')).toHaveCount(0); // player loads only on tap
+  await shot(page, 'clip', info);
 });

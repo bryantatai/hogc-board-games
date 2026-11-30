@@ -52,6 +52,8 @@ function contentSecurityPolicy(): Plugin {
     // https: for publisher cover images (PO, 1 Dec 2026); scripts and API calls stay locked down.
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
+    // "See it in action" clips play inline from YouTube's no-cookie player (PO, 1 Dec 2026).
+    "frame-src https://www.youtube-nocookie.com",
     "style-src 'self' 'unsafe-inline'",
     "base-uri 'none'",
     "form-action 'none'",
