@@ -59,7 +59,7 @@ export interface DashGame {
   checking: number;
   missing: number;
   missingCodes: string[];
-  copies: { code: string; status: string; reason: string; shelf: string; out: boolean }[];
+  copies: { code: string; status: string; reason: string; shelf: string; out: boolean; weightG: number | null }[];
   hookUrl: string;
   hookTitle: string;
   hookOk: boolean;
@@ -189,7 +189,7 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
         missingCodes: mine.filter((c) => c.status === 'Missing').map((c) => c.code),
         copies: copies
           .filter((c) => c.game_id === g.game_id)
-          .map((c) => ({ code: c.code, status: c.status, reason: c.status_reason, shelf: c.shelf, out: openCodes.has(c.code) })),
+          .map((c) => ({ code: c.code, status: c.status, reason: c.status_reason, shelf: c.shelf, out: openCodes.has(c.code), weightG: c.weight_g })),
         hookUrl: g.hook_url,
         hookTitle: g.hook_title,
         hookOk: g.hook_ok,

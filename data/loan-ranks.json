@@ -1,0 +1,321 @@
+{
+ "source": "Helpdesk loan form, 2,168 loans, Oct 2024 – Nov 2026 (counts only)",
+ "ranks": [
+  {
+   "id": "AVL",
+   "rank": 1
+  },
+  {
+   "id": "CDN",
+   "rank": 2
+  },
+  {
+   "id": "RMK",
+   "rank": 3
+  },
+  {
+   "id": "JNS",
+   "rank": 4
+  },
+  {
+   "id": "JNG",
+   "rank": 5
+  },
+  {
+   "id": "SCH",
+   "rank": 6
+  },
+  {
+   "id": "EXK",
+   "rank": 7
+  },
+  {
+   "id": "AZL",
+   "rank": 8
+  },
+  {
+   "id": "SPL",
+   "rank": 9
+  },
+  {
+   "id": "MSM",
+   "rank": 10
+  },
+  {
+   "id": "CHS",
+   "rank": 11
+  },
+  {
+   "id": "MND",
+   "rank": 12
+  },
+  {
+   "id": "NFR",
+   "rank": 13
+  },
+  {
+   "id": "UGD",
+   "rank": 14
+  },
+  {
+   "id": "SBT",
+   "rank": 15
+  },
+  {
+   "id": "UNO",
+   "rank": 16
+  },
+  {
+   "id": "WNR",
+   "rank": 17
+  },
+  {
+   "id": "SND",
+   "rank": 18
+  },
+  {
+   "id": "SHG",
+   "rank": 19
+  },
+  {
+   "id": "COP",
+   "rank": 20
+  },
+  {
+   "id": "HLG",
+   "rank": 21
+  },
+  {
+   "id": "UNM",
+   "rank": 22
+  },
+  {
+   "id": "JRJ",
+   "rank": 23
+  },
+  {
+   "id": "UNP",
+   "rank": 24
+  },
+  {
+   "id": "BNG",
+   "rank": 25
+  },
+  {
+   "id": "UNU",
+   "rank": 26
+  },
+  {
+   "id": "CHC",
+   "rank": 27
+  },
+  {
+   "id": "MFT",
+   "rank": 28
+  },
+  {
+   "id": "MCE",
+   "rank": 29
+  },
+  {
+   "id": "UNF",
+   "rank": 30
+  },
+  {
+   "id": "TTR",
+   "rank": 31
+  },
+  {
+   "id": "TTB",
+   "rank": 32
+  },
+  {
+   "id": "PCT",
+   "rank": 33
+  },
+  {
+   "id": "ULW",
+   "rank": 34
+  },
+  {
+   "id": "RST",
+   "rank": 35
+  },
+  {
+   "id": "SCO",
+   "rank": 36
+  },
+  {
+   "id": "GAM",
+   "rank": 37
+  },
+  {
+   "id": "UNS",
+   "rank": 38
+  },
+  {
+   "id": "LSL",
+   "rank": 39
+  },
+  {
+   "id": "PFP",
+   "rank": 40
+  },
+  {
+   "id": "KOT",
+   "rank": 41
+  },
+  {
+   "id": "ASP",
+   "rank": 42
+  },
+  {
+   "id": "SDN",
+   "rank": 43
+  },
+  {
+   "id": "ATA",
+   "rank": 44
+  },
+  {
+   "id": "RFI",
+   "rank": 45
+  },
+  {
+   "id": "MNI",
+   "rank": 46
+  },
+  {
+   "id": "CLD",
+   "rank": 47
+  },
+  {
+   "id": "DCP",
+   "rank": 48
+  },
+  {
+   "id": "TSR",
+   "rank": 49
+  },
+  {
+   "id": "TCG",
+   "rank": 50
+  },
+  {
+   "id": "ANM",
+   "rank": 51
+  },
+  {
+   "id": "CTN",
+   "rank": 52
+  },
+  {
+   "id": "CCL",
+   "rank": 53
+  },
+  {
+   "id": "SCD",
+   "rank": 54
+  },
+  {
+   "id": "T3P",
+   "rank": 55
+  },
+  {
+   "id": "KPK",
+   "rank": 56
+  },
+  {
+   "id": "SGP",
+   "rank": 57
+  },
+  {
+   "id": "T3G",
+   "rank": 58
+  },
+  {
+   "id": "WLP",
+   "rank": 59
+  },
+  {
+   "id": "MSC",
+   "rank": 60
+  },
+  {
+   "id": "MNC",
+   "rank": 61
+  },
+  {
+   "id": "RMF",
+   "rank": 62
+  },
+  {
+   "id": "CHK",
+   "rank": 63
+  },
+  {
+   "id": "CTD",
+   "rank": 64
+  },
+  {
+   "id": "CN4",
+   "rank": 65
+  },
+  {
+   "id": "DCR",
+   "rank": 66
+  },
+  {
+   "id": "HLD",
+   "rank": 67
+  },
+  {
+   "id": "SCT",
+   "rank": 68
+  },
+  {
+   "id": "CTV",
+   "rank": 69
+  },
+  {
+   "id": "DRD",
+   "rank": 70
+  },
+  {
+   "id": "HWW",
+   "rank": 71
+  },
+  {
+   "id": "SKK",
+   "rank": 72
+  },
+  {
+   "id": "TIR",
+   "rank": 73
+  },
+  {
+   "id": "DSA",
+   "rank": 74
+  },
+  {
+   "id": "INT",
+   "rank": 75
+  },
+  {
+   "id": "KNG",
+   "rank": 76
+  },
+  {
+   "id": "MNM",
+   "rank": 77
+  },
+  {
+   "id": "NFW",
+   "rank": 78
+  },
+  {
+   "id": "SMT",
+   "rank": 79
+  }
+ ]
+}

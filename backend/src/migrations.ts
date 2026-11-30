@@ -2,6 +2,10 @@
 // so nobody has to run anything by hand.
 import approvals from '../../data/video-approvals.json';
 import cleanup from '../../data/title-cleanup.json';
+import ranks from '../../data/loan-ranks.json';
+import newGames from '../../data/new-games.json';
+import { sgtIso } from '../../shared/time.ts';
+import { appendRows, readTable } from './sheet.ts';
 import { readConfig } from './config.ts';
 import { openBook, withScriptLock } from './sheet.ts';
 
@@ -88,9 +92,81 @@ function cleanTitles(book: GasSpreadsheet): string {
   return `${changed} title(s) cleaned`;
 }
 
+/** loans_rank from the real borrow history (by game_id; games added later keep theirs). */
+function realRanks(book: GasSpreadsheet): string {
+  const sheet = book.getSheetByName('Games');
+  if (!sheet) return 'no Games tab';
+  const values = sheet.getDataRange().getValues();
+  const headers = (values[0] ?? []).map((h) => String(h ?? '').trim());
+  const id = headers.indexOf('game_id');
+  const rank = headers.indexOf('loans_rank');
+  if (id < 0 || rank < 0) return 'Games columns missing';
+  const byId = new Map((ranks as { ranks: { id: string; rank: number }[] }).ranks.map((r) => [r.id, r.rank]));
+  let changed = 0;
+  const col = values.slice(1).map((r) => {
+    const want = byId.get(String(r[id] ?? '').trim().toUpperCase());
+    if (want === undefined || r[rank] === want) return [r[rank]];
+    changed++;
+    return [want];
+  });
+  if (values.length > 1) sheet.getRange(2, rank + 1, values.length - 1, 1).setValues(col);
+  try {
+    CacheService.getScriptCache().put('ver:Games', String(Date.now()), 21_600);
+  } catch {
+    // shows within a minute anyway
+  }
+  return `${changed} rank(s) set from the loan history`;
+}
+
+/** Games the loan history shows were borrowed but missing; their copies start unweighed (crew weigh them in the app). */
+function addMissingGames(book: GasSpreadsheet): string {
+  const games = readTable(book, 'Games').map((r) => String(r.game_id ?? '').trim().toUpperCase());
+  const copies = readTable(book, 'Copies').map((r) => String(r.code ?? '').trim().toUpperCase());
+  const at = sgtIso(new Date());
+  const list = (newGames as { games: { game_id: string; title: string; players: string; minutes: string; mood: string; pitch: string; loans_rank: number; copies: string[] }[] }).games;
+  const gameRows = list
+    .filter((g) => !games.includes(g.game_id))
+    .map((g) => ({ game_id: g.game_id, title: g.title, players: g.players, minutes: g.minutes, mood: g.mood, pitch: g.pitch, loans_rank: g.loans_rank, hook_ok: false, howto_ok: false, active: true }));
+  const copyRows = list.flatMap((g) =>
+    g.copies
+      .filter((c) => !copies.includes(c))
+      .map((c) => ({ code: c, game_id: g.game_id, set_letter: c.split('-')[1] ?? '', shelf: '?', status: 'Active', status_reason: 'Added (loan history)', updated_at: at })),
+  );
+  appendRows(book, 'Games', gameRows);
+  appendRows(book, 'Copies', copyRows);
+  try {
+    const cache = CacheService.getScriptCache();
+    cache.put('ver:Games', String(Date.now()), 21_600);
+    cache.put('ver:Copies', String(Date.now()), 21_600);
+  } catch {
+    // shows within a minute anyway
+  }
+  return `${gameRows.length} game(s) and ${copyRows.length} copy(ies) added`;
+}
+
+/** Visible, editable rows for settings that until now only had built-in defaults. */
+function addSettingRows(book: GasSpreadsheet): string {
+  const have = new Set(readTable(book, 'Settings').map((r) => String(r.key ?? '').trim()));
+  const rows = [
+    { key: 'max_loan_days', value: '7' },
+    { key: 'max_games_per_borrow', value: '3' },
+    { key: 'featured', value: '' },
+  ].filter((r) => !have.has(r.key));
+  appendRows(book, 'Settings', rows);
+  try {
+    CacheService.getScriptCache().put('ver:Settings', String(Date.now()), 21_600);
+  } catch {
+    // shows within a minute anyway
+  }
+  return `${rows.length} setting row(s) added`;
+}
+
 const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'videos-2026-12-01', run: approveCheckedVideos },
   { id: 'titles-2026-12-01', run: cleanTitles },
+  { id: 'new-games-2026-12-01', run: addMissingGames },
+  { id: 'settings-2026-12-01', run: addSettingRows },
+  { id: 'ranks-2026-12-01', run: realRanks },
 ];
 
 export function runMigrations(): void {

@@ -27,13 +27,15 @@ export function buildCatalogue(gamesCsv: string, weightsCsv: string, updatedAt: 
   const gameRecords = parseCsv(gamesCsv);
   const weightRecords = parseCsv(weightsCsv);
 
-  // Games, most-borrowed first, so the busiest games get the most readable prefixes.
+  // A game_id column pins a game's code for good (printed stickers carry it). Games without one get a prefix,
+  // most-borrowed first, so the busiest games get the most readable prefixes; pinned ids are never handed out again.
+  const pinned = (r: Record<string, string>) => (r.game_id ?? '').trim().toUpperCase();
   const ordered = [...gameRecords].sort((a, b) => rank(a) - rank(b));
-  const taken = new Set<string>();
+  const taken = new Set<string>(gameRecords.map(pinned).filter(Boolean));
   const idByTitle = new Map<string, string>();
   const games: GameRow[] = ordered.map((r) => {
     const title = r.game ?? '';
-    const id = uniquePrefix(title, taken);
+    const id = pinned(r) || uniquePrefix(title, taken);
     taken.add(id);
     idByTitle.set(titleKey(title), id);
     return {

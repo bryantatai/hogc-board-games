@@ -1,0 +1,141 @@
+{
+ "added": "2026-12-01",
+ "games": [
+  {
+   "game_id": "AZL",
+   "title": "Azul",
+   "players": "2-4",
+   "minutes": "30-45",
+   "mood": "brainy",
+   "pitch": "Draft colourful tiles and lay them on your wall in patterns, without wasting any on the floor.",
+   "loans_rank": 8,
+   "copies": [
+    "AZL-A",
+    "AZL-B"
+   ]
+  },
+  {
+   "game_id": "ASP",
+   "title": "Azul Summer Pavilion",
+   "players": "2-4",
+   "minutes": "30-45",
+   "mood": "brainy",
+   "pitch": "Azul's sequel: collect coloured tiles to build star-shaped pavilions, with a new wild colour every round.",
+   "loans_rank": 42,
+   "copies": [
+    "ASP-A"
+   ]
+  },
+  {
+   "game_id": "CHS",
+   "title": "Chess",
+   "players": "2",
+   "minutes": "30-60",
+   "mood": "brainy",
+   "pitch": "The classic game of strategy: outthink your opponent and checkmate the king.",
+   "loans_rank": 11,
+   "copies": [
+    "CHS-A",
+    "CHS-B",
+    "CHS-C"
+   ]
+  },
+  {
+   "game_id": "CHC",
+   "title": "Chinese Chess",
+   "players": "2",
+   "minutes": "30-60",
+   "mood": "brainy",
+   "pitch": "Xiangqi: cannons, a river and a palace in the classic Chinese game of strategy.",
+   "loans_rank": 27,
+   "copies": [
+    "CHC-A",
+    "CHC-B"
+   ]
+  },
+  {
+   "game_id": "MCE",
+   "title": "Monopoly Cheater's Edition",
+   "players": "3-8",
+   "minutes": "60-90",
+   "mood": "party",
+   "pitch": "Monopoly where cheating is part of the game: get away with it, or get caught and pay up.",
+   "loans_rank": 29,
+   "copies": [
+    "MCE-A"
+   ]
+  },
+  {
+   "game_id": "LSL",
+   "title": "Last Letter",
+   "players": "3-8",
+   "minutes": "15",
+   "mood": "fast",
+   "pitch": "Race to name something in your picture that starts with the last letter of the word just said.",
+   "loans_rank": 39,
+   "copies": [
+    "LSL-A"
+   ]
+  },
+  {
+   "game_id": "MNI",
+   "title": "The Mind",
+   "players": "2-4",
+   "minutes": "20",
+   "mood": "brainy",
+   "pitch": "Play your number cards in rising order as a team, without saying a word.",
+   "loans_rank": 46,
+   "copies": [
+    "MNI-A"
+   ]
+  },
+  {
+   "game_id": "RFI",
+   "title": "Roll for It",
+   "players": "2-4",
+   "minutes": "15",
+   "mood": "fast",
+   "pitch": "Roll your dice to match the patterns on the cards and claim them before anyone else.",
+   "loans_rank": 45,
+   "copies": [
+    "RFI-A"
+   ]
+  },
+  {
+   "game_id": "CTN",
+   "title": "Catan",
+   "players": "3-4",
+   "minutes": "60-90",
+   "mood": "brainy",
+   "pitch": "Gather and trade resources to build roads, settlements and cities on the island of Catan.",
+   "loans_rank": 52,
+   "copies": [
+    "CTN-A"
+   ]
+  },
+  {
+   "game_id": "MNC",
+   "title": "Munchkin",
+   "players": "3-6",
+   "minutes": "60-120",
+   "mood": "party",
+   "pitch": "Kick down doors, fight monsters and backstab your friends in a silly fantasy card game.",
+   "loans_rank": 61,
+   "copies": [
+    "MNC-A"
+   ]
+  },
+  {
+   "game_id": "CCL",
+   "title": "Click Clack Lumberjack",
+   "players": "2-7",
+   "minutes": "15",
+   "mood": "fast",
+   "pitch": "Take turns tapping the tree with the axe: chop off the bark, but don't knock down the core.",
+   "loans_rank": 53,
+   "copies": [
+    "CCL-A"
+   ]
+  }
+ ]
+}

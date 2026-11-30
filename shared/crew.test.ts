@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { borrow } from './borrow.ts';
-import { CMSG, addGame, setBoxPhoto, approveVideo, borrowFor, cleanShelf, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
+import { CMSG, setWeight, addGame, setBoxPhoto, approveVideo, borrowFor, cleanShelf, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { CopyRow, GameRow, LoanRow, StatusEventRow } from './rows.ts';
@@ -209,5 +209,15 @@ describe('add a game and box photos (crew)', () => {
     expect(setBoxPhoto(db, user('9'), 'SPL', 'nope')).toMatchObject({ code: 'conflict' });
     expect(setBoxPhoto(db, user('9'), 'spl', '/9j/' + 'A'.repeat(200))).toEqual({ ok: true, data: { gameId: 'SPL' } });
     expect(t.games[0]!.box_photo_file_id).toMatch(/^memory-photo-/);
+  });
+});
+
+describe('setWeight (crew)', () => {
+  it('crew record a box weight; members cannot; nonsense refused', () => {
+    const { t, db } = setup();
+    expect(setWeight(db, user('1'), 'SPL-A', 400, NOW)).toMatchObject({ code: 'forbidden' });
+    expect(setWeight(db, user('9'), 'spl-a', 431.6, NOW)).toEqual({ ok: true, data: { code: 'SPL-A', weightG: 432 } });
+    expect(t.copies[0]!.weight_g).toBe(432);
+    expect(setWeight(db, user('9'), 'SPL-A', 0, NOW)).toMatchObject({ code: 'conflict' });
   });
 });

@@ -154,6 +154,7 @@ export interface ActionMap {
     payload: { code: string; status: 'Active' | 'Inactive' | 'Missing'; reason: string };
     data: { code: string; status: 'Active' | 'Inactive' | 'Missing' };
   };
+  'crew.weight': { payload: { code: string; weightG: number }; data: { code: string; weightG: number } };
   'crew.shelf': { payload: { code: string; shelf: string }; data: { code: string; shelf: string } };
   'crew.borrowFor': { payload: { code: string; name: string; cg: string }; data: { loanId: string; code: string; name: string } };
   'crew.addGame': {

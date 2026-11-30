@@ -51,6 +51,7 @@ export function WelcomeScreen({
             value={form.cg}
             maxLength={20}
             placeholder={T.cgPlaceholder}
+            list="cg-codes"
             autoComplete="off"
             autoCapitalize="characters"
             enterKeyHint="done"

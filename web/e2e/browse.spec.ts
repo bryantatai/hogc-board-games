@@ -47,7 +47,7 @@ test('Find: moods, a mood, search, and Where is it', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Find' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search games' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^\d+ Brainy$/ })).toBeVisible();
-  await expect(page.getByText('🎲 68 games')).toBeVisible();
+  await expect(page.getByText('🎲 79 games')).toBeVisible();
   await shot(page, 'find', info);
 
   await page.getByRole('button', { name: /^\d+ Brainy$/ }).click();
@@ -230,7 +230,7 @@ test('crew: open a game, set a shelf and take a copy out of service', async ({ p
   await expect(page.getByText('3 copies')).toBeVisible();
   const first = page.locator('.ced').first();
   await first.getByRole('textbox').first().fill('b3');
-  await first.getByRole('button', { name: 'Save' }).click();
+  await first.getByRole('button', { name: 'Save' }).first().click();
   await expect(page.locator('.ced').first().getByRole('textbox').first()).toHaveValue('B3');
   await page.locator('.ced').first().getByRole('combobox').selectOption('Inactive');
   await page.locator('.ced').first().getByPlaceholder('Why? e.g. box damaged').fill('Box damaged');
@@ -341,14 +341,14 @@ test('crew: add a game, see its QR stickers; the new copy opens for members', as
   await page.getByRole('tab', { name: /Games/ }).click();
   await page.getByRole('button', { name: /Add a game/ }).click();
   const form = page.getByRole('region', { name: 'Add a game' });
-  await form.getByLabel('Title').fill('Catan');
+  await form.getByLabel('Title').fill('Cascadia');
   await form.getByLabel('Players').fill('3-4');
   await form.getByLabel('Mood').selectOption('brainy');
   await form.getByLabel('Weight (g)').fill('1200');
   await form.getByRole('button', { name: /\+ Copy/ }).click();
   await form.getByLabel('Weight (g)').nth(1).fill('1190');
   await form.getByRole('button', { name: /Save/ }).click();
-  await expect(page.getByText('Catan added')).toBeVisible();
+  await expect(page.getByText('Cascadia added')).toBeVisible();
   const stickers = page.getByRole('img', { name: /QR sticker for [A-Z0-9]{3}-[AB]/ });
   await expect(stickers).toHaveCount(2);
   await expect(stickers.first().locator('svg')).toBeVisible();
@@ -389,4 +389,41 @@ test('Featured stays still when the phone asks for less motion', async ({ page }
   const featured = page.getByRole('region', { name: 'Featured' });
   await page.waitForTimeout(6000);
   await expect(featured.getByRole('button', { name: /^Show card 1:/ })).toHaveAttribute('aria-current', 'true');
+});
+
+test('Back from a game returns to the same place in the list', async ({ page }) => {
+  await page.goto('?mock=1');
+  await page.getByRole('button', { name: 'Find' }).click();
+  await page.getByRole('button', { name: /^\d+ Party$/ }).click();
+  const list = page.locator('main.scroll');
+  await list.evaluate((el) => (el.scrollTop = 600));
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(300);
+  const before = await list.evaluate((el) => el.scrollTop);
+  const game = page.locator('main.scroll button:visible').filter({ hasText: /\S/ }).nth(8);
+  await game.click();
+  await expect(page.locator('[data-screen=spot]')).toBeVisible();
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('heading', { name: /Party/ })).toBeVisible();
+  await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBe(before);
+});
+
+test('CG box suggests the usual CG codes', async ({ page }) => {
+  await page.goto('?mock=1&as=new#tgWebAppStartParam=c_CDN-B');
+  await mainButton(page).click();
+  await expect(page.getByPlaceholder('Your CG, e.g. BE5')).toHaveAttribute('list', 'cg-codes');
+  expect(await page.locator('#cg-codes option').count()).toBeGreaterThan(150);
+});
+
+test('crew: weigh a new box in the copy editor', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('azul');
+  await page.getByRole('button', { name: '▸ Azul', exact: true }).click();
+  const first = page.locator('.ced').first();
+  const weight = first.getByRole('textbox').nth(1);
+  await weight.fill('912');
+  await first.getByRole('button', { name: 'Save' }).nth(1).click();
+  await expect(first.getByRole('button', { name: 'Save' }).nth(1)).toBeDisabled();
+  await expect(weight).toHaveValue('912');
 });

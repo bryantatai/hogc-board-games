@@ -766,7 +766,13 @@ describe('one-off migrations', () => {
     expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
-    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01');
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01');
+    expect(row('AZL')[h.indexOf('title')]).toBe('Azul');
+    expect(rowsOf('Copies').filter((c) => String(c.code).startsWith('CHS-'))).toHaveLength(3);
+    expect(rowsOf('Copies').find((c) => c.code === 'MNI-A')).toMatchObject({ game_id: 'MNI', status: 'Active', weight_g: '' });
+    expect(rowsOf('Settings').map((s) => s.key)).toEqual(expect.arrayContaining(['max_loan_days', 'max_games_per_borrow', 'featured']));
+    expect(call('copy.get', { code: 'AZL-B' })).toMatchObject({ data: { title: 'Azul', status: 'free' } });
+    expect(row('AVL')[h.indexOf('loans_rank')]).toBe(1);
     expect(row('CDN')[h.indexOf('howto_title')]).toBe('How to play Codenames · 3 min');
     expect(row('AVL')[h.indexOf('hook_title')]).toBe('Avalon: gameplay');
     expect(call('copy.get', { code: 'AVL-B' })).toMatchObject({ data: { hook: { url: expect.stringContaining('youtube') } } });

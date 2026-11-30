@@ -8,14 +8,14 @@ const csv = (name: string) => readFileSync(new URL(`../data/${name}`, import.met
 const cat = buildCatalogue(csv('games.csv'), csv('weights.sample.csv'), '2026-11-29T00:00:00+08:00');
 
 describe('seed catalogue from data/*.csv', () => {
-  it('has 68 games and 110 copies', () => {
-    expect(cat.games).toHaveLength(68);
-    expect(cat.copies).toHaveLength(110);
+  it('has 79 games and 125 copies', () => {
+    expect(cat.games).toHaveLength(79);
+    expect(cat.copies).toHaveLength(125);
   });
 
   it('gives every game and copy a unique, valid code', () => {
-    expect(new Set(cat.games.map((g) => g.game_id)).size).toBe(68);
-    expect(new Set(cat.copies.map((c) => c.code)).size).toBe(110);
+    expect(new Set(cat.games.map((g) => g.game_id)).size).toBe(79);
+    expect(new Set(cat.copies.map((c) => c.code)).size).toBe(125);
     for (const c of cat.copies) {
       expect(c.code).toMatch(CODE_PATTERN);
       expect(c.code).toBe(`${c.game_id}-${c.set_letter}`);

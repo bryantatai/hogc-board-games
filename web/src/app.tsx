@@ -1,9 +1,10 @@
 // The whole app as a few screens in a state variable (no URL routing, so Telegram's launch data in the address
 // is never disturbed).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
 import { MSG, cleanCg } from '../../shared/borrow.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
+import { CG_CODES } from '../../shared/cg-codes.ts';
 import { makeRequestId, trackPhases, type Api, type ApiResult } from './api.ts';
 import { readCachedBrowse, writeCachedBrowse } from './browse-cache.ts';
 import { Message, Shell } from './components/Shell.tsx';
@@ -47,7 +48,7 @@ export type View =
   | { name: 'outside'; startParam: string }
   | { name: 'home' }
   | { name: 'find'; q: string; mood: string | null }
-  | { name: 'spot'; game: BrowseGame }
+  | { name: 'spot'; game: BrowseGame; q: string; mood: string | null }
   | { name: 'loading'; code: string; slow: boolean; from: From }
   | { name: 'copy'; copy: CopyView; from: From }
   | { name: 'welcome'; copy: CopyView; from: From }
@@ -499,7 +500,10 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     const { q } = view;
     back = () => setView({ name: 'find', q, mood: null });
   }
-  if (view.name === 'spot') back = () => setView({ name: 'find', q: '', mood: null });
+  if (view.name === 'spot') {
+    const { q, mood } = view;
+    back = () => setView({ name: 'find', q, mood });
+  }
   if (view.name === 'moment' && !saving) back = goHome;
   if (view.name === 'lend' && !saving) {
     const { copy, from } = view;
@@ -524,6 +528,31 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   }
   useBackButton(tg, back);
 
+  // Lists keep their scroll position: going back to My games or a Find list lands where you were.
+  const scrollKey = view.name === 'find' ? `find|${view.mood ?? ''}|${view.q}` : view.name;
+  const scrollMemo = useRef(new Map<string, number>());
+  const scrollKeyRef = useRef(scrollKey);
+  useLayoutEffect(() => {
+    const el = document.querySelector<HTMLElement>('main.scroll');
+    if (!el) return;
+    scrollKeyRef.current = scrollKey;
+    const keep = scrollKey === 'home' || scrollKey.startsWith('find|');
+    el.scrollTop = keep ? (scrollMemo.current.get(scrollKey) ?? 0) : 0;
+  }, [scrollKey]);
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('main.scroll');
+    if (!el) return;
+    const onScroll = () => scrollMemo.current.set(scrollKeyRef.current, el.scrollTop);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
+  // The list may still be filling in (cached browse arrives a moment later): restore once it has height.
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('main.scroll');
+    const want = scrollMemo.current.get(scrollKey);
+    if (el && want && el.scrollTop < want && el.scrollHeight > el.clientHeight) el.scrollTop = want;
+  }, [browse, scrollKey]);
+
   const coverSources = useMemo(
     () => ({ api, boxPhotos: new Set((browse?.games ?? []).filter((g) => g.boxPhoto).map((g) => g.gameId)) }),
     [api, browse],
@@ -531,6 +560,11 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
 
   return (
     <CoverContext.Provider value={coverSources}>
+    <datalist id="cg-codes">
+      {CG_CODES.map((c) => (
+        <option key={c} value={c} />
+      ))}
+    </datalist>
     <Shell
       crew={role !== 'member'}
       band={view.name !== 'home' && view.name !== 'find'}
@@ -575,7 +609,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           mood={view.mood}
           onQuery={(q) => setView((v) => (v.name === 'find' ? { ...v, q } : v))}
           onMood={(mood) => setView((v) => (v.name === 'find' ? { ...v, mood } : v))}
-          onOpen={(game) => setView({ name: 'spot', game })}
+          onOpen={(game) => setView({ name: 'spot', game, q: view.q, mood: view.mood })}
         />
       )}
       {view.name === 'spot' && <SpotScreen g={view.game} onOpenVideo={openVideo} />}
@@ -637,6 +671,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
                 value={view.cg}
                 maxLength={20}
                 placeholder={T.lendCg}
+                list="cg-codes"
+                autoComplete="off"
                 autoCapitalize="characters"
                 onInput={(e) => setView((v) => (v.name === 'lend' ? { ...v, cg: (e.currentTarget as HTMLInputElement).value, error: '' } : v))}
               />

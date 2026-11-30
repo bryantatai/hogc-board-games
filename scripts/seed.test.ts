@@ -17,15 +17,15 @@ describe('seed workbook', () => {
     for (const [tab, headers] of Object.entries(TABS)) expect(headerValues(tab)).toEqual([...headers]);
   });
 
-  it('holds 68 games and 110 copies, then blank text-formatted rows', () => {
+  it('holds 79 games and 125 copies, then blank text-formatted rows', () => {
     const games = byName.Games!.data;
     const copies = byName.Copies!.data;
     expect(games.length).toBe(300);
     expect(copies.length).toBe(300);
     const gameIds = games.slice(1).map((r) => (r[0] as { value?: string }).value).filter(Boolean);
-    expect(gameIds).toHaveLength(68);
+    expect(gameIds).toHaveLength(79);
     const codes = copies.slice(1).map((r) => (r[0] as { value?: string }).value).filter(Boolean);
-    expect(codes).toHaveLength(110);
+    expect(codes).toHaveLength(125);
     expect(codes).toContain('CDN-B');
   });
 
@@ -36,6 +36,9 @@ describe('seed workbook', () => {
       ['schema_version', '1'],
       ['consent_version', '1'],
       ['tolerance_default_g', '10'],
+      ['max_loan_days', '7'],
+      ['max_games_per_borrow', '3'],
+      ['featured', ''],
       ['reminder_due_hour', '22'],
       ['reminder_overdue_hour', '9'],
       ['pilot_codes', ''],

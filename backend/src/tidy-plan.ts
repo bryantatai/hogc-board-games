@@ -123,7 +123,7 @@ export const STYLE: Record<TabName, TabStyle> = {
   Settings: {
     color: '#111111',
     notes: {
-      key: 'Setting name (do not rename). featured = game ids for the Featured carousel, e.g. CDN, TTB.',
+      key: 'Setting name (do not rename). featured = crew picks for Featured (game ids, e.g. CDN, TTB) · max_loan_days = how far ahead people may pick a return day · max_games_per_borrow = games per borrow.',
       value: 'Its value.',
     },
     hidden: [],

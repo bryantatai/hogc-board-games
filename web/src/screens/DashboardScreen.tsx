@@ -190,17 +190,20 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
 /** One copy: shelf code and status (with a reason), saved one at a time. */
 function CopyEditor({ c, api, onChanged }: { c: DashGame['copies'][number]; api: Api; onChanged: () => void }) {
   const [shelf, setShelf] = useState(c.shelf === '?' ? '' : c.shelf);
+  const [weight, setWeight] = useState(c.weightG ? String(c.weightG) : '');
   const [status, setStatus] = useState(c.status);
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<'' | 'shelf' | 'status'>('');
+  const [busy, setBusy] = useState<'' | 'shelf' | 'status' | 'weight'>('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const save = async (what: 'shelf' | 'status') => {
+  const save = async (what: 'shelf' | 'status' | 'weight') => {
     setBusy(what);
     setMsg(null);
     const r =
       what === 'shelf'
         ? await api.call('crew.shelf', { code: c.code, shelf })
-        : await api.call('crew.status', { code: c.code, status: status as 'Active' | 'Inactive' | 'Missing', reason });
+        : what === 'weight'
+          ? await api.call('crew.weight', { code: c.code, weightG: Number(weight) })
+          : await api.call('crew.status', { code: c.code, status: status as 'Active' | 'Inactive' | 'Missing', reason });
     setBusy('');
     if (r.kind === 'ok') {
       setMsg({ ok: true, text: T.saved });
@@ -224,6 +227,20 @@ function CopyEditor({ c, api, onChanged }: { c: DashGame['copies'][number]; api:
         />
         <button type="button" class="btn2 sm" disabled={busy !== '' || !shelf || shelf === c.shelf} onClick={() => void save('shelf')}>
           {busy === 'shelf' ? <Spin /> : null} {T.save}
+        </button>
+      </label>
+      <label class="ced-f">
+        <span>{T.fWeight}</span>
+        <input
+          value={weight}
+          inputMode="numeric"
+          maxLength={5}
+          placeholder={c.weightG ? '' : '?'}
+          onInput={(e) => setWeight((e.currentTarget as HTMLInputElement).value.replace(/\D/g, ''))}
+          onKeyDown={(e) => e.key === 'Enter' && void save('weight')}
+        />
+        <button type="button" class="btn2 sm" disabled={busy !== '' || !Number(weight) || Number(weight) === c.weightG} onClick={() => void save('weight')}>
+          {busy === 'weight' ? <Spin /> : null} {T.save}
         </button>
       </label>
       <label class="ced-f">

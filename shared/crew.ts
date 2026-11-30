@@ -237,3 +237,15 @@ export function setBoxPhoto(db: WriteDb, user: TelegramUser, gameId: string, pho
   db.updateGame(game.game_id, { box_photo_file_id: fileId });
   return { ok: true, data: { gameId: game.game_id } };
 }
+
+/** Crew record a copy's weight after weighing the full box (grams). */
+export function setWeight(db: WriteDb, user: TelegramUser, rawCode: string, weightG: number, now: Date): CrewOutcome<{ code: string; weightG: number }> {
+  if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
+  const code = normaliseCode(rawCode);
+  const copy = code ? db.copies().find((c) => c.code === code) : undefined;
+  if (!copy) return { ok: false, code: 'not_found', message: CMSG.unknownCopy };
+  if (!Number.isFinite(weightG) || weightG <= 0 || weightG > 20_000) return { ok: false, code: 'conflict', message: CMSG.badCopies };
+  const g = Math.round(weightG);
+  if (copy.weight_g !== g) db.updateCopy(copy.code, { weight_g: g, updated_at: sgtIso(now) });
+  return { ok: true, data: { code: copy.code, weightG: g } };
+}

@@ -4,7 +4,7 @@
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, borrowMany, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
-import { addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setShelf } from './crew.ts';
+import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy } from './returns.ts';
@@ -180,6 +180,11 @@ export const ACTIONS: ActionTable = {
         ? { code: p.code, status: p.status, reason: p.reason }
         : null,
     run: ({ db, user, now }, { code, status, reason }) => unwrap(setCopyStatus(db, user, code, status, reason, now)),
+  },
+  'crew.weight': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && typeof p.weightG === 'number' ? { code: p.code, weightG: p.weightG } : null),
+    run: ({ db, user, now }, { code, weightG }) => unwrap(setWeight(db, user, code, weightG, now)),
   },
   'crew.shelf': {
     access: 'write',
