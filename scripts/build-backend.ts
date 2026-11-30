@@ -9,7 +9,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const CODE_GS = resolve(root, 'backend/dist/Code.gs');
 
 /** Top-level functions Apps Script can see. Add trigger functions here in later steps (e.g. sendReminders). */
-const ENTRY_POINTS = ['doGet', 'doPost', 'authorize'] as const;
+const ENTRY_POINTS = ['doGet', 'doPost', 'authorize', 'sendQueued', 'remindDueTonight', 'remindOverdue'] as const;
 
 const HEADER = `// HOGC Board Games: Apps Script backend.
 // Built from backend/src by scripts/build-backend.ts on ${new Date().toISOString().slice(0, 10)}. Do not edit by hand:

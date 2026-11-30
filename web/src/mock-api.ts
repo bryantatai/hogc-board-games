@@ -57,6 +57,10 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
   };
   const extras = crewExtras();
 
+  // Crew approved Avalon's and Codenames' videos; in crew mode one Splendor copy is Missing.
+  for (const g of games) if (g.game_id === 'AVL' || g.game_id === 'CDN') Object.assign(g, { hook_ok: true, howto_ok: true });
+  if (opts.asCrew) for (const c of copies) if (c.code === 'SPL-B') Object.assign(c, { status: 'Missing', status_reason: 'Pieces missing (return check)' });
+
   return {
     games,
     copies,

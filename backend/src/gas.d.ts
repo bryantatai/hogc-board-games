@@ -83,6 +83,46 @@ declare const PropertiesService: {
   getScriptProperties(): GasProperties;
 };
 
+interface GasHttpResponse {
+  getResponseCode(): number;
+  getContentText(): string;
+}
+
+interface GasFetchRequest {
+  url: string;
+  method: 'post';
+  contentType: string;
+  payload: string;
+  muteHttpExceptions: boolean;
+}
+
+declare const UrlFetchApp: {
+  fetchAll(requests: GasFetchRequest[]): GasHttpResponse[];
+};
+
+interface GasTrigger {
+  getHandlerFunction(): string;
+}
+
+interface GasTriggerBuilder {
+  timeBased(): GasClockBuilder;
+}
+
+interface GasClockBuilder {
+  everyMinutes(n: number): GasClockBuilder;
+  everyDays(n: number): GasClockBuilder;
+  atHour(h: number): GasClockBuilder;
+  nearMinute(m: number): GasClockBuilder;
+  inTimezone(tz: string): GasClockBuilder;
+  create(): GasTrigger;
+}
+
+declare const ScriptApp: {
+  getProjectTriggers(): GasTrigger[];
+  deleteTrigger(t: GasTrigger): void;
+  newTrigger(handler: string): GasTriggerBuilder;
+};
+
 interface GasTextOutput {
   setMimeType(mimeType: string): GasTextOutput;
 }

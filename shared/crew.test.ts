@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { borrow } from './borrow.ts';
-import { CMSG, crewPhoto, resolveCheck } from './crew.ts';
+import { CMSG, approveVideo, crewPhoto, resolveCheck, restoreCopy } from './crew.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { CopyRow, GameRow, LoanRow, StatusEventRow } from './rows.ts';
-import { copyView, memoryDb, type Tables } from './views.ts';
+import { copyView, isVideoUrl, memoryDb, videosOf, type Tables } from './views.ts';
 
 const NOW = new Date('2026-11-30T13:05:00Z');
 const user = (id: string): TelegramUser => ({ id, firstName: 'X', lastName: '', username: '', languageCode: '', allowsWriteToPm: false });
@@ -80,5 +80,42 @@ describe('crewPhoto', () => {
     expect(crewPhoto(db, user('9'), 'some-other-drive-file')).toMatchObject({ ok: false, code: 'not_found' });
     expect(crewPhoto(db, user('9'), '')).toMatchObject({ ok: false, code: 'not_found' });
     expect(crewPhoto(db, user('9'), 'drive-1')).toMatchObject({ ok: true, data: { base64: expect.stringMatching(/^\/9j\//) } });
+  });
+});
+
+describe('restoreCopy (Found it)', () => {
+  it('Missing → Active with a StatusEvents row; crew only', () => {
+    const { t, db } = setup();
+    resolveCheck(db, user('9'), 'L-9', 'missing', NOW);
+    expect(restoreCopy(db, user('1'), 'SPL-A', NOW)).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(restoreCopy(db, user('9'), 'spl-a', NOW)).toEqual({ ok: true, data: { code: 'SPL-A' } });
+    expect(t.copies[0]).toMatchObject({ status: 'Active', status_reason: 'Found (crew)' });
+    expect(t.statusEvents!.at(-1)).toMatchObject({ from: 'Missing', to: 'Active', by: '9' });
+    expect(copyView(db, '1', 'SPL-A')?.status).toBe('free');
+    expect(restoreCopy(db, user('9'), 'SPL-A', NOW).ok).toBe(true);
+    expect(restoreCopy(db, user('9'), 'ZZZ-9', NOW)).toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('videos', () => {
+  it('only real YouTube links count', () => {
+    expect(isVideoUrl('https://www.youtube.com/watch?v=zQVHkl8oQEU')).toBe(true);
+    expect(isVideoUrl('https://youtu.be/zQVHkl8oQEU')).toBe(true);
+    expect(isVideoUrl('https://evil.example/watch?v=zQVHkl8oQEU')).toBe(false);
+    expect(isVideoUrl('javascript:alert(1)')).toBe(false);
+    expect(isVideoUrl('http://www.youtube.com/watch?v=zQVHkl8oQEU')).toBe(false);
+  });
+
+  it('crew tick Watched and OK; members see only ticked videos', () => {
+    const { t, db } = setup();
+    t.games[0] = { ...t.games[0]!, hook_url: 'https://www.youtube.com/watch?v=_YFeGfFF-sY', hook_title: 'Trailer', howto_url: 'https://evil.example/x' };
+    expect(videosOf(t.games[0]!)).toEqual({});
+    expect(approveVideo(db, user('1'), 'SPL', 'hook', true)).toMatchObject({ code: 'forbidden' });
+    expect(approveVideo(db, user('9'), 'SPL', 'hook', true)).toEqual({ ok: true, data: { gameId: 'SPL', which: 'hook', ok: true } });
+    expect(approveVideo(db, user('9'), 'SPL', 'howto', true)).toMatchObject({ ok: false, code: 'conflict' });
+    expect(copyView(db, '1', 'SPL-A')?.hook).toEqual({ url: 'https://www.youtube.com/watch?v=_YFeGfFF-sY', title: 'Trailer' });
+    expect(copyView(db, '1', 'SPL-A')?.howto).toBeUndefined();
+    expect(approveVideo(db, user('9'), 'SPL', 'hook', false).ok).toBe(true);
+    expect(copyView(db, '1', 'SPL-A')?.hook).toBeUndefined();
   });
 });

@@ -261,6 +261,10 @@ export function toAttemptRow(r: RawRow): AttemptRow {
   };
 }
 
+export function toReminderRow(r: RawRow): { at: string; loan_id: string; kind: string; result: string } {
+  return { at: cellText(r.at), loan_id: cellText(r.loan_id), kind: cellText(r.kind), result: cellText(r.result) };
+}
+
 export function toCrewRow(r: RawRow): CrewRow {
   return {
     tg_id: cellId(r.tg_id),

@@ -57,6 +57,13 @@ export interface DashGame {
   out: number;
   checking: number;
   missing: number;
+  missingCodes: string[];
+  hookUrl: string;
+  hookTitle: string;
+  hookOk: boolean;
+  howtoUrl: string;
+  howtoTitle: string;
+  howtoOk: boolean;
 }
 
 export interface DashMember {
@@ -176,6 +183,13 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
         out: outN,
         checking: checkN,
         missing: mine.filter((c) => c.status === 'Missing').length,
+        missingCodes: mine.filter((c) => c.status === 'Missing').map((c) => c.code),
+        hookUrl: g.hook_url,
+        hookTitle: g.hook_title,
+        hookOk: g.hook_ok,
+        howtoUrl: g.howto_url,
+        howtoTitle: g.howto_title,
+        howtoOk: g.howto_ok,
       };
     })
     .sort((a, b) => a.title.localeCompare(b.title));

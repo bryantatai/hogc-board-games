@@ -1,4 +1,4 @@
-# Build progress: HOGC Board Games · Current step: ③ return (built, deployed to staging, waiting on the phone test) · Last good state: tag `step-2-complete`, 30 Nov 2026
+# Build progress: HOGC Board Games · Current step: ④ messages + ⑤ videos (built, deployed to staging; PO runs authorize, then phone test) · Last good state: tag `step-2-complete`, 30 Nov 2026
 
 ## Done (verified)
 - [x] 30 Nov, step ① live on staging: public repo bryantatai/hogc-board-games, CI and Pages green; Sheet "HOGC Board
@@ -40,6 +40,11 @@
 Totals at this state: see the latest check run in the step ① report (Vitest and Playwright counts).
 
 ## In progress
+- Steps ④ + ⑤ (30 Nov, built and tested: 261 unit/contract, 40 Playwright). Needs the PO to run `authorize` once more (new permissions: send to Telegram, time triggers); it installs the jobs.
+  - Outbox: borrow / return / crew decisions queue a Reminders row (`queued`); `sendQueued` (every minute) sends via the Bot API and records `sent HH:MMZ` / `skipped: …` / `error: …`. Only members with write_access = allowed get messages.
+  - `remindDueTonight` (22:00 SGT) and `remindOverdue` (09:00 SGT, one nudge per loan) queue and send, with a ↩️ Return now button (t.me startapp link to the copy).
+  - Videos: hook ("See it in action") on the copy and Where-is-it screens; how-to ("How to play") on Have fun and My games. Only after crew tick "Watched and OK" in the dashboard Games tab (`crew.video`), and only real YouTube links.
+  - Gaps: `crew.restore` (Found it: Missing → Active, StatusEvents); the Crew-only screen shows the person's Telegram ID.
 - Step ③ return: built and tested (226 unit/contract, 21 Playwright on Edge), backend deployed to staging. Needs the
   PO to run `authorize` once in the Apps Script editor (new Drive permission for photos), then a phone test; then tag
   `step-3-complete`.
@@ -102,6 +107,10 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 30 Nov | Dev dependency qrcode 1.5.4 (+ @types/qrcode 1.5.5), exact pins | QR test kit now (`npm run test-kit` → docs/test-kit/: PNG per copy + A4 PDF); sticker printing sheet in step ⑦ | No |
 | 30 Nov | My games / Find / Where is it brought forward from steps ④–⑤ (PO: "no browse"), one `browse` call | PO asked; matches the mockups | No |
 | 30 Nov | Take photo = in-app camera (getUserMedia), gallery as fallback | Telegram Android sends <input capture> to the photo picker (PO's Samsung) | No |
+
+| 30 Nov | Messages are queued in Reminders and sent by a one-minute trigger | Borrow/return never wait on Telegram; up to ~1 min delay is fine | No |
+| 30 Nov | One overdue nudge per loan (not daily) | Spec: "a nudge the next morning"; no nagging | Ask IC |
+| 30 Nov | Not done from ⑤: the cabinet drawing on Where is it | Shelves are still "?"; the big shelf code is enough until crew record shelves | When shelves are set |
 
 ## Blocked
 - Nothing.

@@ -2,7 +2,7 @@
 // Crew only (the server refuses members). Status always carries an icon and a word, never colour alone.
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Dashboard } from '../../../shared/api.ts';
-import type { DashCheck, DashLoan } from '../../../shared/dashboard.ts';
+import type { DashCheck, DashGame, DashLoan } from '../../../shared/dashboard.ts';
 import { trackPhases, type Api } from '../api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Message } from '../components/Shell.tsx';
@@ -185,7 +185,69 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
   );
 }
 
-export function DashboardScreen({ api }: { api: Api }) {
+/** Found it buttons and the video ticks for one game (Games tab). */
+function GameActions({ g, api, onOpenVideo, onChanged }: { g: DashGame; api: Api; onOpenVideo: (url: string) => void; onChanged: () => void }) {
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const run = async (key: string, call: () => ReturnType<Api['call']>) => {
+    setBusy(key);
+    setError('');
+    const r = await call();
+    setBusy('');
+    if (r.kind === 'ok') onChanged();
+    else setError(r.message || T.unreachableHint);
+  };
+  const videos = [
+    { which: 'hook' as const, label: T.videoHook, url: g.hookUrl, title: g.hookTitle, ok: g.hookOk },
+    { which: 'howto' as const, label: T.videoHowto, url: g.howtoUrl, title: g.howtoTitle, ok: g.howtoOk },
+  ].filter((v) => v.url);
+  if (g.missingCodes.length === 0 && videos.length === 0) return null;
+  return (
+    <div class="gacts">
+      {g.missingCodes.map((code) => (
+        <button
+          key={code}
+          type="button"
+          class="btn2 sm good"
+          disabled={busy !== ''}
+          onClick={() => void run(code, () => api.call('crew.restore', { code }))}
+        >
+          {busy === code ? <Spin /> : '🔎'} {busy === code ? T.saving : T.foundIt(code)}
+        </button>
+      ))}
+      {videos.map((v) => (
+        <span key={v.which} class="vrow">
+          <button type="button" class="linkbtn" title={v.title} onClick={() => onOpenVideo(v.url)}>
+            ▶ {v.label}
+          </button>
+          <label class="vok">
+            {busy === v.which ? (
+              <Spin />
+            ) : (
+              <input
+                type="checkbox"
+                checked={v.ok}
+                disabled={busy !== ''}
+                onChange={(e) => {
+                  const ok = (e.currentTarget as HTMLInputElement).checked;
+                  void run(v.which, () => api.call('crew.video', { gameId: g.gameId, which: v.which, ok }));
+                }}
+              />
+            )}
+            {T.watchedOk}
+          </label>
+        </span>
+      ))}
+      {error && (
+        <p class="form-err" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId: string; onOpenVideo: (url: string) => void }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [state, setState] = useState<'loading' | 'slow' | 'ok' | 'error' | 'forbidden'>('loading');
   const [refreshing, setRefreshing] = useState(false);
@@ -210,7 +272,12 @@ export function DashboardScreen({ api }: { api: Api }) {
   }, [api]);
   useEffect(load, [load]);
 
-  if (state === 'forbidden') return <Message icon="🔒" title={T.crewOnly} hint={T.crewOnlyHint} />;
+  if (state === 'forbidden')
+    return (
+      <Message icon="🔒" title={T.crewOnly} hint={T.crewOnlyHint}>
+        {userId && <span class="chip mono">{T.yourTelegramId(userId)}</span>}
+      </Message>
+    );
   if (!data) {
     if (state === 'error') return <Message icon="📡" title={T.unreachableTitle} hint={T.unreachableHint} />;
     return (
@@ -369,6 +436,7 @@ export function DashboardScreen({ api }: { api: Api }) {
                     {g.title}
                     {g.checking > 0 && <span class="st st-serious sm">🛎️ {g.checking}</span>}
                     {g.missing > 0 && <span class="st st-crit sm">🧩 {T.missingN(g.missing)}</span>}
+                    <GameActions g={g} api={api} onOpenVideo={onOpenVideo} onChanged={load} />
                   </th>
                   <td class="mono">{g.shelf || '?'}</td>
                   <td class="num">

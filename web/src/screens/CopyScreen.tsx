@@ -2,6 +2,7 @@
 import type { CopyView } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
+import { VideoButton } from '../components/VideoButton.tsx';
 import { MOODS, T, minutesText, playersText } from '../copy.ts';
 
 function StatusPill({ copy }: { copy: CopyView }) {
@@ -30,7 +31,7 @@ function StatusPill({ copy }: { copy: CopyView }) {
   return <span class="status out">{text}</span>;
 }
 
-export function CopyScreen({ copy }: { copy: CopyView }) {
+export function CopyScreen({ copy, onOpenVideo }: { copy: CopyView; onOpenVideo: (url: string) => void }) {
   const mood = MOODS[copy.mood];
   const players = playersText(copy.players);
   const minutes = minutesText(copy.minutes);
@@ -79,6 +80,11 @@ export function CopyScreen({ copy }: { copy: CopyView }) {
           </span>
         )}
       </div>
+      {copy.hook && (
+        <div class="row">
+          <VideoButton video={copy.hook} label={T.seeInAction} onOpen={onOpenVideo} />
+        </div>
+      )}
     </div>
   );
 }

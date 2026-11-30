@@ -276,6 +276,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     loadBrowse();
   }, [loadBrowse]);
 
+  const openVideo = useCallback((url: string) => tg.openLink(url), [tg]);
+
   const goFind = useCallback(() => {
     latest.current++;
     setSaving(null);
@@ -426,6 +428,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           loading={browseLoading && !browse}
           canScan={tg.canScan()}
           onReturn={returnLoan}
+          onOpenVideo={openVideo}
           onDashboard={role !== 'member' && api ? () => setView({ name: 'dashboard' }) : undefined}
         />
       )}
@@ -440,10 +443,10 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           onOpen={(game) => setView({ name: 'spot', game })}
         />
       )}
-      {view.name === 'spot' && <SpotScreen g={view.game} />}
-      {view.name === 'dashboard' && api && <DashboardScreen api={api} />}
+      {view.name === 'spot' && <SpotScreen g={view.game} onOpenVideo={openVideo} />}
+      {view.name === 'dashboard' && api && <DashboardScreen api={api} userId={tg.launch.userId} onOpenVideo={openVideo} />}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} />}
-      {view.name === 'copy' && <CopyScreen copy={view.copy} />}
+      {view.name === 'copy' && <CopyScreen copy={view.copy} onOpenVideo={openVideo} />}
       {view.name === 'welcome' && (
         <WelcomeScreen
           copy={view.copy}
@@ -452,7 +455,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           onChange={(next) => setForm((f) => ({ ...f, ...next }))}
         />
       )}
-      {view.name === 'borrowed' && <BorrowedScreen result={view.result} reminder={writeAccess === 'allowed'} onDone={goHome} />}
+      {view.name === 'borrowed' && <BorrowedScreen result={view.result} reminder={writeAccess === 'allowed'} onDone={goHome} onOpenVideo={openVideo} />}
       {view.name === 'taken' &&
         (view.message === MSG.missing ? (
           <Message icon="🧩" title={T.missing} hint={view.message} />

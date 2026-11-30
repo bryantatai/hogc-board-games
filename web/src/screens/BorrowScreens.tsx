@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { BorrowResult, CopyView } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
+import { VideoButton } from '../components/VideoButton.tsx';
 import { T } from '../copy.ts';
 
 export interface WelcomeForm {
@@ -149,7 +150,17 @@ function Confetti({ n = 38 }: { n?: number }) {
   );
 }
 
-export function BorrowedScreen({ result, reminder, onDone }: { result: BorrowResult; reminder: boolean; onDone: () => void }) {
+export function BorrowedScreen({
+  result,
+  reminder,
+  onDone,
+  onOpenVideo,
+}: {
+  result: BorrowResult;
+  reminder: boolean;
+  onDone: () => void;
+  onOpenVideo: (url: string) => void;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -178,6 +189,7 @@ export function BorrowedScreen({ result, reminder, onDone }: { result: BorrowRes
             {T.reminderOn}
           </span>
         )}
+        {result.howto && <VideoButton video={result.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
       </div>
       <button type="button" class="btn white" onClick={onDone}>
         {T.done}

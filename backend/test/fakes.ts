@@ -99,6 +99,9 @@ export interface FakeWorld {
   lockAvailable: boolean;
   calls: { openById: string[]; getActive: number; locks: number; releases: number };
   logs: string[];
+  /** Bot API calls made through UrlFetchApp, and what Telegram answers (default 200 ok). */
+  telegram?: { sent: { url: string; body: Record<string, unknown> }[]; reply?: (body: Record<string, unknown>) => { code: number; text: string } };
+  triggers?: { handler: string; every: string }[];
   drive: {
     folders: Map<string, { name: string }>;
     files: { id: string; folderId: string; name: string; contentType: string; size: number; bytes?: number[] }[];
@@ -130,15 +133,6 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       },
     };
   };
-  const forbidden = (name: string) =>
-    new Proxy(
-      {},
-      {
-        get: (_t, prop) => () => {
-          throw new Error(`${name}.${String(prop)} must not be called in this step`);
-        },
-      },
-    );
   return {
     SpreadsheetApp: {
       openById: (id: string) => {
@@ -198,7 +192,39 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
         return folderOf(id, f.name);
       },
     },
-    UrlFetchApp: forbidden('UrlFetchApp'),
+    UrlFetchApp: {
+      fetchAll: (reqs: { url: string; payload: string }[]) =>
+        reqs.map((r) => {
+          const body = JSON.parse(r.payload) as Record<string, unknown>;
+          (world.telegram ??= { sent: [] }).sent.push({ url: r.url, body });
+          const reply = world.telegram.reply?.(body) ?? { code: 200, text: '{"ok":true}' };
+          return { getResponseCode: () => reply.code, getContentText: () => reply.text };
+        }),
+    },
+    ScriptApp: (() => {
+      const list = () => (world.triggers ??= []);
+      const builder = (handler: string) => {
+        const t = { handler, every: '' };
+        const b = {
+          timeBased: () => b,
+          everyMinutes: (n: number) => ((t.every = `${n}m`), b),
+          everyDays: (n: number) => ((t.every = `${n}d`), b),
+          atHour: (h: number) => ((t.every += `@${h}`), b),
+          nearMinute: () => b,
+          inTimezone: (tz: string) => ((t.every += ` ${tz}`), b),
+          create: () => (list().push(t), { getHandlerFunction: () => handler }),
+        };
+        return b;
+      };
+      return {
+        getProjectTriggers: () => list().map((t) => ({ getHandlerFunction: () => t.handler, _t: t })),
+        deleteTrigger: (x: { _t: unknown }) => {
+          const l = list();
+          l.splice(l.indexOf(x._t as never), 1);
+        },
+        newTrigger: builder,
+      };
+    })(),
     console: {
       log: (...a: unknown[]) => world.logs.push(a.join(' ')),
       info: (...a: unknown[]) => world.logs.push(a.join(' ')),

@@ -4,7 +4,7 @@
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
-import { crewPhoto, resolveCheck } from './crew.ts';
+import { approveVideo, crewPhoto, resolveCheck, restoreCopy } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
@@ -102,6 +102,27 @@ export const ACTIONS: ActionTable = {
         : null,
     run: ({ db, user, now }, { loanId, outcome }) => {
       const out = resolveCheck(db, user, loanId, outcome, now);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return out.data;
+    },
+  },
+  'crew.restore': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 ? { code: p.code } : null),
+    run: ({ db, user, now }, { code }) => {
+      const out = restoreCopy(db, user, code, now);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return out.data;
+    },
+  },
+  'crew.video': {
+    access: 'write',
+    parse: (p) =>
+      isObject(p) && typeof p.gameId === 'string' && p.gameId.length <= 20 && (p.which === 'hook' || p.which === 'howto') && typeof p.ok === 'boolean'
+        ? { gameId: p.gameId, which: p.which, ok: p.ok }
+        : null,
+    run: ({ db, user }, { gameId, which, ok }) => {
+      const out = approveVideo(db, user, gameId, which, ok);
       if (!out.ok) throw new ActionError(out.code, out.message);
       return out.data;
     },

@@ -4,8 +4,9 @@ import type { BorrowPayload, BorrowResult, WriteAccess } from './api.ts';
 import { normaliseCode } from './codes.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { LoanRow, MemberRow } from './rows.ts';
+import { queued } from './messages.ts';
 import { sgtDate, sgtIso } from './time.ts';
-import { isAwaitingCrew, isOpenLoan, roleOf, setting, writeAccessOf, type WriteDb } from './views.ts';
+import { isAwaitingCrew, isOpenLoan, roleOf, setting, videosOf, writeAccessOf, type WriteDb } from './views.ts';
 
 export type BorrowOutcome =
   | { ok: true; result: BorrowResult }
@@ -36,7 +37,8 @@ function resultOf(db: WriteDb, loan: LoanRow, writeAccess: WriteAccess): BorrowR
   const copy = db.copies().find((c) => c.code === loan.code);
   const game = copy && db.games().find((g) => g.game_id === copy.game_id);
   if (!copy || !game) return null;
-  return { loanId: loan.loan_id, code: copy.code, title: game.title, gameId: game.game_id, dueOn: loan.due_on, writeAccess };
+  const { howto } = videosOf(game);
+  return { loanId: loan.loan_id, code: copy.code, title: game.title, gameId: game.game_id, dueOn: loan.due_on, writeAccess, ...(howto ? { howto } : {}) };
 }
 
 export function borrow(db: WriteDb, user: TelegramUser, requestId: string, payload: BorrowPayload, now: Date): BorrowOutcome {
@@ -110,6 +112,7 @@ export function borrow(db: WriteDb, user: TelegramUser, requestId: string, paylo
     request_id: requestId,
   };
   db.addLoan(loan);
+  db.queueMessage(queued(loan.loan_id, 'borrowed', now));
   return { ok: true, result: resultOf(db, loan, writeAccess)! };
 }
 

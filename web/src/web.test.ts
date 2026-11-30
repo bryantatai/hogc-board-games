@@ -25,7 +25,7 @@ describe('config.json API URL', () => {
 
 describe('first screen', () => {
   const launch = (over: Partial<Launch>): Launch => ({
-    inTelegram: true, initData: 'x', startParam: '', version: '8.0', platform: 'ios', firstName: 'Jia Hui', allowsWriteToPm: true, ...over,
+    inTelegram: true, initData: 'x', startParam: '', version: '8.0', platform: 'ios', firstName: 'Jia Hui', userId: '100000001', allowsWriteToPm: true, ...over,
   });
 
   it('picks the screen from how the app was opened', () => {

@@ -1558,6 +1558,62 @@ section[id^='d-'] {
   color: var(--muted);
   margin-top: 4px;
 }
+.vbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px 0 6px;
+  border-radius: 99px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 16px;
+  box-shadow: 0 3px 0 rgba(17, 17, 17, 0.14);
+}
+.vplay {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #e2412e;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  padding-left: 2px;
+}
+.mycard .vbtn {
+  align-self: flex-start;
+}
+.gacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.vrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.vrow .linkbtn {
+  margin: 0;
+  font-size: 13px;
+}
+.vok {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+.vok input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
 .spin-sm {
   display: inline-block;
   width: 16px;

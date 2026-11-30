@@ -195,3 +195,26 @@ test('crew: photos and All good show loading states while waiting', async ({ pag
   await page.getByRole('button', { name: /Refresh/ }).click();
   await expect(page.getByRole('button', { name: /Refreshing/ })).toBeVisible();
 });
+
+test('videos: See it in action on a copy, How to play on My games; both open with Telegram', async ({ page }) => {
+  await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
+  await page.getByRole('button', { name: 'See it in action' }).click();
+  expect((await calls(page)).some((c) => c.startsWith('openLink:https://www.youtube.com/'))).toBe(true);
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.locator('.mycard').getByRole('button', { name: 'How to play' })).toBeVisible();
+});
+
+test('crew: Found it brings a Missing copy back; video ticks save', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('splen');
+  await expect(page.getByText('1 missing')).toBeVisible();
+  await page.getByRole('button', { name: 'Found SPL-B' }).click();
+  await expect(page.getByText('1 missing')).toBeHidden();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('splendor');
+  const hookOk = page.getByRole('rowheader', { name: /Splendor/ }).getByRole('checkbox').first();
+  await expect(hookOk).not.toBeChecked();
+  await hookOk.check();
+  await expect(hookOk).toBeChecked();
+});

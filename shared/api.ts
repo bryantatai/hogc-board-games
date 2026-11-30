@@ -50,6 +50,15 @@ export interface CopyView {
   players: string;
   minutes: string;
   mood: string;
+  /** "See it in action": only when crew ticked it Watched and OK. */
+  hook?: Video;
+  /** "How to play": only when crew ticked it Watched and OK. */
+  howto?: Video;
+}
+
+export interface Video {
+  url: string;
+  title: string;
 }
 
 /** Members row write_access: did the person let the bot message them? */
@@ -73,6 +82,7 @@ export interface BorrowResult {
   /** "2026-11-30": back by the end of this day (Singapore). */
   dueOn: string;
   writeAccess: WriteAccess;
+  howto?: Video;
 }
 
 /** ok: closed · retry: weight looked off, one more try · crew: off twice (or no expected weight), crew will check. */
@@ -110,6 +120,8 @@ export interface ActionMap {
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   browse: { payload: Record<string, never>; data: Browse };
   'crew.dashboard': { payload: Record<string, never>; data: Dashboard };
+  'crew.restore': { payload: { code: string }; data: { code: string } };
+  'crew.video': { payload: { gameId: string; which: 'hook' | 'howto'; ok: boolean }; data: { gameId: string; which: 'hook' | 'howto'; ok: boolean } };
   'crew.resolve': { payload: { loanId: string; outcome: 'ok' | 'missing' }; data: { loanId: string; outcome: 'ok' | 'missing' } };
   'crew.photo': { payload: { fileId: string }; data: { base64: string } };
   'member.writeAccess': { payload: { allowed: boolean }; data: { writeAccess: WriteAccess } };

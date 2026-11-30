@@ -78,6 +78,7 @@ export interface Launch {
   platform: string;
   /** From Telegram, for display only (the server reads the signed initData). */
   firstName: string;
+  userId: string;
   /** The bot may already message this person (they started the bot or allowed it before). */
   allowsWriteToPm: boolean;
 }
@@ -104,6 +105,7 @@ export function captureLaunch(wa: WebAppLike | undefined, loc: LocationSnapshot)
     version: wa?.version ?? '',
     platform: wa?.platform ?? 'unknown',
     firstName: wa?.initDataUnsafe?.user?.first_name ?? '',
+    userId: wa?.initDataUnsafe?.user?.id ? String(wa.initDataUnsafe.user.id) : '',
     allowsWriteToPm: wa?.initDataUnsafe?.user?.allows_write_to_pm === true,
   };
 }

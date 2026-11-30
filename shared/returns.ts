@@ -5,6 +5,7 @@ import type { ReturnPayload, ReturnResult, ReturnVerdict } from './api.ts';
 import { normaliseCode } from './codes.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { AttemptRow, CopyRow, LoanRow } from './rows.ts';
+import { queued } from './messages.ts';
 import { sgtIso } from './time.ts';
 import { isOpenLoan, setting, type ReadDb, type WriteDb } from './views.ts';
 
@@ -95,7 +96,13 @@ export function returnCopy(db: WriteDb, user: TelegramUser, requestId: string, p
     request_id: requestId,
   };
   db.addAttempt(row);
-  if (verdict === 'ok') db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'ok' });
-  if (verdict === 'crew') db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'crew', flagged_at: at });
+  if (verdict === 'ok') {
+    db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'ok' });
+    db.queueMessage(queued(loan.loan_id, loan.tg_id === me ? 'returned' : 'returned_for_you', now));
+  }
+  if (verdict === 'crew') {
+    db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'crew', flagged_at: at });
+    db.queueMessage(queued(loan.loan_id, 'crew_checking', now));
+  }
   return { ok: true, result: resultFor(db, copy, verdict, attempt, loan, me) };
 }

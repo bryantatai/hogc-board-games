@@ -4,6 +4,7 @@ import type { BrowseGame, MyLoan } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { ScanPicture } from '../components/ScanPicture.tsx';
+import { VideoButton } from '../components/VideoButton.tsx';
 import { MOODS, T, minutesText, playersText } from '../copy.ts';
 
 export const MOOD_ORDER = ['fast', 'party', 'brainy', 'liars', 'talk', 'mystery'] as const;
@@ -68,6 +69,7 @@ export function MyGamesScreen({
   canScan,
   onReturn,
   onDashboard,
+  onOpenVideo,
 }: {
   mine: MyLoan[];
   popular: BrowseGame[];
@@ -75,6 +77,7 @@ export function MyGamesScreen({
   canScan: boolean;
   onReturn: (loan: MyLoan) => void;
   onDashboard?: () => void;
+  onOpenVideo: (url: string) => void;
 }) {
   const fan = popular.slice(0, 2);
   return (
@@ -103,6 +106,7 @@ export function MyGamesScreen({
                 <DueChip overdueDays={l.overdueDays} />
               </div>
             </div>
+            {l.howto && <VideoButton video={l.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
             <button type="button" class="btn" onClick={() => onReturn(l)}>
               <Icon.ret />
               {T.returnTitle}
@@ -251,7 +255,7 @@ export function FindScreen({
   );
 }
 
-export function SpotScreen({ g }: { g: BrowseGame }) {
+export function SpotScreen({ g, onOpenVideo }: { g: BrowseGame; onOpenVideo: (url: string) => void }) {
   const players = playersText(g.players);
   const minutes = minutesText(g.minutes);
   return (
@@ -275,6 +279,11 @@ export function SpotScreen({ g }: { g: BrowseGame }) {
         <b class="sc-code">{g.shelf || '?'}</b>
       </section>
       {(!g.shelf || g.shelf === '?') && <p class="hint left">{T.shelfUnknown}</p>}
+      {g.hook && (
+        <div class="row">
+          <VideoButton video={g.hook} label={T.seeInAction} onOpen={onOpenVideo} />
+        </div>
+      )}
     </div>
   );
 }

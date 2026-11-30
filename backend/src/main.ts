@@ -7,7 +7,9 @@ import { toSettingRow } from '../../shared/rows.ts';
 import { authenticate } from './auth.ts';
 import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
+import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
+export { remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
 
 function json(value: unknown): GasTextOutput {
@@ -62,7 +64,8 @@ export function authorize(): string {
   const cfg = readConfig();
   const tabs = readTable(openBook(cfg.sheetId), 'Settings').length;
   const folder = photoFolder();
-  const message = `OK: Sheet readable (${tabs} settings), photo folder ${folder.getId()}.`;
+  const jobs = installTriggers();
+  const message = `OK: Sheet readable (${tabs} settings), photo folder ${folder.getId()}, jobs: ${jobs.join(', ')}.`;
   console.info(message);
   return message;
 }

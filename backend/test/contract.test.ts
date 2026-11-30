@@ -347,10 +347,10 @@ describe('doPost: loan.return', () => {
     ]);
   });
 
-  it('a return makes two Sheet format calls, not one per column (speed)', () => {
+  it('a return makes three Sheet format calls (attempt, loan, message), not one per column (speed)', () => {
     const before = world_calls.formatCalls;
     write('loan.return', { code: 'JNS-A', typedG: expectedOf('JNS-A'), photo: PHOTO });
-    expect(world_calls.formatCalls - before).toBe(2);
+    expect(world_calls.formatCalls - before).toBe(3);
   });
 
   it('uses the folder already in DRIVE_FOLDER_ID', () => {
@@ -477,11 +477,103 @@ describe('journey: borrow → wrong weight twice → crew resolves (built Code.g
   });
 });
 
+describe('Telegram messages (outbox + jobs)', () => {
+  type Jobs = { sendQueued(): number; remindDueTonight(): number; remindOverdue(): number };
+  const jobs = () => app as unknown as Jobs;
+  const allow = (tgId: number) => {
+    const m = world.book.getSheetByName('Members')!;
+    const h = m.values[0] as string[];
+    for (const r of m.values.slice(1)) if (String(r[h.indexOf('tg_id')]) === String(tgId)) r[h.indexOf('write_access')] = 'allowed';
+  };
+
+  it('a borrow queues "borrowed"; the job sends it to the borrower and records "sent"', () => {
+    allow(ME);
+    write('loan.borrow', { code: 'CDN-B' });
+    expect(rowsOf('Reminders')).toEqual([expect.objectContaining({ kind: 'borrowed', result: 'queued' })]);
+    expect(jobs().sendQueued()).toBe(1);
+    const sent = world.telegram!.sent;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.url).toBe(`https://api.telegram.org/bot${TEST_BOT_TOKEN}/sendMessage`);
+    expect(sent[0]!.body).toMatchObject({ chat_id: String(ME), text: expect.stringContaining('You borrowed Codenames (CDN-B)') });
+    expect(rowsOf('Reminders')[0]!.result).toMatch(/^sent /);
+    expect(world.logs.join('\n')).not.toContain(TEST_BOT_TOKEN);
+    // Sending again does nothing: nothing is queued.
+    expect(jobs().sendQueued()).toBe(0);
+  });
+
+  it('no write access: skipped, nothing sent', () => {
+    write('loan.borrow', { code: 'CDN-B' });
+    jobs().sendQueued();
+    expect(world.telegram?.sent ?? []).toHaveLength(0);
+    expect(rowsOf('Reminders')[0]!.result).toBe('skipped: no write access');
+  });
+
+  it('a Telegram error is recorded without the token', () => {
+    allow(ME);
+    world.telegram = { sent: [], reply: () => ({ code: 403, text: '{"ok":false,"description":"Forbidden: bot was blocked by the user"}' }) };
+    write('loan.borrow', { code: 'CDN-B' });
+    jobs().sendQueued();
+    expect(rowsOf('Reminders')[0]!.result).toBe('error: 403 Forbidden: bot was blocked by the user');
+  });
+
+  it('return for someone else tells the borrower who returned it', () => {
+    allow(OTHER);
+    write('loan.return', { code: 'TTR-A', typedG: expectedOf('TTR-A'), photo: PHOTO });
+    jobs().sendQueued();
+    expect(world.telegram!.sent[0]!.body).toMatchObject({ chat_id: String(OTHER), text: expect.stringContaining('Jia Hui returned Ticket to Ride for you') });
+  });
+
+  it('22:00: one "due tonight" per open loan due today, with a Return now button; never twice', () => {
+    allow(ME);
+    allow(OTHER);
+    const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+    const loans = world.book.getSheetByName('Loans')!;
+    const h = loans.values[0] as string[];
+    for (const r of loans.values.slice(1)) if (r[h.indexOf('returned_at')] === '') r[h.indexOf('due_on')] = today;
+    expect(jobs().remindDueTonight()).toBe(2);
+    const bodies = world.telegram!.sent.map((s) => s.body);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toMatchObject({
+      text: expect.stringContaining('is due back tonight'),
+      reply_markup: { inline_keyboard: [[{ text: '↩️ Return now', url: expect.stringMatching(/^https:\/\/t\.me\/hogc_boardgames_bot\?startapp=c_/) }]] },
+    });
+    expect(jobs().remindDueTonight()).toBe(0);
+  });
+
+  it('09:00: one overdue nudge per loan past its day', () => {
+    allow(OTHER);
+    const loans = world.book.getSheetByName('Loans')!;
+    const h = loans.values[0] as string[];
+    for (const r of loans.values.slice(1)) r[h.indexOf('due_on')] = '2026-11-01';
+    expect(jobs().remindOverdue()).toBe(2);
+    expect(world.telegram!.sent.filter((s) => String(s.body.text).includes('is overdue'))).toHaveLength(1); // ME has no write access
+    expect(jobs().remindOverdue()).toBe(0);
+  });
+
+  it('crew decisions are sent to the borrower', () => {
+    allow(ME);
+    const off = expectedOf('JNS-A') + 70;
+    write('loan.return', { code: 'JNS-A', typedG: off, photo: PHOTO }, { requestId: 'r-llllllllllllllllllll' });
+    write('loan.return', { code: 'JNS-A', typedG: off, photo: PHOTO }, { requestId: 'r-mmmmmmmmmmmmmmmmmmmm' });
+    write('crew.resolve', { loanId: 'L-2', outcome: 'ok' }, { userId: CREW, requestId: 'r-nnnnnnnnnnnnnnnnnnnn' });
+    jobs().sendQueued();
+    const texts = world.telegram!.sent.map((s) => String(s.body.text));
+    expect(texts).toEqual([expect.stringContaining('the crew will check it'), expect.stringContaining('all good')]);
+  });
+});
+
 describe('authorize (run once from the editor)', () => {
   it('is a top-level function that checks the Sheet and creates the photo folder', () => {
     expect(code).toMatch(/^function authorize\(e\) \{ return __app\.authorize\(e\); \}$/m);
     const msg = (app as unknown as { authorize(): string }).authorize();
-    expect(msg).toMatch(/^OK: Sheet readable \(2 settings\), photo folder folder-1\.$/);
+    expect(msg).toBe('OK: Sheet readable (2 settings), photo folder folder-1, jobs: sendQueued every minute, remindDueTonight 22:00, remindOverdue 9:00.');
+    expect(world.triggers).toEqual([
+      { handler: 'sendQueued', every: '1m' },
+      { handler: 'remindDueTonight', every: '1d@22 Asia/Singapore' },
+      { handler: 'remindOverdue', every: '1d@9 Asia/Singapore' },
+    ]);
+    (app as unknown as { authorize(): string }).authorize();
+    expect(world.triggers).toHaveLength(3);
     expect(world.props.DRIVE_FOLDER_ID).toBe('folder-1');
   });
 });

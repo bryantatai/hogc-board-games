@@ -2,6 +2,7 @@
 // can't leak to members by accident.
 import type { CopyView, Role, SessionData, WriteAccess } from './api.ts';
 import { normaliseCode } from './codes.ts';
+import type { ReminderRow } from './messages.ts';
 import type { AttemptRow, CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow, StatusEventRow } from './rows.ts';
 
 /** Read access to the tabs. The backend reads the Sheet; the mock API keeps arrays in memory. */
@@ -28,7 +29,10 @@ export interface WriteDb extends ReadDb {
   /** A stored return photo as base64 JPEG (crew only, checked by the caller). */
   readPhoto(fileId: string): string;
   updateCopy(code: string, patch: Partial<CopyRow>): void;
+  updateGame(gameId: string, patch: Partial<GameRow>): void;
   addStatusEvent(row: StatusEventRow): void;
+  /** Queues a Telegram message (a Reminders row with result "queued"); a job sends it. */
+  queueMessage(row: ReminderRow): void;
 }
 
 export interface Tables {
@@ -40,6 +44,7 @@ export interface Tables {
   settings: SettingRow[];
   attempts: AttemptRow[];
   statusEvents?: StatusEventRow[];
+  reminders?: ReminderRow[];
 }
 
 /** A WriteDb over arrays in memory (mock API and tests). Writes change the arrays in place. */
@@ -81,6 +86,11 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
       if (c) Object.assign(c, patch);
     },
     addStatusEvent: (row) => void (t.statusEvents ??= []).push(row),
+    updateGame(gameId, patch) {
+      const g = tables.games.find((r) => r.game_id === gameId);
+      if (g) Object.assign(g, patch);
+    },
+    queueMessage: (row) => void (t.reminders ??= []).push(row),
   };
 }
 
@@ -178,10 +188,25 @@ export function copyView(db: ReadDb, tgId: string, rawCode: string): CopyView | 
     players: game.players,
     minutes: game.minutes,
     mood: game.mood,
+    ...videosOf(game),
   };
   if (loan && !mine) {
     const borrower = db.members().find((m) => m.tg_id === loan.tg_id);
     if (borrower) view.outWithInitials = initials(borrower.first_name);
   }
   return view;
+}
+
+/** Only real YouTube links are ever shown to members or opened from the app. */
+export function isVideoUrl(url: string): boolean {
+  return /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]{6,}/.test(url);
+}
+
+/** A game's approved videos (crew ticked "Watched and OK" and the link is a real YouTube link). */
+export function videosOf(game: GameRow): { hook?: { url: string; title: string }; howto?: { url: string; title: string } } {
+  const ok = isVideoUrl;
+  return {
+    ...(game.hook_ok && ok(game.hook_url) ? { hook: { url: game.hook_url, title: game.hook_title } } : {}),
+    ...(game.howto_ok && ok(game.howto_url) ? { howto: { url: game.howto_url, title: game.howto_title } } : {}),
+  };
 }
