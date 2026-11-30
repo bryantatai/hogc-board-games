@@ -17,14 +17,16 @@ describe('config.json API URL', () => {
     (u) => expect(isApiUrl(u)).toBe(false),
   );
 
-  it('the committed config.json still holds the placeholder until the user deploys', () => {
+  it('the committed config.json holds an API address', () => {
     const cfg = JSON.parse(readFileSync(new URL('../public/config.json', import.meta.url), 'utf8')) as { apiUrl: string };
     expect(typeof cfg.apiUrl).toBe('string');
   });
 });
 
 describe('first screen', () => {
-  const launch = (over: Partial<Launch>): Launch => ({ inTelegram: true, initData: 'x', startParam: '', version: '8.0', platform: 'ios', ...over });
+  const launch = (over: Partial<Launch>): Launch => ({
+    inTelegram: true, initData: 'x', startParam: '', version: '8.0', platform: 'ios', firstName: 'Jia Hui', allowsWriteToPm: true, ...over,
+  });
 
   it('picks the screen from how the app was opened', () => {
     expect(firstView(launch({ inTelegram: false, startParam: 'c_CDN-B' }), true)).toEqual({ name: 'outside', startParam: 'c_CDN-B' });

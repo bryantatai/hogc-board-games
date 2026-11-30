@@ -64,7 +64,7 @@ spec wins; on look, the prototypes win.
 | US-NFR-01 | Saving feedback | 0 s MainButton progress; 3 s "Still saving…"; 15 s "Couldn't confirm — check again" (looks up by request_id, never re-sends blind) |
 | US-NFR-02 | Security | Every API call validates initData (HMAC, auth_date ≤ 1 h for writes, ≤ 24 h for reads); crew actions check the Crew tab server-side; bot token only in Script Properties |
 | US-NFR-03 | Concurrency | Exactly one of two simultaneous borrows of one copy wins (LockService script lock around every write) |
-| US-NFR-04 | Privacy | Stored per member: Telegram id, first name, username, CG, consent time, write-access answer. Photos show the scale and box only, kept 30 days, then deleted by a daily job |
+| US-NFR-04 | Privacy | Stored per member: Telegram id, first name, CG, consent time, write-access answer (no username: PO, 30 Nov). Photos show the scale and box only, kept 30 days, then deleted by a daily job |
 
 ## 4. Permissions matrix (every cell is a test)
 

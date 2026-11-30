@@ -1,0 +1,134 @@
+// Step ② borrow on a 390×844 phone, against `vite` dev in mock mode (?mock=1).
+// `npm run screens` also copies the screenshots to docs/04-technical/screens-step2/.
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+
+const SCREENS_DIR = 'docs/04-technical/screens-step2';
+const ORIGIN = 'http://localhost:5174';
+
+async function shot(page: Page, name: string, info: TestInfo): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  const path = info.outputPath(`${name}.png`);
+  await page.screenshot({ path });
+  if (process.env.SAVE_SCREENS) {
+    mkdirSync(SCREENS_DIR, { recursive: true });
+    copyFileSync(path, `${SCREENS_DIR}/${name}.png`);
+  }
+}
+
+const calls = (page: Page) => page.evaluate(() => window.__tgMockCalls ?? []);
+const mainButton = (page: Page) => page.locator('#tgm-main');
+
+let outside: string[];
+
+test.beforeEach(async ({ page }) => {
+  outside = [];
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('https://telegram.org/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  page.on('request', (req) => {
+    const url = req.url();
+    if (!url.startsWith(ORIGIN) && !url.startsWith('https://telegram.org/js/telegram-web-app.js') && !url.startsWith('data:')) {
+      outside.push(url);
+    }
+  });
+});
+
+test.afterEach(() => {
+  expect(outside, 'requests to other sites').toEqual([]);
+});
+
+test('a returning member borrows in one tap', async ({ page }, info) => {
+  await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
+  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
+  await expect(page.getByText('End of day')).toBeVisible();
+  await expect(page.getByText('Reminder on Telegram')).toBeVisible();
+  await expect(page.locator('#tgm-bar')).toBeHidden();
+  const made = await calls(page);
+  expect(made).toContain('haptic:notify:success');
+  expect(made).not.toContain('requestWriteAccess');
+  await shot(page, 'borrowed', info);
+
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'Scan a sticker to borrow' })).toBeVisible();
+});
+
+test('after borrowing, the copy shows as out with you', async ({ page }) => {
+  await page.goto('?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/CDN-B#tgWebAppStartParam=c_CDN-B');
+  await mainButton(page).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await mainButton(page).click(); // scan the same sticker again
+  await expect(page.getByText('Out · with you')).toBeVisible();
+  await expect(page.locator('#tgm-bar')).toBeHidden();
+});
+
+test('first time: welcome, CG, rules, agree, then borrow and allow reminders', async ({ page }, info) => {
+  await page.goto('?mock=1&as=new&pm=0#tgWebAppStartParam=c_CDN-B');
+  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await mainButton(page).click();
+
+  await expect(page.getByRole('heading', { name: 'New player' })).toBeVisible();
+  await expect(page.getByText('Jia Hui')).toBeVisible();
+  await expect(mainButton(page)).toHaveText('Borrow');
+  await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await shot(page, 'welcome', info);
+
+  await page.getByRole('button', { name: 'rules' }).click();
+  const sheet = page.getByRole('dialog', { name: 'rules' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText('Back by end of day')).toBeVisible();
+  await expect(sheet.getByText('We keep only your name and CG')).toBeVisible();
+  await shot(page, 'welcome-rules', info);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  await page.getByText('I agree to the').click();
+  await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true'); // CG still empty
+  await page.getByPlaceholder('Your CG, e.g. BE5').fill('be5');
+  await expect(mainButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await mainButton(page).click();
+
+  await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
+  await expect.poll(() => calls(page)).toContain('requestWriteAccess');
+  await expect(page.getByText('Reminder on Telegram')).toBeVisible();
+});
+
+test('first time, reminders declined: no reminder chip', async ({ page }) => {
+  await page.goto('?mock=1&as=new&pm=0&wa=deny#tgWebAppStartParam=c_CDN-B');
+  await mainButton(page).click();
+  await page.getByPlaceholder('Your CG, e.g. BE5').fill('BE5');
+  await page.getByText('I agree to the').click();
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
+  await expect.poll(() => calls(page)).toContain('requestWriteAccess');
+  await expect(page.getByText('Reminder on Telegram')).toBeHidden();
+});
+
+test('Back on the welcome returns to the copy', async ({ page }) => {
+  await page.goto('?mock=1&as=new#tgWebAppStartParam=c_CDN-B');
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'New player' })).toBeVisible();
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+});
+
+test('someone else takes it first: "Just taken"', async ({ page }, info) => {
+  await page.goto('?mock=1&race=CDN-B#tgWebAppStartParam=c_CDN-B');
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Just taken' })).toBeVisible();
+  await expect(page.getByText('Someone borrowed it first. Try another copy.')).toBeVisible();
+  await expect(mainButton(page)).toHaveText('Scan another sticker');
+  expect(await calls(page)).toContain('haptic:notify:warning');
+  await shot(page, 'taken', info);
+});
+
+test('a slow save shows progress, then "Still saving…"', async ({ page }, info) => {
+  await page.goto('?mock=1&delay=4500#tgWebAppStartParam=c_CDN-B');
+  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible({ timeout: 10000 });
+  await mainButton(page).click();
+  await expect(page.locator('#tgm-main.busy')).toBeVisible();
+  await expect(mainButton(page)).toHaveText('Still saving…', { timeout: 5000 });
+  await shot(page, 'saving', info);
+  await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible({ timeout: 8000 });
+});

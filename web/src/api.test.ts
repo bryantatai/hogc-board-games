@@ -96,7 +96,7 @@ describe('mock API', () => {
     await expect(api.call('copy.get', { code: 'cdn-b' })).resolves.toMatchObject({ kind: 'ok', data: { code: 'CDN-B', status: 'free' } });
     await expect(api.call('copy.get', { code: 'TTR-A' })).resolves.toMatchObject({ kind: 'ok', data: { status: 'out', outWithInitials: 'J.H.' } });
     await expect(api.call('copy.get', { code: 'ZZZ-9' })).resolves.toMatchObject({ kind: 'not_found' });
-    await expect(api.call('session', {})).resolves.toEqual({ kind: 'ok', data: { member: true, role: 'member' } });
+    await expect(api.call('session', {})).resolves.toEqual({ kind: 'ok', data: { member: true, role: 'member', writeAccess: 'allowed' } });
   });
 
   it('never sends weights or tolerances to members', async () => {

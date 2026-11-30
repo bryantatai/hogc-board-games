@@ -88,3 +88,31 @@ export function withScriptLock<T>(fn: () => T): T {
     lock.releaseLock();
   }
 }
+
+/**
+ * Sets `patch` columns on every row whose `keyHeader` cell equals `keyValue` (compared as text, so a tg_id stored
+ * as a number still matches). Returns how many rows changed. Call inside withScriptLock.
+ */
+export function updateWhere(book: GasSpreadsheet, tab: TabName, keyHeader: string, keyValue: string, patch: RawRow): number {
+  const sheet = sheetOf(book, tab);
+  const values = sheet.getDataRange().getValues();
+  const headers = headersOf(values);
+  checkHeaders(tab, headers);
+  const keyCol = headers.indexOf(keyHeader);
+  const numbers = new Set<string>(NUMBER_COLUMNS[tab] ?? []);
+  const booleans = new Set<string>(BOOLEAN_COLUMNS[tab] ?? []);
+  const asText = (v: GasCell) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v).toFixed(0) : String(v ?? '').trim());
+  let changed = 0;
+  values.forEach((row, i) => {
+    if (i === 0 || asText(row[keyCol] ?? '') !== keyValue) return;
+    for (const [h, v] of Object.entries(patch)) {
+      const col = headers.indexOf(h);
+      if (col < 0) continue;
+      const range = sheet.getRange(i + 1, col + 1);
+      if (!numbers.has(h) && !booleans.has(h)) range.setNumberFormat('@');
+      range.setValues([[toCell(v, numbers.has(h), booleans.has(h))]]);
+    }
+    changed++;
+  });
+  return changed;
+}

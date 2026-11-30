@@ -1,0 +1,187 @@
+// Step ②: first-time welcome (name from Telegram, CG typed once, "I agree to the rules") and the "Have fun!" screen.
+import { useEffect, useRef } from 'preact/hooks';
+import type { BorrowResult, CopyView } from '../../../shared/api.ts';
+import { Cover } from '../components/Cover.tsx';
+import { Icon } from '../components/Shell.tsx';
+import { T } from '../copy.ts';
+
+export interface WelcomeForm {
+  cg: string;
+  agree: boolean;
+  rulesOpen: boolean;
+  error: string;
+}
+
+export function WelcomeScreen({
+  copy,
+  firstName,
+  form,
+  onChange,
+}: {
+  copy: CopyView;
+  firstName: string;
+  form: WelcomeForm;
+  onChange: (next: Partial<WelcomeForm>) => void;
+}) {
+  return (
+    <div class="pad" data-screen="welcome">
+      <section class="np">
+        <span class="np-wave" aria-hidden="true">👋</span>
+        <h1 class="np-h">
+          {T.newPlayer.split(' ').map((w, i) => (
+            <span key={i}>{w}</span>
+          ))}
+        </h1>
+        <Cover title={copy.title} gameId={copy.gameId} class="np-cv" />
+      </section>
+      <section class="prof">
+        <div class="prow">
+          <Icon.smile />
+          <span class="sr">{T.yourName}</span>
+          <b>{firstName || '—'}</b>
+        </div>
+        <label class="prow">
+          <Icon.people />
+          <span class="sr">{T.yourCg}</span>
+          <input
+            class="cg-in"
+            type="text"
+            value={form.cg}
+            maxLength={20}
+            placeholder={T.cgPlaceholder}
+            autoComplete="off"
+            autoCapitalize="characters"
+            enterKeyHint="done"
+            aria-invalid={form.error ? 'true' : undefined}
+            onInput={(e) => onChange({ cg: (e.currentTarget as HTMLInputElement).value, error: '' })}
+            onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+          />
+        </label>
+      </section>
+      {form.error && (
+        <p class="form-err" role="alert">
+          {form.error}
+        </p>
+      )}
+      <div class="agree">
+        <input
+          type="checkbox"
+          id="agree"
+          checked={form.agree}
+          onChange={(e) => onChange({ agree: (e.currentTarget as HTMLInputElement).checked })}
+        />
+        <label for="agree">
+          <span class="box" aria-hidden="true">
+            <Icon.check />
+          </span>
+          {T.agree}
+        </label>
+        <button type="button" class="rulesbtn" aria-haspopup="dialog" onClick={() => onChange({ rulesOpen: true })}>
+          {T.rules}
+        </button>
+      </div>
+      {form.rulesOpen && <RulesSheet onClose={() => onChange({ rulesOpen: false })} />}
+    </div>
+  );
+}
+
+function RulesSheet({ onClose }: { onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div class="overlay">
+      <button type="button" class="scrim" tabIndex={-1} aria-label={T.closeRules} onClick={onClose} />
+      <div class="bsheet" role="dialog" aria-modal="true" aria-label={T.rules}>
+        <span class="grab" aria-hidden="true" />
+        <div class="rs-top">
+          <button type="button" class="icon-btn" ref={closeRef} aria-label={T.closeRules} onClick={onClose}>
+            <Icon.close />
+          </button>
+        </div>
+        <ul class="rlines">
+          <li class="rline">
+            <span class="ri" aria-hidden="true">🌙</span>
+            {T.rule1}
+          </li>
+          <li class="rline">
+            <span class="ri" aria-hidden="true">⚖️</span>
+            {T.rule2}
+          </li>
+          <li class="rline">
+            <span class="ri" aria-hidden="true">🔒</span>
+            {T.rule3}
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/** Fixed pseudo-random confetti (same picture every time, so screenshots are stable). */
+function Confetti({ n = 38 }: { n?: number }) {
+  const cols = ['#111111', '#F26B1D', '#E2412E', '#FFFFFF', '#3D7DD8', '#7A5AF0'];
+  let seed = 7;
+  const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const bits = Array.from({ length: n }, (_, i) => ({
+    c: i % 4 === 0,
+    style: {
+      '--x': `${(r() * 100).toFixed(1)}%`,
+      '--y': `${(r() * 92).toFixed(0)}%`,
+      '--d': `-${(r() * 4).toFixed(2)}s`,
+      '--t': `${(2.6 + r() * 2).toFixed(2)}s`,
+      '--c': cols[i % cols.length],
+      '--r': `${Math.round(r() * 360)}deg`,
+      '--w': `${7 + Math.round(r() * 7)}px`,
+      '--sx': `${Math.round(r() * 70 - 35)}px`,
+    },
+  }));
+  return (
+    <div class="confetti" aria-hidden="true">
+      {bits.map((b, i) => (
+        <i key={i} class={b.c ? 'c' : undefined} style={b.style} />
+      ))}
+    </div>
+  );
+}
+
+export function BorrowedScreen({ result, reminder, onDone }: { result: BorrowResult; reminder: boolean; onDone: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <div class="win" data-screen="borrowed">
+      <Confetti />
+      <div class="win-main">
+        <div class="hero-cv">
+          <span class="burst" aria-hidden="true" />
+          <Cover title={result.title} gameId={result.gameId} />
+          <span class="okb" aria-hidden="true">
+            <Icon.check />
+          </span>
+        </div>
+        <h1 class="win-h" tabIndex={-1} ref={heading}>
+          {T.haveFun}
+        </h1>
+        <span class="due-big">
+          <span aria-hidden="true">🌙</span>
+          {T.endOfDay}
+        </span>
+        {reminder && (
+          <span class="remind">
+            <span class="bi">
+              <Icon.plane />
+            </span>
+            {T.reminderOn}
+          </span>
+        )}
+      </div>
+      <button type="button" class="btn white" onClick={onDone}>
+        {T.done}
+      </button>
+    </div>
+  );
+}

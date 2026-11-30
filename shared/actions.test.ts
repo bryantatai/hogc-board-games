@@ -26,7 +26,7 @@ describe('dispatch', () => {
   });
 
   it('runs session', () => {
-    expect(dispatch({ action: 'session', initData: 'good' }, ok)).toEqual({ ok: true, data: { member: false, role: 'member' } });
+    expect(dispatch({ action: 'session', initData: 'good' }, ok)).toEqual({ ok: true, data: { member: false, role: 'member', writeAccess: 'unknown' } });
   });
 
   it('uses the 24 h window for reads', () => {

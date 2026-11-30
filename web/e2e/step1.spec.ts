@@ -44,8 +44,8 @@ test('copy screen (light): a free copy from its sticker', async ({ page }, info)
   await expect(page.getByText('Shelf ?')).toBeVisible();
   await expect(page.getByText('End of day')).toBeVisible();
   await expect(page.getByRole('img', { name: 'Codenames box' })).toBeVisible();
-  await expect(mainButton(page)).toHaveText('Borrow (step 2)');
-  await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(mainButton(page)).toHaveText('Borrow');
+  await expect(mainButton(page)).not.toHaveAttribute('aria-disabled', 'true');
   expect(await calls(page)).toEqual(
     expect.arrayContaining(['ready', 'expand', 'setBackgroundColor:secondary_bg_color', 'setHeaderColor:#111111', 'setBottomBarColor:secondary_bg_color']),
   );

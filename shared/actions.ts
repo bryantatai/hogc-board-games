@@ -2,9 +2,11 @@
 // so the mock behaves like the real thing. Authentication is passed in: the backend checks the initData hash;
 // the mock reads the user without checking.
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
+import { borrow, recordWriteAccess } from './borrow.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
-import { copyView, sessionView, type ReadDb } from './views.ts';
+import { isRequestId } from './request-id.ts';
+import { copyView, sessionView, type WriteDb } from './views.ts';
 
 /** Throw this from an action to answer {ok:false, code, message}. */
 export class ActionError extends Error {
@@ -16,9 +18,10 @@ export class ActionError extends Error {
 }
 
 export interface ActionContext {
-  db: ReadDb;
+  db: WriteDb;
   user: TelegramUser;
   requestId: string;
+  now: Date;
 }
 
 interface ActionDef<P, D> {
@@ -47,6 +50,25 @@ export const ACTIONS: ActionTable = {
       return view;
     },
   },
+  'loan.borrow': {
+    access: 'write',
+    parse: (p) => {
+      if (!isObject(p) || typeof p.code !== 'string' || p.code.length > 40) return null;
+      if (p.join === undefined) return { code: p.code };
+      if (!isObject(p.join) || typeof p.join.cg !== 'string' || p.join.cg.length > 60) return null;
+      return { code: p.code, join: { cg: p.join.cg } };
+    },
+    run: ({ db, user, requestId, now }, payload) => {
+      const out = borrow(db, user, requestId, payload, now);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return out.result;
+    },
+  },
+  'member.writeAccess': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.allowed === 'boolean' ? { allowed: p.allowed } : null),
+    run: ({ db, user }, { allowed }) => ({ writeAccess: recordWriteAccess(db, user, allowed) }),
+  },
 };
 
 export function isActionName(s: unknown): s is ActionName {
@@ -62,7 +84,8 @@ export function fail(code: ErrorCode, message: string): ApiErr {
 }
 
 export interface DispatchDeps {
-  db: ReadDb;
+  db: WriteDb;
+  now?: () => Date;
   /** The signed-in user, or null when initData is missing, forged or too old. */
   authenticate(initData: unknown, maxAgeSec: number): TelegramUser | null;
 }
@@ -77,7 +100,9 @@ export function dispatch(body: unknown, deps: DispatchDeps): ApiResponse<unknown
   if (!user) return fail('unauthorized', 'Please open the app again from Telegram.');
   if (!isActionName(body.action)) return fail('invalid', 'Unknown action.');
   const requestId = typeof body.requestId === 'string' ? body.requestId : '';
-  return runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId });
+  if (ACTIONS[body.action].access === 'write' && !isRequestId(requestId)) return fail('invalid', 'Bad request.');
+  const now = deps.now?.() ?? new Date();
+  return runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId, now });
 }
 
 function runAction<K extends ActionName>(name: K, rawPayload: unknown, ctx: ActionContext): ApiResponse<unknown> {
@@ -85,7 +110,8 @@ function runAction<K extends ActionName>(name: K, rawPayload: unknown, ctx: Acti
   const payload = def.parse(rawPayload);
   if (payload === null) return fail('invalid', 'Bad request.');
   try {
-    return { ok: true, data: def.run(ctx, payload) };
+    const data = def.access === 'write' ? ctx.db.withLock(() => def.run(ctx, payload)) : def.run(ctx, payload);
+    return { ok: true, data };
   } catch (e) {
     if (e instanceof ActionError) return fail(e.code, e.message);
     throw e;

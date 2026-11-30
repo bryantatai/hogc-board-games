@@ -18,6 +18,10 @@ export interface MockApiOptions {
   delayMs?: number;
   /** Put the mock user in the Crew tab. */
   asCrew?: boolean;
+  /** The mock user has no Members row yet (first-time welcome). */
+  asNew?: boolean;
+  /** Someone else borrows this copy just before the mock user's Borrow lands (shows "Just taken"). */
+  raceCode?: string;
 }
 
 /** Sample data on top of the catalogue: Ticket to Ride (TTR-A) is out with "Jun Hao", shown as J.H. */
@@ -34,17 +38,32 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
   return {
     games,
     copies,
-    members: [member(String(MOCK_USER.id), MOCK_USER.first_name), member('200000002', 'Jun Hao')],
+    members: [...(opts.asNew ? [] : [member(String(MOCK_USER.id), MOCK_USER.first_name)]), member('200000002', 'Jun Hao')],
     loans: [loan],
     crew: opts.asCrew ? [{ tg_id: String(MOCK_USER.id), name: MOCK_USER.first_name, role: 'crew', active: true }] : [],
+    settings: [
+      { key: 'schema_version', value: '1' },
+      { key: 'consent_version', value: '1' },
+    ],
   };
 }
 
 export function createMockTransport(opts: MockApiOptions = {}): Transport {
-  const db = memoryDb(mockTables(opts));
+  const tables = mockTables(opts);
+  const db = memoryDb(tables);
+  let raced = false;
   return async (body) => {
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
-    const res = dispatch(JSON.parse(body), {
+    const req = JSON.parse(body) as { action?: string; payload?: { code?: string } };
+    if (opts.raceCode && !raced && req.action === 'loan.borrow' && req.payload?.code?.toUpperCase() === opts.raceCode.toUpperCase()) {
+      raced = true;
+      const at = sgtIso();
+      tables.loans.push({
+        loan_id: 'L-MOCK-RACE', code: opts.raceCode.toUpperCase(), tg_id: '200000002', borrowed_at: at, due_on: at.slice(0, 10),
+        returned_at: '', returned_by: '', check_result: '', flagged_at: '', resolved_by: '', resolved_at: '', by_crew: false, request_id: '',
+      });
+    }
+    const res = dispatch(req, {
       db,
       authenticate: (initData) => (typeof initData === 'string' ? unsafeUser(initData) : null),
     });

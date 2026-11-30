@@ -1,4 +1,4 @@
-# Build progress: HOGC Board Games · Current step: ② borrow (not started) · Last good state: tag `step-1-complete`, 30 Nov 2026
+# Build progress: HOGC Board Games · Current step: ② borrow (built, deployed to staging, waiting on the phone test) · Last good state: tag `step-1-complete`, 30 Nov 2026
 
 ## Done (verified)
 - [x] 30 Nov, step ① live on staging: public repo bryantatai/hogc-board-games, CI and Pages green; Sheet "HOGC Board
@@ -40,7 +40,15 @@
 Totals at this state: see the latest check run in the step ① report (Vitest and Playwright counts).
 
 ## In progress
-- Nothing yet.
+- Step ② borrow: built and tested (208 unit/contract, 17 Playwright on Edge), backend deployed to staging, Mini App
+  pushed. Waiting on the PO's phone test; then tag `step-2-complete`.
+  - `loan.borrow` (write, script lock, request-id idempotent): free copy → Loans row; out with someone else →
+    409 "Just taken"; Missing → 409; Inactive / unknown → 404; no Members row → 403 → welcome; with `join.cg` →
+    Members row then the loan, in one lock.
+  - `member.writeAccess` stores Telegram's allow-messages answer; `session` now also returns `writeAccess`.
+  - Screens: Borrow on the copy screen, first-time welcome (name from Telegram, CG typed once, "I agree to the rules"
+    + rules sheet), "Have fun!" with confetti, "Just taken", "Couldn't confirm" + Check again (same request id).
+    Screenshots: `docs/04-technical/screens-step2/`.
 
 ## Decisions made without the user
 | Date | Decision | Reasoning | Revisit? |
@@ -65,22 +73,31 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 29 Nov | L-01 follow-through: also removed from history two real weights in the notes of `docs/reference/oct-pilot/game-content.csv` and left out `weight.png` (its scale thumbnail shows a real weight); CI uploads only `Code.gs` (its seed has fake weights); sticker pages are built from the sample's boxes | Same rule as L-01: no real weight anywhere public | No |
 | 29 Nov | Dependencies (all exact pins, ≥ 2 weeks old): preact (UI), @fontsource/anton + plus-jakarta-sans (self-hosted fonts), vite (build), typescript, eslint + @eslint/js + typescript-eslint (lint), vitest (tests), @playwright/test 1.63.0 (matches the pre-installed Chromium), esbuild (Code.gs bundle), write-excel-file (seed.xlsx, small, writes "@" text format), @types/node | Each is used by a step ① deliverable; no React, no component-test library (Playwright covers screens) | No |
 
+| 30 Nov | No username stored; Members.username is left blank | PO: "we just need their tele id, name and CG" | No |
+| 30 Nov | First-time join and the first borrow are one call (`loan.borrow` with `join`) | One lock, one round trip; nothing is written if the copy was just taken | No |
+| 30 Nov | loan_id = "L-" + the request id's 20 characters | A repeat of the same request finds the same loan | No |
+| 30 Nov | CG: letters, digits, spaces and - / &, 1–20 characters, upper-cased | Short, readable, nothing formula-like | If CGs have other shapes |
+| 30 Nov | The reminder permission is asked once, right after a borrow, only if Telegram says the bot can't message yet | SPEC US-BOR-03; no nagging | No |
+| 30 Nov | A copy already out with the borrower answers as a success with that loan | A second phone or a double tap shouldn't look like an error | No |
+| 30 Nov | Unconfirmed saves (network error or 15 s) show "Couldn't confirm" + Check again, which re-sends the same request id | Never re-sends blind (US-NFR-01) | No |
+| 30 Nov | `PW_CHANNEL=msedge` in playwright.config.ts | This PC has Edge but not Playwright's Chromium | No |
+
 ## Blocked
 - Nothing.
 
 ## Open questions for the user (defaults in brackets)
 1. Crew view inside the Telegram app? [yes, plus the Sheet for bulk edits]
-2. Are some borrowers under 18? [assume yes: least data, privacy note approved by the IC before the pilot]
-3. Members without Telegram? [crew borrow for them]
+2. ~~Are some borrowers under 18?~~ PO, 30 Nov: keep only Telegram id, name and CG.
+3. ~~Members without Telegram?~~ PO, 30 Nov: crew borrow for them (step ⑥).
 4. Staging on your own Google account first? [yes]
 5. Success measures M1–M5 in SPEC.md OK? [yes]
-6. 40 boxes have no set letter; the seed gives them one (e.g. SCH-A, TTR-A). OK for the sticker to be the only label? [yes]
+6. ~~40 boxes with no set letter~~ PO, 30 Nov: yes, the sticker is the only label.
 7. Two boxes each of Ramen Fury and Throw Throw Burrito are labelled "A"; the second in the weigh-in list became B
    (RMF-B, TTB-B; the crew can tell them apart by weight with the private file). Crew relabel those boxes "B" when
-   stickering? [yes]
+   stickering? PO, 30 Nov: yes.
 8. ~~Weights in the public repo?~~ Answered by lead ruling L-01: real weights only in gitignored `private/`.
 
 ## Next action
-- Step ② (borrow, first time, consent, write access, 409 race). Backend changes ship with `npm run deploy:backend`
+- PO: phone test of step ② (see the chat). Then step ③ return. Backend changes ship with `npm run deploy:backend`
   (needs `clasp login` on the machine; `.clasp.json` is local only). Keep `private/` backed up: it is the only home of
   the real weights and the prototypes.

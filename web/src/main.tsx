@@ -29,7 +29,12 @@ async function start(): Promise<void> {
     ]);
     installMockTelegram(mockOptions(snapshot.search, snapshot.hash));
     const q = new URLSearchParams(snapshot.search);
-    transport = createMockTransport({ delayMs: Number(q.get('delay')) || 0, asCrew: q.get('as') === 'crew' });
+    transport = createMockTransport({
+      delayMs: Number(q.get('delay')) || 0,
+      asCrew: q.get('as') === 'crew',
+      asNew: q.get('as') === 'new',
+      raceCode: q.get('race') ?? undefined,
+    });
   }
 
   const tg = createTg(window.Telegram?.WebApp, snapshot);

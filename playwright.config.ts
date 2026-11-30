@@ -19,6 +19,8 @@ export default defineConfig({
       name: 'phone-chromium',
       use: {
         browserName: 'chromium',
+        // PW_CHANNEL=msedge runs on an installed Edge (machines without Playwright's own Chromium).
+        ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 2,
         isMobile: true,

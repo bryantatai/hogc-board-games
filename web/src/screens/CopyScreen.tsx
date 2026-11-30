@@ -1,4 +1,4 @@
-// (a) One copy, opened from its sticker: the prototype's `quick` screen without the Borrow action (step ②).
+// (a) One copy, opened from its sticker: the prototype's `quick` screen. Borrow is Telegram's MainButton (app.tsx).
 import type { CopyView } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';

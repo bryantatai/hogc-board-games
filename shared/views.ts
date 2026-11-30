@@ -1,8 +1,8 @@
 // What each person is allowed to see. Views copy fields one by one (never spread a row), so a new Sheet column
 // can't leak to members by accident.
-import type { CopyView, Role, SessionData } from './api.ts';
+import type { CopyView, Role, SessionData, WriteAccess } from './api.ts';
 import { normaliseCode } from './codes.ts';
-import type { CopyRow, CrewRow, GameRow, LoanRow, MemberRow } from './rows.ts';
+import type { CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow } from './rows.ts';
 
 /** Read access to the tabs. The backend reads the Sheet; the mock API keeps arrays in memory. */
 export interface ReadDb {
@@ -11,6 +11,15 @@ export interface ReadDb {
   loans(): LoanRow[];
   members(): MemberRow[];
   crew(): CrewRow[];
+  settings(): SettingRow[];
+}
+
+/** Writes. Every write action runs inside withLock, which also makes the reads inside it fresh. */
+export interface WriteDb extends ReadDb {
+  withLock<T>(fn: () => T): T;
+  addMember(row: MemberRow): void;
+  addLoan(row: LoanRow): void;
+  setWriteAccess(tgId: string, value: WriteAccess): void;
 }
 
 export interface Tables {
@@ -19,17 +28,44 @@ export interface Tables {
   loans: LoanRow[];
   members: MemberRow[];
   crew: CrewRow[];
+  settings: SettingRow[];
 }
 
-/** A ReadDb over arrays in memory (mock API and tests). */
-export function memoryDb(t: Partial<Tables>): ReadDb {
-  return {
-    games: () => t.games ?? [],
-    copies: () => t.copies ?? [],
-    loans: () => t.loans ?? [],
-    members: () => t.members ?? [],
-    crew: () => t.crew ?? [],
+/** A WriteDb over arrays in memory (mock API and tests). Writes change the arrays in place. */
+export function memoryDb(t: Partial<Tables>): WriteDb {
+  const tables: Tables = {
+    games: t.games ?? [],
+    copies: t.copies ?? [],
+    loans: t.loans ?? [],
+    members: t.members ?? [],
+    crew: t.crew ?? [],
+    settings: t.settings ?? [],
   };
+  return {
+    games: () => tables.games,
+    copies: () => tables.copies,
+    loans: () => tables.loans,
+    members: () => tables.members,
+    crew: () => tables.crew,
+    settings: () => tables.settings,
+    withLock: (fn) => fn(),
+    addMember: (row) => void tables.members.push(row),
+    addLoan: (row) => void tables.loans.push(row),
+    setWriteAccess(tgId, value) {
+      const m = tables.members.find((r) => r.tg_id === tgId);
+      if (m) m.write_access = value;
+    },
+  };
+}
+
+/** Settings value by key ("" when missing). */
+export function setting(db: ReadDb, key: string): string {
+  return db.settings().find((s) => s.key === key)?.value ?? '';
+}
+
+export function writeAccessOf(member: MemberRow | undefined): WriteAccess {
+  const v = member?.write_access;
+  return v === 'allowed' || v === 'denied' ? v : 'unknown';
 }
 
 /** Role from the Crew tab: an active row with role "ic" or "crew". Anyone else is a member. */
@@ -56,9 +92,11 @@ export function isOpenLoan(l: LoanRow): boolean {
 }
 
 export function sessionView(db: ReadDb, tgId: string): SessionData {
+  const member = db.members().find((m) => m.tg_id === tgId);
   return {
-    member: db.members().some((m) => m.tg_id === tgId),
+    member: !!member,
     role: roleOf(db.crew(), tgId),
+    writeAccess: writeAccessOf(member),
   };
 }
 

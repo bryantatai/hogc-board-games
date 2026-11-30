@@ -23,6 +23,7 @@ export interface SessionData {
   /** A Members row exists for this Telegram user (false → first-time welcome in step ②). */
   member: boolean;
   role: Role;
+  writeAccess: WriteAccess;
 }
 
 /** free: on the shelf · out: on loan · missing: crew marked it Missing · inactive: hidden (crew only see it). */
@@ -48,9 +49,34 @@ export interface CopyView {
   mood: string;
 }
 
+/** Members row write_access: did the person let the bot message them? */
+export type WriteAccess = 'allowed' | 'denied' | 'unknown';
+
+/** First borrow only: the CG typed on the welcome screen, sent with "I agree to the rules" ticked. */
+export interface JoinPayload {
+  cg: string;
+}
+
+export interface BorrowPayload {
+  code: string;
+  join?: JoinPayload;
+}
+
+export interface BorrowResult {
+  loanId: string;
+  code: string;
+  title: string;
+  gameId: string;
+  /** "2026-11-30": back by the end of this day (Singapore). */
+  dueOn: string;
+  writeAccess: WriteAccess;
+}
+
 export interface ActionMap {
   session: { payload: Record<string, never>; data: SessionData };
   'copy.get': { payload: { code: string }; data: CopyView };
+  'loan.borrow': { payload: BorrowPayload; data: BorrowResult };
+  'member.writeAccess': { payload: { allowed: boolean }; data: { writeAccess: WriteAccess } };
 }
 
 export type ActionName = keyof ActionMap;

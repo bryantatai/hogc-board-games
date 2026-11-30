@@ -31,7 +31,7 @@ export interface BackButtonLike {
 /** The part of Telegram.WebApp this app uses. */
 export interface WebAppLike {
   initData: string;
-  initDataUnsafe: { start_param?: string; user?: { id: number; first_name?: string } };
+  initDataUnsafe: { start_param?: string; user?: { id: number; first_name?: string; allows_write_to_pm?: boolean } };
   version: string;
   platform: string;
   colorScheme: 'light' | 'dark';
@@ -54,6 +54,8 @@ export interface WebAppLike {
   offEvent(event: string, cb: () => void): void;
   openLink(url: string): void;
   openTelegramLink(url: string): void;
+  /** 6.9+: Telegram's "allow the bot to message you?" popup. */
+  requestWriteAccess?(callback?: (granted: boolean) => void): void;
 }
 
 declare global {
@@ -74,6 +76,10 @@ export interface Launch {
   startParam: string;
   version: string;
   platform: string;
+  /** From Telegram, for display only (the server reads the signed initData). */
+  firstName: string;
+  /** The bot may already message this person (they started the bot or allowed it before). */
+  allowsWriteToPm: boolean;
 }
 
 export interface LocationSnapshot {
@@ -97,6 +103,8 @@ export function captureLaunch(wa: WebAppLike | undefined, loc: LocationSnapshot)
     startParam: START_PARAM_PATTERN.test(raw) ? raw : '',
     version: wa?.version ?? '',
     platform: wa?.platform ?? 'unknown',
+    firstName: wa?.initDataUnsafe?.user?.first_name ?? '',
+    allowsWriteToPm: wa?.initDataUnsafe?.user?.allows_write_to_pm === true,
   };
 }
 
@@ -126,6 +134,8 @@ export interface Tg {
   scanQr(hint: string, onText: (text: string) => boolean, onClose?: () => void): boolean;
   haptic: { impact(style?: HapticImpact): void; notify(type: HapticNotice): void; selection(): void };
   openLink(url: string): void;
+  /** Asks to let the bot send reminders (6.9+). Returns false when this Telegram can't ask. */
+  requestWriteAccess(onAnswer: (granted: boolean) => void): boolean;
 }
 
 export function createTg(wa: WebAppLike | undefined, loc: LocationSnapshot): Tg {
@@ -233,6 +243,12 @@ export function createTg(wa: WebAppLike | undefined, loc: LocationSnapshot): Tg 
       selection() {
         if (atLeast('6.1')) wa!.HapticFeedback.selectionChanged();
       },
+    },
+
+    requestWriteAccess(onAnswer) {
+      if (!wa?.requestWriteAccess || !atLeast('6.9')) return false;
+      wa.requestWriteAccess((granted) => onAnswer(granted === true));
+      return true;
     },
 
     openLink(url) {

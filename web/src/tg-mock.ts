@@ -4,6 +4,8 @@
 //
 // Address options:  ?mock=1  &theme=dark  &tgv=6.0 (pretend Telegram version)  &as=crew  &delay=4000 (slow API)
 //                   &scan=<text> (what the scanner "reads")  #tgWebAppStartParam=c_CDN-B (the sticker)
+//                   &as=new (first time)  &race=CDN-B (someone takes it first)  &pm=0 (bot can't message yet)
+//                   &wa=deny (answer "no" to Telegram's allow-messages popup)
 import type { BackButtonLike, BottomButtonLike, BottomButtonParams, HapticImpact, HapticNotice, WebAppLike } from './tg.ts';
 
 export interface MockOptions {
@@ -11,6 +13,10 @@ export interface MockOptions {
   version: string;
   startParam: string;
   scan: string | null;
+  /** allows_write_to_pm in the mock user. */
+  pm: boolean;
+  /** The answer to requestWriteAccess. */
+  writeAccessAnswer: boolean;
 }
 
 export const MOCK_USER = { id: 100000001, first_name: 'Jia Hui', username: 'jiahui_test', language_code: 'en', allows_write_to_pm: true };
@@ -43,6 +49,8 @@ export function mockOptions(search: string, hash: string): MockOptions {
     version: q.get('tgv') ?? '8.0',
     startParam: h.get('tgWebAppStartParam') ?? q.get('startapp') ?? '',
     scan: q.get('scan'),
+    pm: q.get('pm') !== '0',
+    writeAccessAnswer: q.get('wa') !== 'deny',
   };
 }
 
@@ -148,7 +156,8 @@ export function installMockTelegram(opts: MockOptions): WebAppLike {
     emit('viewportChanged');
   });
 
-  const user = encodeURIComponent(JSON.stringify(MOCK_USER));
+  const mockUser = { ...MOCK_USER, allows_write_to_pm: opts.pm };
+  const user = encodeURIComponent(JSON.stringify(mockUser));
   const authDate = Math.floor(Date.now() / 1000);
   const initData =
     `user=${user}&chat_instance=-1&chat_type=sender&auth_date=${authDate}` +
@@ -187,7 +196,7 @@ export function installMockTelegram(opts: MockOptions): WebAppLike {
 
   const wa: WebAppLike = {
     initData,
-    initDataUnsafe: { start_param: opts.startParam || undefined, user: MOCK_USER },
+    initDataUnsafe: { start_param: opts.startParam || undefined, user: mockUser },
     version: opts.version,
     platform: 'mock',
     colorScheme: scheme,
@@ -229,6 +238,10 @@ export function installMockTelegram(opts: MockOptions): WebAppLike {
     offEvent: (event, cb) => listeners.get(event)?.delete(cb),
     openLink: (url) => log(`openLink:${url}`),
     openTelegramLink: (url) => log(`openTelegramLink:${url}`),
+    requestWriteAccess(callback) {
+      log('requestWriteAccess');
+      setTimeout(() => callback?.(opts.writeAccessAnswer), 50);
+    },
   };
 
   paint();

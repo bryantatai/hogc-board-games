@@ -18,10 +18,12 @@ never committed (lead ruling L-01). If `private/` is missing on a machine, ask t
 - `npm ci` · `npm run typecheck` (browser, Apps Script and Node configs) · `npm run lint`
 - `npm test` (Vitest; builds `backend/dist/Code.gs` first, so contract tests run the deployable file)
 - `npm run dev` → `http://localhost:5173/hogc-board-games/?mock=1#tgWebAppStartParam=c_CDN-B` (fake Telegram + mock
-  API). Mock options: `&theme=dark`, `&tgv=6.0`, `&as=crew`, `&delay=4000`, `&scan=<sticker URL>`.
+  API). Mock options: `&theme=dark`, `&tgv=6.0`, `&as=crew`, `&as=new` (first time), `&delay=4000`,
+  `&scan=<sticker URL>`, `&race=CDN-B` (someone takes it first), `&pm=0` (bot can't message yet), `&wa=deny`.
 - `npm run build` (web → `web/dist` + checks in `scripts/check-dist.ts`; backend → `backend/dist/Code.gs`)
 - `npm run e2e` (Playwright on :5174, mock API) · `npm run screens` (same, and saves screenshots to
-  `docs/04-technical/screens-step1/`)
+  `docs/04-technical/screens-step<N>/`). On a machine without Playwright's Chromium, `PW_CHANNEL=msedge` uses Edge.
+- `npm run deploy:backend` (build, `clasp push`, redeploy the one web app deployment; needs `clasp login`)
 - `npm run seed` (writes `backend/dist/seed.xlsx` from `data/games.csv` + `private/weights.csv`, or the fake
   `data/weights.sample.csv` when the private file is missing; it prints which). Tests, Playwright and CI always use
   the sample (`HOGC_WEIGHTS=sample`).

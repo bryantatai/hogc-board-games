@@ -125,16 +125,16 @@ describe('doGet', () => {
 
 describe('doPost: session', () => {
   it('a new member: no Members row, role member', () => {
-    expect(call('session', {}, 300000003, 'New')).toEqual({ ok: true, data: { member: false, role: 'member' } });
+    expect(call('session', {}, 300000003, 'New')).toEqual({ ok: true, data: { member: false, role: 'member', writeAccess: 'unknown' } });
   });
 
   it('a returning member', () => {
-    expect(call('session', {})).toEqual({ ok: true, data: { member: true, role: 'member' } });
+    expect(call('session', {})).toEqual({ ok: true, data: { member: true, role: 'member', writeAccess: 'unknown' } });
   });
 
   it('crew and IC come from the Crew tab', () => {
-    expect(call('session', {}, CREW)).toEqual({ ok: true, data: { member: false, role: 'crew' } });
-    expect(call('session', {}, IC)).toEqual({ ok: true, data: { member: false, role: 'ic' } });
+    expect(call('session', {}, CREW)).toEqual({ ok: true, data: { member: false, role: 'crew', writeAccess: 'unknown' } });
+    expect(call('session', {}, IC)).toEqual({ ok: true, data: { member: false, role: 'ic', writeAccess: 'unknown' } });
   });
 
   it('uses the attached Sheet when SHEET_ID is blank, and openById when it is set', () => {
@@ -231,6 +231,103 @@ describe('doPost: bad requests and setup problems', () => {
   });
 });
 
+// ---- step ②: borrow ----
+
+interface WriteOpts {
+  userId?: number;
+  firstName?: string;
+  requestId?: string;
+  authDate?: number;
+  allows?: boolean;
+}
+
+function write(action: string, payload: unknown, o: WriteOpts = {}): Record<string, unknown> {
+  const userId = o.userId ?? ME;
+  const initData = signInitData({
+    user: { id: userId, first_name: o.firstName ?? 'Jia Hui', username: 'jiahui', allows_write_to_pm: o.allows ?? false },
+    authDate: o.authDate,
+  });
+  const res = post({ action, initData, requestId: o.requestId ?? 'r-bbbbbbbbbbbbbbbbbbbb', payload });
+  if (userId !== CREW && userId !== IC) memberResponses.push(res);
+  return res;
+}
+
+/** A tab's data rows as {header: cell}. */
+function rowsOf(tabName: TabName): Record<string, unknown>[] {
+  const [headers, ...rows] = world.book.getSheetByName(tabName)!.values;
+  return rows
+    .filter((r) => r.some((v) => v !== '' && v !== null && v !== undefined))
+    .map((r) => Object.fromEntries(headers!.map((h, i) => [String(h), r[i] ?? ''])));
+}
+
+describe('doPost: loan.borrow', () => {
+  it('writes one Loans row under the script lock, as plain text, and answers without weights', () => {
+    const res = write('loan.borrow', { code: 'cdn-b' });
+    expect(res).toMatchObject({ ok: true, data: { code: 'CDN-B', title: 'Codenames', gameId: 'CDN', loanId: 'L-bbbbbbbbbbbbbbbbbbbb' } });
+    const loans = rowsOf('Loans');
+    expect(loans).toHaveLength(4);
+    expect(loans[3]).toMatchObject({ code: 'CDN-B', tg_id: String(ME), returned_at: '', by_crew: false, request_id: 'r-bbbbbbbbbbbbbbbbbbbb' });
+    expect(String(loans[3]!.borrowed_at)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/);
+    const sheet = world.book.getSheetByName('Loans')!;
+    const tgCol = (sheet.values[0] as string[]).indexOf('tg_id') + 1;
+    expect(sheet.formats.get(`5:${tgCol}`)).toBe('@');
+    expect(world.calls.locks).toBe(1);
+    expect(world.calls.releases).toBe(1);
+  });
+
+  it('the same request twice: one row, same answer', () => {
+    const a = write('loan.borrow', { code: 'CDN-B' });
+    const b = write('loan.borrow', { code: 'CDN-B' });
+    expect(b).toEqual(a);
+    expect(rowsOf('Loans').filter((l) => l.code === 'CDN-B' && l.returned_at === '')).toHaveLength(1);
+  });
+
+  it('two people, one copy: the second gets "Just taken"', () => {
+    expect(write('loan.borrow', { code: 'CDN-B' }, { userId: ME })).toMatchObject({ ok: true });
+    expect(write('loan.borrow', { code: 'CDN-B' }, { userId: OTHER, requestId: 'r-cccccccccccccccccccc' })).toEqual({
+      ok: false,
+      code: 'conflict',
+      message: 'Just taken. Try another copy.',
+    });
+    expect(rowsOf('Loans').filter((l) => l.code === 'CDN-B' && l.returned_at === '')).toHaveLength(1);
+  });
+
+  it('lock busy: answers busy and writes nothing', () => {
+    world.lockAvailable = false;
+    expect(write('loan.borrow', { code: 'CDN-B' })).toEqual({ ok: false, code: 'busy', message: 'Busy right now. Try again.' });
+    expect(rowsOf('Loans')).toHaveLength(3);
+    expect(world.calls.releases).toBe(0);
+  });
+
+  it('first time: needs the welcome, then adds a Members row without the username', () => {
+    const NEW = 300000003;
+    expect(write('loan.borrow', { code: 'CDN-B' }, { userId: NEW, firstName: 'Wei Ling' })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(rowsOf('Members')).toHaveLength(2);
+    const res = write('loan.borrow', { code: 'CDN-B', join: { cg: 'ya 12' } }, { userId: NEW, firstName: 'Wei Ling', requestId: 'r-dddddddddddddddddddd' });
+    expect(res).toMatchObject({ ok: true, data: { writeAccess: 'unknown' } });
+    const m = rowsOf('Members')[2]!;
+    expect(m).toMatchObject({ tg_id: String(NEW), first_name: 'Wei Ling', username: '', cg: 'YA 12', consent_version: '1', write_access: 'unknown' });
+    expect(String(m.consent_at)).toMatch(/\+08:00$/);
+  });
+
+  it('refuses Inactive copies and writes older than an hour', () => {
+    expect(write('loan.borrow', { code: 'UNO-A' })).toMatchObject({ ok: false, code: 'not_found' });
+    expect(write('loan.borrow', { code: 'CDN-B' }, { authDate: nowSec() - 2 * 3600 })).toMatchObject({ ok: false, code: 'unauthorized' });
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ ok: true });
+    expect(rowsOf('Loans')).toHaveLength(3);
+  });
+});
+
+describe('doPost: member.writeAccess', () => {
+  it('updates write_access on the member row, even when tg_id is stored as a number', () => {
+    expect(write('member.writeAccess', { allowed: true })).toEqual({ ok: true, data: { writeAccess: 'allowed' } });
+    expect(rowsOf('Members')[0]).toMatchObject({ tg_id: ME, write_access: 'allowed' });
+    expect(write('member.writeAccess', { allowed: false })).toEqual({ ok: true, data: { writeAccess: 'denied' } });
+    expect(rowsOf('Members')[0]).toMatchObject({ write_access: 'denied' });
+    expect(rowsOf('Members')[1]).toMatchObject({ write_access: '' });
+  });
+});
+
 describe('privacy', () => {
   it('no member-facing response ever contains a weight or tolerance', () => {
     // Make sure every member-facing case ran in this file, then check them all.
@@ -239,6 +336,7 @@ describe('privacy', () => {
     call('copy.get', { code: 'TTR-A' });
     call('copy.get', { code: 'JNS-A' });
     call('copy.get', { code: 'ZZZ-Z' });
+    write('loan.borrow', { code: 'CDN-B' });
     expect(memberResponses.length).toBeGreaterThanOrEqual(5);
     const keys = new Set<string>();
     const walk = (v: unknown) => {
