@@ -4,7 +4,7 @@
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
-import { approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
+import { addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy } from './returns.ts';
@@ -173,6 +173,26 @@ export const ACTIONS: ActionTable = {
         ? { code: p.code, name: p.name, cg: p.cg }
         : null,
     run: ({ db, user, requestId, now }, payload) => unwrap(borrowFor(db, user, requestId, payload, now)),
+  },
+  'crew.addGame': {
+    access: 'write',
+    parse: (p) => {
+      if (!isObject(p) || !Array.isArray(p.copies) || p.copies.length > 10) return null;
+      const str = (v: unknown, n: number) => (typeof v === 'string' && v.length <= n ? v : null);
+      const title = str(p.title, 80), players = str(p.players, 20), minutes = str(p.minutes, 20), mood = str(p.mood, 20), pitch = str(p.pitch, 300);
+      if (title === null || players === null || minutes === null || mood === null || pitch === null) return null;
+      const copies = p.copies.map((c: unknown) =>
+        isObject(c) && typeof c.shelf === 'string' && c.shelf.length <= 20 && typeof c.weightG === 'number' ? { shelf: c.shelf, weightG: c.weightG } : null,
+      );
+      if (copies.some((c) => c === null)) return null;
+      return { title, players, minutes, mood, pitch, copies: copies as { shelf: string; weightG: number }[] };
+    },
+    run: ({ db, user, now }, g) => unwrap(addGame(db, user, g, now)),
+  },
+  'crew.boxPhoto': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.gameId === 'string' && p.gameId.length <= 20 && typeof p.photo === 'string' ? { gameId: p.gameId, photo: p.photo } : null),
+    run: ({ db, user }, { gameId, photo }) => unwrap(setBoxPhoto(db, user, gameId, photo)),
   },
   'crew.restore': {
     access: 'write',

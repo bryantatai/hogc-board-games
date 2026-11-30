@@ -331,3 +331,40 @@ test("covers: the publisher cover fades in over the generated one; a broken link
   await expect(page.locator(".g-hero .cv svg")).toBeVisible();
   await expect(page.locator(".g-hero .cv img.cv-img.on")).toHaveCount(0);
 });
+
+test('crew: add a game, see its QR stickers; the new copy opens for members', async ({ page }, info) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('button', { name: /Add a game/ }).click();
+  const form = page.getByRole('region', { name: 'Add a game' });
+  await form.getByLabel('Title').fill('Catan');
+  await form.getByLabel('Players').fill('3-4');
+  await form.getByLabel('Mood').selectOption('brainy');
+  await form.getByLabel('Weight (g)').fill('1200');
+  await form.getByRole('button', { name: /\+ Copy/ }).click();
+  await form.getByLabel('Weight (g)').nth(1).fill('1190');
+  await form.getByRole('button', { name: /Save/ }).click();
+  await expect(page.getByText('Catan added')).toBeVisible();
+  const stickers = page.getByRole('img', { name: /QR sticker for [A-Z0-9]{3}-[AB]/ });
+  await expect(stickers).toHaveCount(2);
+  await expect(stickers.first().locator('svg')).toBeVisible();
+  await shot(page, 'add-game', info);
+});
+
+test('crew: box photo upload in a game panel', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('jungle');
+  await page.getByRole('button', { name: /Jungle Speed/ }).click();
+  const dataUrl = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 600;
+    c.height = 800;
+    c.getContext('2d')!.fillRect(0, 0, 600, 800);
+    return c.toDataURL('image/jpeg', 0.9);
+  });
+  await page.locator('.boxph input[type="file"]:not([capture])').setInputFiles({ name: 'b.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64') });
+  await expect(page.locator('.boxph').getByText('Saved')).toBeVisible();
+});

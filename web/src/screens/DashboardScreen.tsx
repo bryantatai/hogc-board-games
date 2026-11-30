@@ -7,6 +7,7 @@ import { trackPhases, type Api } from '../api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Message } from '../components/Shell.tsx';
 import { MomentReview } from './MomentScreens.tsx';
+import { AddGameForm, BoxPhotoButtons } from './AddGame.tsx';
 import { T } from '../copy.ts';
 
 type Tab = 'today' | 'games' | 'members';
@@ -323,6 +324,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
   const [q, setQ] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const go = (id: string, overdue = false) => {
     setOverdueOnly(overdue);
     requestAnimationFrame(() => jump(id));
@@ -485,6 +487,15 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
         </>
       )}
 
+      {tab === 'games' && (
+        <div class="check-acts">
+          <button type="button" class="btn2 sm" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
+            {adding ? '✕' : '➕'} {T.addGame}
+          </button>
+        </div>
+      )}
+      {tab === 'games' && adding && <AddGameForm api={api} onAdded={load} />}
+
       {tab !== 'today' && (
         <input
           class="search"
@@ -531,6 +542,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
                 open === g.gameId ? (
                   <tr key={`${g.gameId}-copies`} class="ced-row">
                     <td colSpan={4}>
+                      <BoxPhotoButtons api={api} gameId={g.gameId} onSaved={load} />
                       <span class="dsub">{T.copiesOf(g.copies.length)}</span>
                       {g.copies.map((c) => (
                         <CopyEditor key={`${c.code}-${c.status}-${c.shelf}`} c={c} api={api} onChanged={load} />

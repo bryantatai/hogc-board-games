@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { borrow } from './borrow.ts';
-import { CMSG, approveVideo, borrowFor, cleanShelf, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
+import { CMSG, addGame, setBoxPhoto, approveVideo, borrowFor, cleanShelf, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { CopyRow, GameRow, LoanRow, StatusEventRow } from './rows.ts';
@@ -176,5 +176,38 @@ describe('borrowFor (lend to someone without Telegram)', () => {
     t.loans.length = 0;
     expect(borrowFor(db, user('9'), 'r-aaaaaaaaaaaaaaaaaaab', { code: 'SPL-A', name: ' ', cg: 'BE5' }, NOW)).toMatchObject({ message: CMSG.badName });
     expect(borrowFor(db, user('9'), 'r-aaaaaaaaaaaaaaaaaaab', { code: 'SPL-A', name: 'X', cg: '=1' }, NOW)).toMatchObject({ message: CMSG.badCg });
+  });
+});
+
+describe('add a game and box photos (crew)', () => {
+  const g = { title: 'Catan', players: '3-4', minutes: '60', mood: 'brainy', pitch: 'Trade and build.', copies: [{ shelf: 'c1', weightG: 1200 }, { shelf: '', weightG: 1190 }] };
+
+  it('makes the game id and copy codes, crew only, and members can find it', () => {
+    const { t, db } = setup();
+    expect(addGame(db, user('1'), g, NOW)).toMatchObject({ code: 'forbidden' });
+    const out = addGame(db, user('9'), g, NOW);
+    expect(out).toEqual({ ok: true, data: { gameId: expect.stringMatching(/^[A-Z0-9]{3}$/), codes: [expect.stringMatching(/-A$/), expect.stringMatching(/-B$/)] } });
+    const id = out.ok ? out.data.gameId : '';
+    expect(t.games.at(-1)).toMatchObject({ game_id: id, title: 'Catan', mood: 'brainy', active: true });
+    expect(t.copies.filter((c) => c.game_id === id).map((c) => [c.shelf, c.weight_g])).toEqual([['C1', 1200], ['?', 1190]]);
+    expect(copyView(db, '1', `${id}-A`)).toMatchObject({ title: 'Catan', status: 'free' });
+  });
+
+  it('a repeat after a lost reply returns the same codes; a real duplicate title is refused; bad input too', () => {
+    const { db } = setup();
+    const first = addGame(db, user('9'), g, NOW);
+    expect(addGame(db, user('9'), g, NOW)).toEqual(first);
+    expect(addGame(db, user('9'), { ...g, copies: [g.copies[0]!] }, NOW)).toMatchObject({ code: 'conflict', message: CMSG.duplicate });
+    expect(addGame(db, user('9'), { ...g, title: ' ' }, NOW)).toMatchObject({ message: CMSG.badTitle });
+    expect(addGame(db, user('9'), { ...g, title: 'X2', copies: [] }, NOW)).toMatchObject({ message: CMSG.badCopies });
+    expect(addGame(db, user('9'), { ...g, title: 'X3', copies: [{ shelf: '', weightG: -1 }] }, NOW)).toMatchObject({ message: CMSG.badCopies });
+  });
+
+  it('box photo: crew only, a JPEG, saved and set on the game', () => {
+    const { t, db } = setup();
+    expect(setBoxPhoto(db, user('1'), 'SPL', '/9j/' + 'A'.repeat(200))).toMatchObject({ code: 'forbidden' });
+    expect(setBoxPhoto(db, user('9'), 'SPL', 'nope')).toMatchObject({ code: 'conflict' });
+    expect(setBoxPhoto(db, user('9'), 'spl', '/9j/' + 'A'.repeat(200))).toEqual({ ok: true, data: { gameId: 'SPL' } });
+    expect(t.games[0]!.box_photo_file_id).toMatch(/^memory-photo-/);
   });
 });

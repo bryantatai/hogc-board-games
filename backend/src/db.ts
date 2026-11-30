@@ -108,6 +108,14 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore): Wri
     addStatusEvent(row) {
       appendRows(open(), 'StatusEvents', [row as unknown as RawRow]);
     },
+    addGame(row) {
+      appendRows(open(), 'Games', [row as unknown as RawRow]);
+      forget('Games');
+    },
+    addCopies(rows) {
+      appendRows(open(), 'Copies', rows as unknown as RawRow[]);
+      forget('Copies');
+    },
     updateGame(gameId, patch) {
       const n = updateWhere(open(), 'Games', 'game_id', gameId, patch as RawRow);
       forget('Games');

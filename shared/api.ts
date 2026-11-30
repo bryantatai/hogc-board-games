@@ -141,6 +141,11 @@ export interface ActionMap {
   };
   'crew.shelf': { payload: { code: string; shelf: string }; data: { code: string; shelf: string } };
   'crew.borrowFor': { payload: { code: string; name: string; cg: string }; data: { loanId: string; code: string; name: string } };
+  'crew.addGame': {
+    payload: { title: string; players: string; minutes: string; mood: string; pitch: string; copies: { shelf: string; weightG: number }[] };
+    data: { gameId: string; codes: string[] };
+  };
+  'crew.boxPhoto': { payload: { gameId: string; photo: string }; data: { gameId: string } };
   'crew.restore': { payload: { code: string }; data: { code: string } };
   'crew.video': { payload: { gameId: string; which: 'hook' | 'howto'; ok: boolean }; data: { gameId: string; which: 'hook' | 'howto'; ok: boolean } };
   'crew.resolve': { payload: { loanId: string; outcome: 'ok' | 'missing' }; data: { loanId: string; outcome: 'ok' | 'missing' } };

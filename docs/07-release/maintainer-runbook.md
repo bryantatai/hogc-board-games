@@ -50,8 +50,11 @@ Leave it out to feature the most borrowed games.
 **Print stickers.** On the maintainer PC: `npm run stickers` (all copies) or `npm run stickers SPL-A SPL-B` →
 `docs/stickers/stickers.pdf`. Test kit for dry runs: `npm run test-kit` → `docs/test-kit/`.
 
-**Add a game.** Add a row to Games (game_id = 3 letters, unique) and one row per copy to Copies (code = game_id-letter,
-weight_g from the scale, status Active). Then print its stickers.
+**Add a game.** Crew dashboard → Games → ➕ Add a game: title, players, minutes, mood, hook line, then each copy's shelf
+and weight → Save. The app makes the codes and shows the QR stickers to screenshot or print (or `npm run stickers CODE…`).
+
+**Box photos.** Dashboard → Games → tap a game → Box photo → Take photo / Choose from gallery. It replaces the publisher
+cover everywhere. Games without a good publisher cover (Secret Hitler, the Unos, Apples to Apples, Decrypto) need one.
 
 ## When something is wrong
 

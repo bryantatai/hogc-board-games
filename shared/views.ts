@@ -32,6 +32,8 @@ export interface WriteDb extends ReadDb {
   readPhoto(fileId: string): string;
   updateCopy(code: string, patch: Partial<CopyRow>): void;
   updateGame(gameId: string, patch: Partial<GameRow>): void;
+  addGame(row: GameRow): void;
+  addCopies(rows: CopyRow[]): void;
   addStatusEvent(row: StatusEventRow): void;
   /** Queues a Telegram message (a Reminders row with result "queued"); a job sends it. */
   queueMessage(row: ReminderRow): void;
@@ -92,6 +94,8 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
       if (c) Object.assign(c, patch);
     },
     addStatusEvent: (row) => void (t.statusEvents ??= []).push(row),
+    addGame: (row) => void tables.games.push(row),
+    addCopies: (rows) => void tables.copies.push(...rows),
     updateGame(gameId, patch) {
       const g = tables.games.find((r) => r.game_id === gameId);
       if (g) Object.assign(g, patch);

@@ -2,8 +2,9 @@
 // borrowable again) or Pieces missing (the copy becomes Missing, with a StatusEvents row). Crew and IC only.
 import type { TelegramUser } from './initdata.ts';
 import { cleanCg, loanIdFor } from './borrow.ts';
-import { normaliseCode } from './codes.ts';
-import type { CopyStatusCell, LoanRow, MemberRow } from './rows.ts';
+import { normaliseCode, uniquePrefix } from './codes.ts';
+import { isJpegBase64 } from './returns.ts';
+import type { CopyRow, CopyStatusCell, GameRow, LoanRow, MemberRow } from './rows.ts';
 import { queued } from './messages.ts';
 import { sgtDate, sgtIso } from './time.ts';
 import { isAwaitingCrew, isOpenLoan, isVideoUrl, roleOf, type ReadDb, type WriteDb } from './views.ts';
@@ -24,6 +25,10 @@ export const CMSG = {
   notFree: 'This copy is not on the shelf.',
   badName: 'Type their name.',
   badCg: 'Type their CG, e.g. BE5.',
+  badTitle: 'Type the game title.',
+  duplicate: 'A game with this title already exists.',
+  badCopies: 'Add 1 to 10 copies, each with a weight in grams.',
+  badPhoto: 'Please take the photo again.',
 } as const;
 
 export type CrewOutcome<T> = { ok: true; data: T } | { ok: false; code: 'forbidden' | 'conflict' | 'not_found'; message: string };
@@ -177,4 +182,58 @@ export function borrowFor(
   };
   db.addLoan(loan);
   return { ok: true, data: { loanId: loan.loan_id, code: copy.code, name } };
+}
+
+export const MOODS = ['fast', 'party', 'brainy', 'liars', 'talk', 'mystery'] as const;
+
+export interface NewGame {
+  title: string;
+  players: string;
+  minutes: string;
+  mood: string;
+  pitch: string;
+  copies: { shelf: string; weightG: number }[];
+}
+
+const short = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
+
+/** Add a game and its copies (codes made here: game id from the title, then -A, -B, …). */
+export function addGame(db: WriteDb, user: TelegramUser, g: NewGame, now: Date): CrewOutcome<{ gameId: string; codes: string[] }> {
+  if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
+  const title = short(g.title, 60);
+  if (!title) return { ok: false, code: 'conflict', message: CMSG.badTitle };
+  const existing = db.games().find((x) => x.title.toLowerCase() === title.toLowerCase());
+  if (existing) {
+    // A repeated tap after a lost reply: answer with what is already there.
+    const codes = db.copies().filter((c) => c.game_id === existing.game_id).map((c) => c.code);
+    if (codes.length === g.copies.length) return { ok: true, data: { gameId: existing.game_id, codes } };
+    return { ok: false, code: 'conflict', message: CMSG.duplicate };
+  }
+  const okCopies = g.copies.length >= 1 && g.copies.length <= 10 && g.copies.every((c) => Number.isFinite(c.weightG) && c.weightG > 0 && c.weightG <= 20_000);
+  if (!okCopies) return { ok: false, code: 'conflict', message: CMSG.badCopies };
+  const gameId = uniquePrefix(title, new Set(db.games().map((x) => x.game_id)));
+  const at = sgtIso(now);
+  const game: GameRow = {
+    game_id: gameId, title, players: short(g.players, 12), minutes: short(g.minutes, 12),
+    mood: (MOODS as readonly string[]).includes(g.mood) ? g.mood : '', pitch: short(g.pitch, 200), loans_rank: null,
+    hook_url: '', hook_title: '', hook_ok: false, howto_url: '', howto_title: '', howto_ok: false, box_photo_file_id: '', active: true,
+  };
+  const copies: CopyRow[] = g.copies.map((c, i) => ({
+    code: `${gameId}-${String.fromCharCode(65 + i)}`, game_id: gameId, set_letter: String.fromCharCode(65 + i),
+    shelf: cleanShelf(c.shelf) ?? '?', weight_g: Math.round(c.weightG), tolerance_g: null, status: 'Active', status_reason: 'Added (crew)', updated_at: at,
+  }));
+  db.addGame(game);
+  db.addCopies(copies);
+  return { ok: true, data: { gameId, codes: copies.map((c) => c.code) } };
+}
+
+/** Crew photo of a game's box: saved privately, then shown instead of the publisher cover. */
+export function setBoxPhoto(db: WriteDb, user: TelegramUser, gameId: string, photo: string): CrewOutcome<{ gameId: string }> {
+  if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
+  const game = db.games().find((x) => x.game_id === gameId.toUpperCase());
+  if (!game) return { ok: false, code: 'not_found', message: CMSG.unknownGame };
+  if (!isJpegBase64(photo)) return { ok: false, code: 'conflict', message: CMSG.badPhoto };
+  const fileId = db.savePhoto(photo, `box-${game.game_id}.jpg`);
+  db.updateGame(game.game_id, { box_photo_file_id: fileId });
+  return { ok: true, data: { gameId: game.game_id } };
 }

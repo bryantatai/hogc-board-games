@@ -1636,6 +1636,80 @@ section[id^='d-'] {
   font-size: 14px;
   text-align: center;
 }
+.addgame {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--sh);
+}
+.af {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+}
+.af input,
+.af select {
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: 700 15px var(--ui);
+  width: 100%;
+}
+.af-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+.af-copy {
+  font-weight: 800;
+  font-size: 13px;
+  padding-bottom: 10px;
+  white-space: nowrap;
+}
+.stickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.sticker {
+  margin: 0;
+  padding: 10px;
+  border: 1px dashed #bbb;
+  border-radius: 12px;
+  background: #fff;
+  color: #111;
+  text-align: center;
+}
+.sticker-qr svg {
+  width: 100%;
+  height: auto;
+}
+.sticker figcaption {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.boxph {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.boxph .btn2.sm {
+  width: auto;
+}
 .vbtn {
   display: inline-flex;
   align-items: center;
@@ -1680,6 +1754,7 @@ section[id^='d-'] {
 .vrow .linkbtn {
   margin: 0;
   font-size: 13px;
+  white-space: nowrap;
 }
 .vok {
   display: inline-flex;
