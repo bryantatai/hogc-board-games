@@ -50,7 +50,7 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
         { ...loan('L-MOCK-5', 'CDN-B', '200000003'), borrowed_at: daysAgo(3), due_on: daysAgo(3).slice(0, 10), returned_at: daysAgo(3), check_result: 'ok' },
       ],
       attempts: [1, 2].map((n) => ({
-        attempt_id: `A-MOCK-${n}`, loan_id: 'L-MOCK-4', attempt: n, typed_g: 900 + n, photo_file_id: '', verdict: n === 1 ? 'retry' : 'crew',
+        attempt_id: `A-MOCK-${n}`, loan_id: 'L-MOCK-4', attempt: n, typed_g: 900 + n, photo_file_id: `mock-photo-${n}`, verdict: n === 1 ? 'retry' : 'crew',
         at: now, request_id: '',
       })),
     };
@@ -78,7 +78,8 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
 
 export function createMockTransport(opts: MockApiOptions = {}): Transport {
   const tables = mockTables(opts);
-  const db = memoryDb(tables);
+  // Crew "View photos" gets a drawn box-on-a-scale picture instead of a real Drive photo.
+  const db = { ...memoryDb(tables), readPhoto: drawnScalePhoto };
   let raced = false;
   return async (body) => {
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
@@ -97,4 +98,24 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
     });
     return JSON.parse(JSON.stringify(res)) as unknown;
   };
+}
+
+/** A small JPEG of a red box on a scale with a display, drawn on a canvas (dev mock only). */
+function drawnScalePhoto(): string {
+  const c = document.createElement('canvas');
+  c.width = 300;
+  c.height = 400;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#d9d4c7';
+  g.fillRect(0, 0, 300, 400);
+  g.fillStyle = '#c0392b';
+  g.fillRect(70, 60, 160, 170);
+  g.fillStyle = '#fff';
+  g.fillRect(40, 240, 220, 110);
+  g.fillStyle = '#1d2420';
+  g.fillRect(80, 265, 140, 55);
+  g.fillStyle = '#7CFC9A';
+  g.font = 'bold 34px monospace';
+  g.fillText('901', 115, 305);
+  return c.toDataURL('image/jpeg', 0.8).split(',')[1]!;
 }

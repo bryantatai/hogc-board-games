@@ -179,3 +179,19 @@ test('journey: return with the wrong weight twice, crew clears it, the game can 
   await mainButton(page).click();
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
 });
+
+test('crew: photos and All good show loading states while waiting', async ({ page }) => {
+  await page.goto('?mock=1&as=crew&delay=1500');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  const check = page.locator('.dcard.check');
+  await check.getByRole('button', { name: /View photos/ }).click({ timeout: 10000 });
+  await expect(check.getByRole('button', { name: /Loading photos/ })).toBeVisible();
+  await expect(check.getByRole('status', { name: 'Loading photo' }).first()).toBeVisible();
+  await expect(check.getByRole('button', { name: /Hide photos/ })).toBeVisible({ timeout: 5000 });
+  await check.getByRole('button', { name: /All good/ }).click();
+  await expect(check.getByRole('button', { name: /Saving/ })).toBeVisible();
+  await expect(check.getByRole('button', { name: /Pieces missing/ })).toBeDisabled();
+  await expect(check.getByText('Back on the shelf')).toBeVisible({ timeout: 5000 });
+  await page.getByRole('button', { name: /Refresh/ }).click();
+  await expect(page.getByRole('button', { name: /Refreshing/ })).toBeVisible();
+});

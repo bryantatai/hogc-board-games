@@ -1558,6 +1558,39 @@ section[id^='d-'] {
   color: var(--muted);
   margin-top: 4px;
 }
+.spin-sm {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+  vertical-align: -2px;
+  flex: none;
+}
+.noshot {
+  display: grid;
+  place-items: center;
+  color: #9a9a96;
+  font-weight: 700;
+  font-size: 13px;
+}
+.noshot.loading {
+  background: var(--skeleton);
+  color: var(--muted);
+}
+.noshot.loading .spin-sm {
+  width: 28px;
+  height: 28px;
+  border-width: 3.5px;
+}
+.btn2:disabled {
+  opacity: 0.6;
+}
+.btn2[aria-busy='true'] {
+  opacity: 1;
+}
 .resolved {
   font-weight: 800;
 }
@@ -2114,5 +2147,10 @@ section[id^='d-'] {
   }
   .confetti i {
     animation: none !important;
+  }
+  .spin-sm,
+  .wdisp .spin {
+    animation-duration: 1.6s !important;
+    animation-iteration-count: infinite !important;
   }
 }

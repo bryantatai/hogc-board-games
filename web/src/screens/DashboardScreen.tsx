@@ -73,25 +73,32 @@ function jump(id: string): void {
   el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
 }
 
+const Spin = () => <span class="spin-sm" aria-hidden="true" />;
+
+/** Each photo: its data URL, or still loading, or failed. */
+type Shot = { state: 'loading' } | { state: 'ok'; src: string } | { state: 'error' };
+
 function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api: Api; onDone: () => void }) {
-  const [photos, setPhotos] = useState<Record<string, string> | null>(null);
-  const [busy, setBusy] = useState<'' | 'photos' | 'ok' | 'missing'>('');
+  const [photos, setPhotos] = useState<Record<string, Shot> | null>(null);
+  const [busy, setBusy] = useState<'' | 'ok' | 'missing'>('');
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState<'' | 'ok' | 'missing'>('');
   const [error, setError] = useState('');
 
-  const loadPhotos = async () => {
+  // Placeholders appear at once; each photo fills in as it arrives (all fetched in parallel).
+  const loadPhotos = () => {
     if (photos) return setPhotos(null);
-    setBusy('photos');
-    const got: Record<string, string> = {};
-    for (const t of c.tries) {
-      if (!t.photoFileId) continue;
-      const r = await api.call('crew.photo', { fileId: t.photoFileId });
-      if (r.kind === 'ok') got[t.photoFileId] = `data:image/jpeg;base64,${r.data.base64}`;
+    const ids = c.tries.map((t) => t.photoFileId).filter(Boolean);
+    setPhotos(Object.fromEntries(ids.map((id) => [id, { state: 'loading' } as Shot])));
+    for (const id of ids) {
+      void api.call('crew.photo', { fileId: id }).then((r) =>
+        setPhotos((p) =>
+          p ? { ...p, [id]: r.kind === 'ok' ? { state: 'ok', src: `data:image/jpeg;base64,${r.data.base64}` } : { state: 'error' } } : p,
+        ),
+      );
     }
-    setBusy('');
-    setPhotos(got);
   };
+  const photosLoading = !!photos && Object.values(photos).some((p) => p.state === 'loading');
 
   const resolve = async (outcome: 'ok' | 'missing') => {
     if (outcome === 'missing' && !confirm) return setConfirm(true);
@@ -128,7 +135,17 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
         <div class="shots">
           {c.tries.map((t) => (
             <figure key={t.attempt}>
-              {photos[t.photoFileId] ? <img src={photos[t.photoFileId]} alt={`${T.tryN(t.attempt)}: ${t.typedG ?? '—'} g`} /> : <span class="noshot">—</span>}
+              {(() => {
+                const p = photos[t.photoFileId];
+                if (p?.state === 'ok') return <img src={p.src} alt={`${T.tryN(t.attempt)}: ${t.typedG ?? '—'} g`} />;
+                if (p?.state === 'loading')
+                  return (
+                    <span class="noshot loading" role="status" aria-label={T.loadingPhoto}>
+                      <Spin />
+                    </span>
+                  );
+                return <span class="noshot">{T.noPhoto}</span>;
+              })()}
               <figcaption>
                 {T.tryN(t.attempt)} · {T.typed} {t.typedG ?? '—'} g
               </figcaption>
@@ -142,14 +159,20 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
         </p>
       ) : (
         <div class="check-acts">
-          <button type="button" class="btn2 sm" onClick={() => void loadPhotos()} aria-busy={busy === 'photos'}>
-            📷 {photos ? T.hidePhotos : T.viewPhotos}
+          <button type="button" class="btn2 sm" onClick={loadPhotos} aria-busy={photosLoading}>
+            {photosLoading ? <Spin /> : '📷'} {photosLoading ? T.loadingPhotos : photos ? T.hidePhotos : T.viewPhotos}
           </button>
-          <button type="button" class="btn2 sm good" disabled={busy !== ''} onClick={() => void resolve('ok')}>
-            ✅ {T.allGood}
+          <button type="button" class="btn2 sm good" disabled={busy !== ''} aria-busy={busy === 'ok'} onClick={() => void resolve('ok')}>
+            {busy === 'ok' ? <Spin /> : '✅'} {busy === 'ok' ? T.saving : T.allGood}
           </button>
-          <button type="button" class={`btn2 sm bad${confirm ? ' armed' : ''}`} disabled={busy !== ''} onClick={() => void resolve('missing')}>
-            🧩 {confirm ? T.confirmMissing : T.piecesMissing}
+          <button
+            type="button"
+            class={`btn2 sm bad${confirm ? ' armed' : ''}`}
+            disabled={busy !== ''}
+            aria-busy={busy === 'missing'}
+            onClick={() => void resolve('missing')}
+          >
+            {busy === 'missing' ? <Spin /> : '🧩'} {busy === 'missing' ? T.saving : confirm ? T.confirmMissing : T.piecesMissing}
           </button>
         </div>
       )}
@@ -165,6 +188,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
 export function DashboardScreen({ api }: { api: Api }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [state, setState] = useState<'loading' | 'slow' | 'ok' | 'error' | 'forbidden'>('loading');
+  const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<Tab>('today');
   const [q, setQ] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
@@ -174,8 +198,10 @@ export function DashboardScreen({ api }: { api: Api }) {
   };
 
   const load = useCallback(() => {
+    setRefreshing(true);
     setState((s) => (s === 'ok' ? 'ok' : 'loading'));
     void trackPhases(api.call('crew.dashboard', {}), (p) => p === 'slow' && setState((s) => (s === 'loading' ? 'slow' : s))).then((r) => {
+      setRefreshing(false);
       if (r.kind === 'ok') {
         setData(r.data);
         setState('ok');
@@ -208,8 +234,8 @@ export function DashboardScreen({ api }: { api: Api }) {
     <div class="pad dash" data-screen="dashboard">
       <div class="dhead">
         <h1 class="h-anton">{T.dashboard}</h1>
-        <button type="button" class="btn2 sm" onClick={load} aria-busy={state === 'loading'}>
-          ↻ {T.refresh}
+        <button type="button" class="btn2 sm" onClick={load} disabled={refreshing} aria-busy={refreshing}>
+          {refreshing ? <Spin /> : '↻'} {refreshing ? T.refreshing : T.refresh}
         </button>
       </div>
       <div class="seg" role="tablist" aria-label={T.dashboard}>
