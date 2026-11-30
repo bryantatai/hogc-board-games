@@ -439,3 +439,12 @@ test('See it in action: a clip poster on the game page', async ({ page }, info) 
   await expect(page.locator('.clip iframe')).toHaveCount(0); // player loads only on tap
   await shot(page, 'clip', info);
 });
+
+test('My games: tapping a borrowed game opens its page; Back goes home', async ({ page }) => {
+  await page.goto('?mock=1');
+  await page.getByRole('button', { name: 'Avalon: details' }).click();
+  await expect(page.locator('[data-screen=spot]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Avalon' })).toBeVisible();
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
+});

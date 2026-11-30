@@ -48,7 +48,7 @@ export type View =
   | { name: 'outside'; startParam: string }
   | { name: 'home' }
   | { name: 'find'; q: string; mood: string | null }
-  | { name: 'spot'; game: BrowseGame; q: string; mood: string | null }
+  | { name: 'spot'; game: BrowseGame; q: string; mood: string | null; fromHome?: boolean }
   | { name: 'loading'; code: string; slow: boolean; from: From }
   | { name: 'copy'; copy: CopyView; from: From }
   | { name: 'welcome'; copy: CopyView; from: From }
@@ -501,8 +501,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     back = () => setView({ name: 'find', q, mood: null });
   }
   if (view.name === 'spot') {
-    const { q, mood } = view;
-    back = () => setView({ name: 'find', q, mood });
+    const { q, mood, fromHome } = view;
+    back = fromHome ? goHome : () => setView({ name: 'find', q, mood });
   }
   if (view.name === 'moment' && !saving) back = goHome;
   if (view.name === 'lend' && !saving) {
@@ -590,6 +590,10 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       )}
       {view.name === 'home' && (
         <MyGamesScreen
+          onOpenGame={(gameId) => {
+            const game = browse?.games.find((g) => g.gameId === gameId);
+            if (game) setView({ name: 'spot', game, q: '', mood: null, fromHome: true });
+          }}
           mine={browse?.mine ?? []}
           popular={browse?.games ?? []}
           loading={browseLoading && !browse}

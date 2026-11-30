@@ -84,6 +84,7 @@ export function MyGamesScreen({
   onDashboard,
   onOpenVideo,
   onMoment,
+  onOpenGame,
 }: {
   mine: MyLoan[];
   popular: BrowseGame[];
@@ -93,6 +94,8 @@ export function MyGamesScreen({
   onDashboard?: () => void;
   onOpenVideo: (url: string) => void;
   onMoment: (loan: MyLoan) => void;
+  /** Tap the cover or name: the game's page (where it lives, videos). */
+  onOpenGame?: (gameId: string) => void;
 }) {
   const fan = popular.slice(0, 2);
   return (
@@ -112,7 +115,7 @@ export function MyGamesScreen({
       <div class="pad home-body">
         {mine.map((l) => (
           <article key={l.loanId} class="mycard">
-            <div class="my-top">
+            <button type="button" class="my-top" onClick={() => onOpenGame?.(l.gameId)} disabled={!onOpenGame} aria-label={T.openGame(l.title)}>
               <Cover title={l.title} gameId={l.gameId} class="my-cv" />
               <div class="my-info">
                 <b>
@@ -120,7 +123,12 @@ export function MyGamesScreen({
                 </b>
                 <DueChip overdueDays={l.overdueDays} dueOn={l.dueOn} />
               </div>
-            </div>
+              {onOpenGame && (
+                <span class="my-go" aria-hidden="true">
+                  ›
+                </span>
+              )}
+            </button>
             <div class="my-acts">
               {l.howto && <VideoButton video={l.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
               <button type="button" class="vbtn" onClick={() => onMoment(l)}>

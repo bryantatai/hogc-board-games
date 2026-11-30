@@ -2763,3 +2763,36 @@ section[id^='d-'] {
   font-size: 14px;
   text-decoration: underline;
 }
+
+/* My games: the cover and name open the game's page */
+button.my-top {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 12px;
+}
+button.my-top:disabled {
+  cursor: default;
+}
+button.my-top:active:not(:disabled) {
+  opacity: 0.7;
+}
+button.my-top:focus-visible {
+  outline: 3px solid var(--focus, #3d7dd8);
+  outline-offset: 3px;
+}
+.my-top .my-info {
+  flex: 1;
+  min-width: 0;
+}
+.my-go {
+  font-size: 28px;
+  line-height: 1;
+  color: var(--hint, #6b6b66);
+  padding-right: 4px;
+}
