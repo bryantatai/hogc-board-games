@@ -414,6 +414,69 @@ describe('doPost: crew.resolve and crew.photo', () => {
   });
 });
 
+describe('journey: borrow → wrong weight twice → crew resolves (built Code.gs)', () => {
+  const NEW = 300000003;
+  let n = 0;
+  const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
+  const rid = () => (++n, `r-journey${'q'.repeat(11)}${B32[(n >> 5) & 31]}${B32[n & 31]}`);
+  const member = (action: string, payload: unknown) => write(action, payload, { userId: NEW, firstName: 'Wei Ling', requestId: rid() });
+  const crew = (action: string, payload: unknown) => write(action, payload, { userId: CREW, requestId: rid() });
+
+  function borrowAndFlag(): string {
+    expect(member('loan.borrow', { code: 'SPL-A', join: { cg: 'YA 12' } })).toMatchObject({ ok: true, data: { code: 'SPL-A' } });
+    const loanId = (rowsOf('Loans').find((l) => l.code === 'SPL-A' && l.returned_at === '')!.loan_id) as string;
+    const off = expectedOf('SPL-A') + 80;
+    expect(member('loan.return', { code: 'SPL-A', typedG: off, photo: PHOTO })).toMatchObject({ data: { verdict: 'retry', triesLeft: 1 } });
+    expect(member('loan.return', { code: 'SPL-A', typedG: off + 1, photo: PHOTO })).toMatchObject({ data: { verdict: 'crew' } });
+    return loanId;
+  }
+
+  it('the flagged copy is blocked for members and shows up for crew with photos and numbers', () => {
+    const loanId = borrowAndFlag();
+    // Members: "Crew is checking", not borrowable, not counted as available in Find.
+    expect(call('copy.get', { code: 'SPL-A' }, OTHER)).toMatchObject({ data: { status: 'checking' } });
+    expect(write('loan.borrow', { code: 'SPL-A' }, { userId: OTHER, requestId: rid() })).toMatchObject({ ok: false, code: 'conflict' });
+    const spl = (call('browse', {}, OTHER) as { data: { games: { gameId: string; free: number; total: number }[] } }).data.games.find((g) => g.gameId === 'SPL')!;
+    expect(spl.free).toBe(spl.total - 1);
+    // The member's own My games no longer lists it (the box is at the Helpdesk).
+    expect((call('browse', {}, NEW, 'Wei Ling') as { data: { mine: unknown[] } }).data.mine).toEqual([]);
+    // Crew dashboard: one check with the borrower, the expected weight and both tries.
+    const dash = call('crew.dashboard', {}, CREW) as { data: { counts: { checks: number }; checks: { loanId: string; name: string; cg: string; expectedG: number; tries: { typedG: number; photoFileId: string }[] }[] } };
+    expect(dash.data.counts.checks).toBe(1);
+    const check = dash.data.checks[0]!;
+    expect(check).toMatchObject({ loanId, name: 'Wei Ling', cg: 'YA 12', expectedG: expectedOf('SPL-A') });
+    expect(check.tries.map((t) => t.typedG)).toEqual([expectedOf('SPL-A') + 80, expectedOf('SPL-A') + 81]);
+    for (const t of check.tries) expect(call('crew.photo', { fileId: t.photoFileId }, CREW)).toEqual({ ok: true, data: { base64: PHOTO } });
+    // Members can't open the dashboard or the photos.
+    expect(call('crew.dashboard', {}, NEW)).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(call('crew.photo', { fileId: check.tries[0]!.photoFileId }, NEW)).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+
+  it('All good: the copy is available again and the next member can borrow it', () => {
+    const loanId = borrowAndFlag();
+    expect(member('crew.resolve', { loanId, outcome: 'ok' })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(crew('crew.resolve', { loanId, outcome: 'ok' })).toEqual({ ok: true, data: { loanId, outcome: 'ok' } });
+    expect(rowsOf('Loans').find((l) => l.loan_id === loanId)).toMatchObject({ check_result: 'ok', resolved_by: String(CREW) });
+    expect((call('crew.dashboard', {}, CREW) as { data: { counts: { checks: number } } }).data.counts.checks).toBe(0);
+    expect(call('copy.get', { code: 'SPL-A' }, OTHER)).toMatchObject({ data: { status: 'free' } });
+    expect(write('loan.borrow', { code: 'SPL-A' }, { userId: OTHER, requestId: rid() })).toMatchObject({ ok: true });
+    expect(rowsOf('StatusEvents')).toEqual([]);
+  });
+
+  it('Pieces missing: the copy is Missing, logged, and nobody can borrow it', () => {
+    const loanId = borrowAndFlag();
+    expect(crew('crew.resolve', { loanId, outcome: 'missing' })).toEqual({ ok: true, data: { loanId, outcome: 'missing' } });
+    expect(rowsOf('Copies').find((c) => c.code === 'SPL-A')).toMatchObject({ status: 'Missing' });
+    expect(rowsOf('StatusEvents')).toEqual([expect.objectContaining({ code: 'SPL-A', from: 'Active', to: 'Missing', by: String(CREW) })]);
+    expect(call('copy.get', { code: 'SPL-A' }, OTHER)).toMatchObject({ data: { status: 'missing' } });
+    expect(write('loan.borrow', { code: 'SPL-A' }, { userId: OTHER, requestId: rid() })).toMatchObject({ ok: false, code: 'conflict' });
+    const dash = call('crew.dashboard', {}, CREW) as { data: { counts: { checks: number; missing: number } } };
+    expect(dash.data.counts).toMatchObject({ checks: 0, missing: 1 });
+    // A second crew member tapping the other button afterwards is refused, not silently applied.
+    expect(crew('crew.resolve', { loanId, outcome: 'ok' })).toMatchObject({ ok: false, code: 'conflict' });
+  });
+});
+
 describe('authorize (run once from the editor)', () => {
   it('is a top-level function that checks the Sheet and creates the photo folder', () => {
     expect(code).toMatch(/^function authorize\(e\) \{ return __app\.authorize\(e\); \}$/m);

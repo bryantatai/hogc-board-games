@@ -1,6 +1,6 @@
 // My games (home), Find and Where is it, with the bottom tab bar. Mock: Avalon (AVL-B) is out with the mock user.
 // `npm run screens` also copies the screenshots to docs/04-technical/screens-browse/.
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 const SCREENS_DIR = 'docs/04-technical/screens-browse';
@@ -120,4 +120,62 @@ test('crew: the Overdue tile filters the list; On shelf opens Games', async ({ p
   await expect(page.locator('#d-out .dcard')).toHaveCount(3);
   await page.getByRole('button', { name: /On shelf/ }).click();
   await expect(page.getByRole('tab', { name: /Games/ })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('journey: return with the wrong weight twice, crew clears it, the game can be borrowed again', async ({ page }, info) => {
+  // The mock crew member also has Avalon (AVL-B) out, so one person plays both parts.
+  const avalon = Number(readFileSync('data/weights.sample.csv', 'utf8').split(/\r?\n/).find((l) => l.startsWith('Avalon,'))!.split(',').at(-1));
+  const photo = async () => {
+    const dataUrl = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 800;
+      c.height = 1000;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#c0392b';
+      g.fillRect(100, 100, 600, 800);
+      return c.toDataURL('image/jpeg', 0.9);
+    });
+    await page.locator('input[type="file"]:not([capture])').first().setInputFiles({ name: 's.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64') });
+  };
+  const typeAndSubmit = async (g: number) => {
+    await mainButton(page).click(); // Use photo
+    for (const d of String(g)) await page.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: d, exact: true }).click();
+    await mainButton(page).click(); // Submit
+  };
+
+  await page.goto('?mock=1&as=crew&scan=https://bryantatai.github.io/hogc-board-games/c/AVL-B');
+  await page.locator('.mycard').getByRole('button', { name: 'Return' }).click();
+  await photo();
+  await typeAndSubmit(avalon + 90);
+  await expect(page.getByRole('heading', { name: 'Weight looks off' })).toBeVisible();
+  await mainButton(page).click();
+  await photo();
+  await typeAndSubmit(avalon + 91);
+  await expect(page.getByRole('heading', { name: 'Crew will check' })).toBeVisible();
+  await mainButton(page).click(); // Done
+
+  // My games is empty again; Find shows Avalon as Out (waiting for crew).
+  await expect(page.locator('.mycard')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Find' }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('avalon');
+  await expect(page.getByRole('button', { name: 'Avalon, Out' })).toBeVisible();
+
+  // Crew dashboard: Avalon is a crew check with both typed numbers; All good clears it.
+  await page.getByRole('button', { name: 'My games' }).click();
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  const check = page.locator('.dcard.check', { hasText: 'Avalon' });
+  await expect(check.getByText(`Typed: ${avalon + 90} g, ${avalon + 91} g`)).toBeVisible();
+  await check.getByRole('button', { name: /View photos/ }).click();
+  await expect(check.getByRole('img', { name: `Try 2: ${avalon + 91} g` })).toBeVisible();
+  await shot(page, 'journey-crew-check', info);
+  await check.getByRole('button', { name: /All good/ }).click();
+  await expect(check.getByText('Back on the shelf')).toBeVisible();
+  await expect(page.locator('.dcard.check', { hasText: 'Avalon' })).toHaveCount(0);
+
+  // Back as a member: Avalon is available and can be borrowed again.
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await page.getByRole('button', { name: 'Scan a sticker' }).click();
+  await expect(page.getByText('Available · 1 of 1')).toBeVisible();
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
 });
