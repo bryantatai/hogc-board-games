@@ -140,3 +140,10 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 ## Next action
 - PO: Apps Script editor → choose `authorize` → Run → allow Drive; then the step ③ phone test (see the chat).
 - Then step ④: My games + reminders (Telegram messages on borrow, 10 pm, overdue, returned).
+
+## 1 Dec 2026: loan history applied (backend @20)
+- loans_rank set from 2,168 real loans; 11 often-borrowed games added (AZL ASP CHS CHC MCE LSL MNI RFI CTN MNC CCL,
+  15 copies, shelf "?", unweighed). game_id pinned in data/games.csv; all 110 earlier sticker codes unchanged.
+- Crew weigh new boxes in Crew dashboard → Games → copy → Weight. Until then a return of that copy goes to a crew check.
+- Settings tab now shows max_loan_days (7), max_games_per_borrow (3), featured.
+- CG box suggests CG codes from the history; Back keeps the list, search and scroll position.
