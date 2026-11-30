@@ -74,11 +74,11 @@ describe('speed helpers', () => {
   it('the browse cache is per user and ignores junk', () => {
     const m = new Map<string, string>();
     const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-    const data = { games: [], mine: [], featured: [], crewPicks: false };
+    const data = { games: [], mine: [], featured: [] };
     writeCachedBrowse('1', data, store);
     expect(readCachedBrowse('1', store)).toEqual(data);
     expect(readCachedBrowse('2', store)).toBeNull();
-    m.set('hogc.browse.v1', '{not json');
+    m.set('hogc.browse.v2', '{not json');
     expect(readCachedBrowse('1', store)).toBeNull();
     expect(readCachedBrowse('', store)).toBeNull();
   });

@@ -199,6 +199,7 @@ test('crew: photos and All good show loading states while waiting', async ({ pag
 
 test('videos: See it in action on a copy, How to play on My games; both open with Telegram', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
+  await expect(page.getByRole('button', { name: 'How to play' })).toBeVisible();
   await page.getByRole('button', { name: 'See it in action' }).click();
   expect((await calls(page)).some((c) => c.startsWith('openLink:https://www.youtube.com/'))).toBe(true);
   await page.getByRole('button', { name: '‹ Back' }).click();
@@ -267,13 +268,15 @@ test('Find: Featured carousel with hooks, quick-pick rows, then moods and all ga
   await page.goto('?mock=1');
   await page.getByRole('button', { name: 'Find' }).click();
   const featured = page.getByRole('region', { name: 'Featured' });
-  await expect(featured.getByRole('button').first()).toContainText('most borrowed');
-  await expect(featured.getByText(/Loyal knights go on quests/)).toBeVisible();
+  await expect(featured.locator('.feat')).toHaveCount(5);
+  await expect(featured.locator('.feat').first()).toContainText(/most borrowed|Crew pick/);
+  await expect(featured.locator('.feat-p').first()).toBeVisible();
+  await expect(featured.getByRole('button', { name: /^Show card 1:/ })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('region', { name: /Under 15 minutes/ })).toBeVisible();
   await expect(page.getByRole('region', { name: /Big groups/ })).toBeVisible();
   await shot(page, 'find-featured', info);
   await featured.getByRole('button').first().click();
-  await expect(page.getByText(/“Loyal knights go on quests/)).toBeVisible();
+  await expect(page.locator('.spot-pitch')).toBeVisible();
   await shot(page, 'spot-hook', info);
 });
 
@@ -367,4 +370,23 @@ test('crew: box photo upload in a game panel', async ({ page }) => {
   });
   await page.locator('.boxph input[type="file"]:not([capture])').setInputFiles({ name: 'b.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64') });
   await expect(page.locator('.boxph').getByText('Saved')).toBeVisible();
+});
+
+test('Featured rolls to the next card by itself (when motion is allowed) and dots jump', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('?mock=1');
+  await page.getByRole('button', { name: 'Find' }).click();
+  const featured = page.getByRole('region', { name: 'Featured' });
+  await expect(featured.getByRole('button', { name: /^Show card 1:/ })).toHaveAttribute('aria-current', 'true');
+  await expect(featured.getByRole('button', { name: /^Show card 2:/ })).toHaveAttribute('aria-current', 'true', { timeout: 8000 });
+  await featured.getByRole('button', { name: /^Show card 4:/ }).click();
+  await expect(featured.getByRole('button', { name: /^Show card 4:/ })).toHaveAttribute('aria-current', 'true');
+});
+
+test('Featured stays still when the phone asks for less motion', async ({ page }) => {
+  await page.goto('?mock=1');
+  await page.getByRole('button', { name: 'Find' }).click();
+  const featured = page.getByRole('region', { name: 'Featured' });
+  await page.waitForTimeout(6000);
+  await expect(featured.getByRole('button', { name: /^Show card 1:/ })).toHaveAttribute('aria-current', 'true');
 });

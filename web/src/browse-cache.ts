@@ -2,7 +2,7 @@
 // Kept per Telegram user; holds the public catalogue and the person's own loans only (no weights, no other names).
 import type { Browse } from '../../shared/api.ts';
 
-const KEY = 'hogc.browse.v1';
+const KEY = 'hogc.browse.v2';
 
 export function readCachedBrowse(userId: string, store: Pick<Storage, 'getItem'> | undefined = safeStorage()): Browse | null {
   if (!userId || !store) return null;

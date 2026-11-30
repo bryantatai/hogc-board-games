@@ -80,9 +80,10 @@ export function CopyScreen({ copy, onOpenVideo }: { copy: CopyView; onOpenVideo:
           </span>
         )}
       </div>
-      {copy.hook && (
+      {(copy.hook || copy.howto) && (
         <div class="row">
-          <VideoButton video={copy.hook} label={T.seeInAction} onOpen={onOpenVideo} />
+          {copy.hook && <VideoButton video={copy.hook} label={T.seeInAction} onOpen={onOpenVideo} />}
+          {copy.howto && <VideoButton video={copy.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
         </div>
       )}
     </div>

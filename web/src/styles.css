@@ -2404,6 +2404,31 @@ section[id^='d-'] {
   --t: #fff;
   --e: #000;
 }
+.dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: -2px 0 6px;
+}
+.dot {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.dot::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--line);
+  transition: width 0.2s;
+}
+.dot.on::before {
+  width: 22px;
+  background: var(--text);
+}
 .hscroll li {
   flex: 0 0 104px;
   scroll-snap-align: start;

@@ -1,6 +1,8 @@
 // My games (home), Find (search, moods, cover grid) and Where is it (shelf), with the bottom tab bar
 // (SPEC 0a: My games · [Scan] · Find). Ported from the member prototype's home / find / results / spot screens.
 import type { BrowseGame, MyLoan } from '../../../shared/api.ts';
+import { maxPlayers, minMinutes, type Feature } from '../../../shared/browse.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { ScanPicture } from '../components/ScanPicture.tsx';
@@ -184,20 +186,6 @@ function GameCard({ g, onOpen }: { g: BrowseGame; onOpen: (g: BrowseGame) => voi
   );
 }
 
-/** "5-10" → 10, "3+" → 99, "2" → 2, unknown → 0. */
-export function maxPlayers(players: string): number {
-  const p = players.replace(/\(.*?\)/g, '').trim();
-  if (/\d+\s*\+/.test(p)) return 99;
-  const nums = p.match(/\d+/g)?.map(Number) ?? [];
-  return nums.length ? Math.max(...nums) : 0;
-}
-
-/** "10-30" → 10, "15" → 15, unknown → Infinity. */
-export function minMinutes(minutes: string): number {
-  const nums = minutes.match(/\d+/g)?.map(Number) ?? [];
-  return nums.length ? Math.min(...nums) : Infinity;
-}
-
 function FeatureCard({ g, badge, onOpen }: { g: BrowseGame; badge: string; onOpen: (g: BrowseGame) => void }) {
   const players = playersText(g.players);
   const minutes = minutesText(g.minutes);
@@ -226,6 +214,89 @@ function FeatureCard({ g, badge, onOpen }: { g: BrowseGame; badge: string; onOpe
   );
 }
 
+function badgeFor(f: Feature, g: BrowseGame): string {
+  switch (f.kind) {
+    case 'pick':
+      return `⭐ ${T.crewPick}`;
+    case 'top':
+      return `🔥 ${T.mostBorrowed(f.rank ?? 1)}`;
+    case 'gem':
+      return `💎 ${T.hiddenGem}`;
+    case 'new':
+      return `🆕 ${T.newArrival}`;
+    case 'quick':
+      return `⚡ ${T.quickOne}`;
+    case 'mood':
+      return `${MOODS[g.mood]?.emoji ?? '🎲'} ${T.somethingDifferent}`;
+  }
+}
+
+export const AUTO_MS = 5000;
+const IDLE_AFTER_TOUCH_MS = 8000;
+
+/** Featured: rolls to the next card every few seconds; touching it pauses; still when the phone asks for less motion. */
+function FeaturedCarousel({ items, onOpen }: { items: { f: Feature; g: BrowseGame }[]; onOpen: (g: BrowseGame) => void }) {
+  const list = useRef<HTMLUListElement>(null);
+  const [active, setActive] = useState(0);
+  const pausedUntil = useRef(0);
+  const cards = () => [...(list.current?.children ?? [])] as HTMLElement[];
+  const goTo = (i: number, smooth = true) => {
+    const ul = list.current;
+    const all = cards();
+    if (!ul || !all[i] || !all[0]) return;
+    ul.scrollTo({ left: all[i]!.offsetLeft - all[0].offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
+  };
+  const onScroll = () => {
+    const ul = list.current;
+    const all = cards();
+    if (!ul || !all[0]) return;
+    let best = 0;
+    all.forEach((c, i) => {
+      if (Math.abs(c.offsetLeft - all[0]!.offsetLeft - ul.scrollLeft) < Math.abs(all[best]!.offsetLeft - all[0]!.offsetLeft - ul.scrollLeft)) best = i;
+    });
+    setActive(best);
+  };
+  const pause = () => (pausedUntil.current = Date.now() + IDLE_AFTER_TOUCH_MS);
+  useEffect(() => {
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (calm || items.length < 2) return;
+    const t = setInterval(() => {
+      if (document.hidden || Date.now() < pausedUntil.current) return;
+      setActive((a) => {
+        const next = (a + 1) % items.length;
+        goTo(next);
+        return next;
+      });
+    }, AUTO_MS);
+    return () => clearInterval(t);
+  }, [items.length]);
+  return (
+    <>
+      <ul class="feats" ref={list} onScroll={onScroll} onPointerDown={pause} onTouchStart={pause} onFocusCapture={pause}>
+        {items.map(({ f, g }) => (
+          <FeatureCard key={g.gameId} g={g} badge={badgeFor(f, g)} onOpen={onOpen} />
+        ))}
+      </ul>
+      <div class="dots" role="group" aria-label={T.featured}>
+        {items.map(({ g }, i) => (
+          <button
+            key={g.gameId}
+            type="button"
+            class={`dot${i === active ? ' on' : ''}`}
+            aria-label={T.showCard(i + 1, g.title)}
+            aria-current={i === active ? 'true' : undefined}
+            onClick={() => {
+              pause();
+              setActive(i);
+              goTo(i);
+            }}
+          />
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Shelf({ title, games, onOpen }: { title: string; games: BrowseGame[]; onOpen: (g: BrowseGame) => void }) {
   if (games.length === 0) return null;
   return (
@@ -249,7 +320,6 @@ function Shelf({ title, games, onOpen }: { title: string; games: BrowseGame[]; o
 export function FindScreen({
   games,
   featured,
-  crewPicks,
   loading,
   q,
   mood,
@@ -258,8 +328,7 @@ export function FindScreen({
   onOpen,
 }: {
   games: BrowseGame[];
-  featured: string[];
-  crewPicks: boolean;
+  featured: Feature[];
   loading: boolean;
   q: string;
   mood: string | null;
@@ -272,7 +341,9 @@ export function FindScreen({
   const count = (m: string) => games.filter((g) => g.mood === m).length;
   const picked = mood ? MOODS[mood] : null;
   const browsing = !mood && !needle;
-  const feats = featured.map((id) => games.find((g) => g.gameId === id)).filter((g): g is BrowseGame => !!g);
+  const feats = featured
+    .map((f) => ({ f, g: games.find((x) => x.gameId === f.gameId) }))
+    .filter((x): x is { f: Feature; g: BrowseGame } => !!x.g);
   const quick = games.filter((g) => minMinutes(g.minutes) <= 15).slice(0, 10);
   const big = games.filter((g) => maxPlayers(g.players) >= 6).slice(0, 10);
   return (
@@ -294,18 +365,9 @@ export function FindScreen({
         {browsing && feats.length > 0 && (
           <section aria-label={T.featured}>
             <h2 class="row-h feat-h">
-              ✨ {T.featured} <span class="pop">{T.swipeHint} →</span>
+              ✨ {T.featuredToday} <span class="pop">{T.swipeHint} →</span>
             </h2>
-            <ul class="feats">
-              {feats.map((g) => (
-                <FeatureCard
-                  key={g.gameId}
-                  g={g}
-                  badge={crewPicks ? `⭐ ${T.crewPick}` : `🔥 ${T.mostBorrowed(games.indexOf(g) + 1)}`}
-                  onOpen={onOpen}
-                />
-              ))}
-            </ul>
+            <FeaturedCarousel items={feats} onOpen={onOpen} />
           </section>
         )}
         {browsing && (
@@ -382,9 +444,10 @@ export function SpotScreen({ g, onOpenVideo }: { g: BrowseGame; onOpenVideo: (ur
         <b class="sc-code">{g.shelf || '?'}</b>
       </section>
       {(!g.shelf || g.shelf === '?') && <p class="hint left">{T.shelfUnknown}</p>}
-      {g.hook && (
+      {(g.hook || g.howto) && (
         <div class="row">
-          <VideoButton video={g.hook} label={T.seeInAction} onOpen={onOpenVideo} />
+          {g.hook && <VideoButton video={g.hook} label={T.seeInAction} onOpen={onOpenVideo} />}
+          {g.howto && <VideoButton video={g.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
         </div>
       )}
     </div>
