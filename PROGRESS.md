@@ -99,6 +99,10 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 30 Nov | Crew see a borrower's first name + CG on the dashboard (SPEC §4 said initials only) | Crew must follow up overdue loans; they see the same in the Sheet | No: PO confirmed 30 Nov |
 | 30 Nov | Writes use one format call per block (was one per column); photos shrink to 250 KB | PO saw ~5 s to "Thanks!" | No |
 
+| 30 Nov | Dev dependency qrcode 1.5.4 (+ @types/qrcode 1.5.5), exact pins | QR test kit now (`npm run test-kit` → docs/test-kit/: PNG per copy + A4 PDF); sticker printing sheet in step ⑦ | No |
+| 30 Nov | My games / Find / Where is it brought forward from steps ④–⑤ (PO: "no browse"), one `browse` call | PO asked; matches the mockups | No |
+| 30 Nov | Take photo = in-app camera (getUserMedia), gallery as fallback | Telegram Android sends <input capture> to the photo picker (PO's Samsung) | No |
+
 ## Blocked
 - Nothing.
 
