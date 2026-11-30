@@ -117,6 +117,10 @@ function RulesSheet({ onClose }: { onClose: () => void }) {
             <span class="ri" aria-hidden="true">🔒</span>
             {T.rule3}
           </li>
+          <li class="rline">
+            <span class="ri" aria-hidden="true">📷</span>
+            {T.rule4}
+          </li>
         </ul>
       </div>
     </div>

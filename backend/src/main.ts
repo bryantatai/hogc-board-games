@@ -9,7 +9,7 @@ import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
 import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
-export { remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
+export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
 
 function json(value: unknown): GasTextOutput {

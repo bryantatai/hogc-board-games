@@ -2,11 +2,12 @@
 // 22:00 and "overdue" at 09:00 Singapore time. The bot token is read from Script Properties and never logged.
 import { QUEUED, compose, dueTonight, overdue, queued, sendMessageBody, type ReminderRow } from '../../shared/messages.ts';
 import { toReminderRow, type RawRow } from '../../shared/rows.ts';
+import { DELETED, healthFor, photosToDelete, yesterday } from '../../shared/housekeeping.ts';
 import { setting } from '../../shared/views.ts';
 import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
 import { readPhoto, savePhoto } from './photos.ts';
-import { openBook, readTable, withScriptLock } from './sheet.ts';
+import { appendRows, openBook, readTable, updateWhere, withScriptLock } from './sheet.ts';
 
 /** Bot API errors are short JSON; keep only the description, never the URL (it contains the token). */
 function describeError(code: number, body: string): string {
@@ -22,6 +23,7 @@ function describeError(code: number, body: string): string {
 export function sendQueued(now = new Date()): number {
   const cfg = readConfig();
   if (!cfg.botToken) return 0;
+  ensureTriggers();
   const book = openBook(cfg.sheetId);
   return withScriptLock(() => {
     const sheet = book.getSheetByName('Reminders');
@@ -85,7 +87,42 @@ export function remindOverdue(): number {
   return queueFor(overdue, 'overdue', new Date());
 }
 
-export const JOBS = ['sendQueued', 'remindDueTonight', 'remindOverdue'] as const;
+/** 03:00: delete return photos older than 30 days (not those a crew check still needs) and write yesterday's Health row. */
+export function dailyHousekeeping(now = new Date()): string {
+  const cfg = readConfig();
+  const book = openBook(cfg.sheetId);
+  return withScriptLock(() => {
+    const db = sheetDb(() => book, { savePhoto, readPhoto });
+    let deleted = 0;
+    for (const a of photosToDelete(db, now)) {
+      try {
+        DriveApp.getFileById(a.photo_file_id).setTrashed(true);
+      } catch (err) {
+        console.warn(`photo ${a.attempt_id} already gone: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      updateWhere(book, 'ReturnAttempts', 'attempt_id', a.attempt_id, { photo_file_id: DELETED });
+      deleted++;
+    }
+    const day = yesterday(now);
+    const done = readTable(book, 'Health').some((r) => String(r.date ?? '').startsWith(day));
+    if (!done) {
+      const reminders = readTable(book, 'Reminders').map(toReminderRow);
+      appendRows(book, 'Health', [healthFor(db, reminders, day) as unknown as RawRow]);
+    }
+    const msg = `housekeeping: ${deleted} photo(s) deleted, health ${done ? 'already written' : 'written'} for ${day}`;
+    console.info(msg);
+    return msg;
+  });
+}
+
+export const JOBS = ['sendQueued', 'remindDueTonight', 'remindOverdue', 'dailyHousekeeping'] as const;
+
+/** Adds any missing job trigger (so new jobs start without running authorize again). Cheap when all exist. */
+export function ensureTriggers(): void {
+  const have = new Set(ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction()));
+  if (JOBS.every((j) => have.has(j))) return;
+  installTriggers();
+}
 
 /** (Re)creates this script's triggers. Hours come from Settings (reminder_due_hour 22, reminder_overdue_hour 9). */
 export function installTriggers(): string[] {
@@ -103,5 +140,6 @@ export function installTriggers(): string[] {
   const late = hour('reminder_overdue_hour', 9);
   ScriptApp.newTrigger('remindDueTonight').timeBased().everyDays(1).atHour(due).nearMinute(0).inTimezone('Asia/Singapore').create();
   ScriptApp.newTrigger('remindOverdue').timeBased().everyDays(1).atHour(late).nearMinute(0).inTimezone('Asia/Singapore').create();
-  return [`sendQueued every minute`, `remindDueTonight ${due}:00`, `remindOverdue ${late}:00`];
+  ScriptApp.newTrigger('dailyHousekeeping').timeBased().everyDays(1).atHour(3).nearMinute(0).inTimezone('Asia/Singapore').create();
+  return [`sendQueued every minute`, `remindDueTonight ${due}:00`, `remindOverdue ${late}:00`, `dailyHousekeeping 3:00`];
 }

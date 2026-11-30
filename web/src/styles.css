@@ -1606,6 +1606,15 @@ section[id^='d-'] {
 .lend-link {
   padding-top: 0;
 }
+.offline {
+  flex: none;
+  padding: 8px 14px;
+  background: #3a2a00;
+  color: #ffe08a;
+  font-weight: 700;
+  font-size: 14px;
+  text-align: center;
+}
 .vbtn {
   display: inline-flex;
   align-items: center;

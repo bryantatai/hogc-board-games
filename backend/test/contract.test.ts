@@ -562,18 +562,44 @@ describe('Telegram messages (outbox + jobs)', () => {
   });
 });
 
+describe('daily housekeeping (03:00)', () => {
+  type Jobs = { dailyHousekeeping(): string; sendQueued(): number };
+  it('deletes photos older than 30 days (not ones a crew check needs) and writes one Health row', () => {
+    write('loan.return', { code: 'JNS-A', typedG: expectedOf('JNS-A'), photo: PHOTO }, { requestId: 'r-oooooooooooooooooooo' });
+    const sheet = world.book.getSheetByName('ReturnAttempts')!;
+    const h = sheet.values[0] as string[];
+    sheet.values[1]![h.indexOf('at')] = '2026-01-01T10:00:00+08:00';
+    const msg = (app as unknown as Jobs).dailyHousekeeping();
+    expect(msg).toMatch(/^housekeeping: 1 photo\(s\) deleted, health written for \d{4}-\d\d-\d\d$/);
+    expect((world.drive.files[0] as { trashed?: boolean }).trashed).toBe(true);
+    expect(rowsOf('ReturnAttempts')[0]).toMatchObject({ photo_file_id: 'deleted' });
+    expect(rowsOf('Health')).toHaveLength(1);
+    expect((app as unknown as Jobs).dailyHousekeeping()).toMatch(/0 photo\(s\) deleted, health already written/);
+    expect(rowsOf('Health')).toHaveLength(1);
+  });
+
+  it('the every-minute job installs any missing trigger by itself', () => {
+    world.triggers = [{ handler: 'sendQueued', every: '1m' }];
+    (app as unknown as Jobs).sendQueued();
+    expect(world.triggers.map((t) => t.handler).sort()).toEqual(['dailyHousekeeping', 'remindDueTonight', 'remindOverdue', 'sendQueued']);
+  });
+});
+
 describe('authorize (run once from the editor)', () => {
   it('is a top-level function that checks the Sheet and creates the photo folder', () => {
     expect(code).toMatch(/^function authorize\(e\) \{ return __app\.authorize\(e\); \}$/m);
     const msg = (app as unknown as { authorize(): string }).authorize();
-    expect(msg).toBe('OK: Sheet readable (2 settings), photo folder folder-1, jobs: sendQueued every minute, remindDueTonight 22:00, remindOverdue 9:00.');
+    expect(msg).toBe(
+      'OK: Sheet readable (2 settings), photo folder folder-1, jobs: sendQueued every minute, remindDueTonight 22:00, remindOverdue 9:00, dailyHousekeeping 3:00.',
+    );
     expect(world.triggers).toEqual([
       { handler: 'sendQueued', every: '1m' },
       { handler: 'remindDueTonight', every: '1d@22 Asia/Singapore' },
       { handler: 'remindOverdue', every: '1d@9 Asia/Singapore' },
+      { handler: 'dailyHousekeeping', every: '1d@3 Asia/Singapore' },
     ]);
     (app as unknown as { authorize(): string }).authorize();
-    expect(world.triggers).toHaveLength(3);
+    expect(world.triggers).toHaveLength(4);
     expect(world.props.DRIVE_FOLDER_ID).toBe('folder-1');
   });
 });

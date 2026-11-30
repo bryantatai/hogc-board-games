@@ -1,0 +1,55 @@
+# Maintainer runbook: running the board game library day to day
+
+For: the maintainer (Bryan) and the Helpdesk IC. First-time setup is in `deploy-runbook.md`.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| All data | The Google Sheet ("HOGC Board Games (staging)" until the move to the Helpdesk account) |
+| Return photos | Drive folder "HOGC Board Games: return photos (private)", deleted after 30 days |
+| The app | `https://bryantatai.github.io/hogc-board-games/` (GitHub Pages; every push to `main` redeploys) |
+| The server | Apps Script project "HOGC Board Games API" (bound to the Sheet) |
+| Scheduled jobs | Apps Script → Triggers: `sendQueued` (every minute), `remindDueTonight` (22:00), `remindOverdue` (09:00), `dailyHousekeeping` (03:00) |
+| Bot messages sent | Reminders tab: `sent …`, `skipped: …` or `error: …` per message |
+| Daily counts | Health tab (one row per day, counts only) |
+
+## Common jobs
+
+**Add a crew member.** They open the app, tap Crew dashboard (or any member who isn't crew sees "Crew only" with their
+Telegram ID). Add a row to the Crew tab: `tg_id`, `name`, `role` = `crew` (or `ic`), `active` = TRUE. They reopen the app.
+
+**A return says "Crew will check".** Crew dashboard → Crew checks → View photos → All good (back on the shelf) or Pieces
+missing (copy becomes Missing). When pieces turn up: dashboard → Games → the game → **Found …**.
+
+**Record shelves.** Dashboard → Games → tap a game → type the shelf (e.g. B3) for each copy → Save. Members then see it
+on "Where is it" and "Put it back on shelf".
+
+**Take a copy out of service.** Same place → Status → Inactive (hidden from members) or Missing → give a reason → Save.
+Every change is logged in StatusEvents.
+
+**Lend to someone without Telegram.** Open the copy (scan) as crew → "Lend to someone without Telegram" → name + CG.
+Anyone can return it by scanning.
+
+**Approve videos.** Dashboard → Games → ▶ Hook / ▶ How-to to watch → tick **Watched and OK**. Only ticked videos show.
+
+**Print stickers.** On the maintainer PC: `npm run stickers` (all copies) or `npm run stickers SPL-A SPL-B` →
+`docs/stickers/stickers.pdf`. Test kit for dry runs: `npm run test-kit` → `docs/test-kit/`.
+
+**Add a game.** Add a row to Games (game_id = 3 letters, unique) and one row per copy to Copies (code = game_id-letter,
+weight_g from the scale, status Active). Then print its stickers.
+
+## When something is wrong
+
+| Symptom | Check |
+|---|---|
+| Every action fails after a deploy | A new permission is needed: Apps Script → run **authorize** (deploy-runbook "new permissions") |
+| No bot messages | Reminders tab results; the member's write_access must be `allowed`; Triggers list has `sendQueued` |
+| "Please reopen the app" | Telegram sign-in older than 1 hour for a change: close and reopen the app |
+| A copy is stuck "Crew is checking" | Resolve it on the dashboard (Crew checks) |
+| Anything else | Apps Script → Executions shows each request and its error (never send anyone the bot token) |
+
+## Deploying a change (maintainer PC)
+
+`npm ci && npm run typecheck && npm run lint && npm test && npm run build`, then `npm run deploy:backend` (same /exec
+URL) and push to `main` (Pages redeploys). Never commit `private/` or `backend/dist/seed.xlsx`.

@@ -25,6 +25,8 @@ export const T = {
   rule1: 'Back by end of day',
   rule2: 'Weigh it when you return',
   rule3: 'We keep only your name and CG',
+  rule4: 'Scale photos are deleted after 30 days',
+  offline: "You're offline. Reconnect to borrow or return.",
 
   haveFun: 'Have fun!',
   reminderOn: 'Reminder on Telegram',

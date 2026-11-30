@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { T } from '../copy.ts';
+import { OfflineBanner } from './OfflineBanner.tsx';
 
 /**
  * The black brand band (logo + name) above every screen, from the prototype's `mhead`. My games and Find draw their
@@ -25,6 +26,7 @@ export function Shell({
           {crew && <span class="crew-chip">{T.crew}</span>}
         </header>
       )}
+      <OfflineBanner />
       <main class="scroll">{children}</main>
       {tabs}
     </>

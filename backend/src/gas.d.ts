@@ -66,6 +66,7 @@ interface GasProperties {
 interface GasFile {
   getId(): string;
   getBlob(): GasBlob;
+  setTrashed(trashed: boolean): GasFile;
 }
 
 interface GasFolder {

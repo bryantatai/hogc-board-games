@@ -436,7 +436,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       crew={role !== 'member'}
       band={view.name !== 'home' && view.name !== 'find'}
       tabs={
-        view.name === 'home' || view.name === 'find' || view.name === 'spot' ? (
+        // Not on Where is it: that page has one clear action (Scan it to borrow) and Back.
+        view.name === 'home' || view.name === 'find' ? (
           <TabBar
             active={view.name === 'home' ? 'mine' : 'find'}
             badge={browse?.mine.length ?? 0}

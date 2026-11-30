@@ -184,7 +184,11 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       getFileById: (id: string) => {
         const f = world.drive.files.find((x) => x.id === id);
         if (!f) throw new Error(`No item with the given ID could be found (${id}).`);
-        return { getId: () => id, getBlob: () => ({ getBytes: () => f.bytes ?? [] }) };
+        return {
+          getId: () => id,
+          getBlob: () => ({ getBytes: () => f.bytes ?? [] }),
+          setTrashed: (t: boolean) => ((f as { trashed?: boolean }).trashed = t),
+        };
       },
       getFolderById: (id: string) => {
         const f = world.drive.folders.get(id);

@@ -63,6 +63,7 @@ test('Find: moods, a mood, search, and Where is it', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: 'Splendor' })).toBeVisible();
   await expect(page.getByLabel('Where it is')).toBeVisible();
   await expect(mainButton(page)).toHaveText('Scan it to borrow');
+  await expect(page.getByRole('navigation', { name: 'Library' })).toHaveCount(0);
   await shot(page, 'spot', info);
   await page.getByRole('button', { name: '‹ Back' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search games' })).toBeVisible();
@@ -251,4 +252,13 @@ test('members do not see Lend', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
   await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Lend to someone/ })).toHaveCount(0);
+});
+
+test('offline: a banner says so, and goes away when back online', async ({ page, context }) => {
+  await page.goto('?mock=1');
+  await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByText("You're offline. Reconnect to borrow or return.")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("You're offline.", { exact: false })).toBeHidden();
 });
