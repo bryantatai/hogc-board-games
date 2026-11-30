@@ -52,7 +52,7 @@ async function cameraPhoto(page: Page): Promise<Buffer> {
 }
 
 async function snap(page: Page): Promise<void> {
-  await page.locator('input[type="file"]').setInputFiles({ name: 'scale.jpg', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) });
+  await page.locator('input[type="file"][capture]').first().setInputFiles({ name: 'scale.jpg', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) });
 }
 
 async function typeGrams(page: Page, grams: number): Promise<void> {
@@ -81,6 +81,9 @@ test('my own copy opens Return; the right weight closes it', async ({ page }, in
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
   await expect(page.getByText('Box on scale')).toBeVisible();
+  await expect(page.getByText('Take photo')).toBeVisible();
+  await expect(page.getByText('Choose from gallery')).toBeVisible();
+  await expect(page.locator('input[type="file"]:not([capture])')).toHaveCount(1);
   await expect(page.locator('#tgm-bar')).toBeHidden();
   await shot(page, 'return', info);
 

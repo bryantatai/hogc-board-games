@@ -24,7 +24,18 @@ export function pressKey(typed: string, key: string): string {
   return typed + key;
 }
 
-function PhotoButton({ label, className, onPicked }: { label: string; className: string; onPicked: (p: Shrunk) => void }) {
+function PhotoButton({
+  label,
+  className,
+  camera,
+  onPicked,
+}: {
+  label: string;
+  className: string;
+  /** true: ask for the back camera; false: the photo library. Some Android Telegram clients show a picker either way. */
+  camera: boolean;
+  onPicked: (p: Shrunk) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   return (
@@ -33,7 +44,7 @@ function PhotoButton({ label, className, onPicked }: { label: string; className:
         <input
           type="file"
           accept="image/*"
-          capture="environment"
+          capture={camera ? 'environment' : undefined}
           class="sr"
           disabled={busy}
           onChange={(e) => {
@@ -49,7 +60,7 @@ function PhotoButton({ label, className, onPicked }: { label: string; className:
               .finally(() => setBusy(false));
           }}
         />
-        <Icon.camera />
+        {camera ? <Icon.camera /> : <Icon.image />}
         {busy ? T.preparingPhoto : label}
       </label>
       {error && (
@@ -125,7 +136,10 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
           <b>{T.step3}</b>
         </li>
       </ol>
-      <PhotoButton label={T.snapScale} className="btn" onPicked={onPicked} />
+      <div class="photo-btns">
+        <PhotoButton label={T.takePhoto} className="btn" camera onPicked={onPicked} />
+        <PhotoButton label={T.fromGallery} className="btn2" camera={false} onPicked={onPicked} />
+      </div>
     </div>
   );
 }
@@ -137,7 +151,10 @@ export function PhotoCheck({ photo, onRetake }: { photo: Shrunk; onRetake: (p: S
       <h1 class="h-anton">{T.checkPhoto}</h1>
       <p class="hint left">{T.checkPhotoHint}</p>
       <img class="shot" src={photo.dataUrl} alt={T.yourPhoto} />
-      <PhotoButton label={T.retake} className="btn2" onPicked={onRetake} />
+      <div class="photo-btns">
+        <PhotoButton label={T.retake} className="btn2" camera onPicked={onRetake} />
+        <PhotoButton label={T.fromGallery} className="btn2" camera={false} onPicked={onRetake} />
+      </div>
     </div>
   );
 }
