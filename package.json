@@ -12,6 +12,7 @@
     "build": "npm run build:web && npm run build:backend",
     "build:web": "vite build --config web/vite.config.ts && node scripts/check-dist.ts",
     "build:backend": "node scripts/build-backend.ts",
+    "deploy:backend": "npm run build:backend && npx -y @google/clasp@3.4.1 push -f && npx -y @google/clasp@3.4.1 create-deployment --deploymentId AKfycbxethdFK1jZujmehEEC3_j3HnCEoObuqcZY4mgg6_Abr0P1gs-qsvclA9BmkdZ0ZA1e --description update",
     "seed": "node scripts/seed.ts",
     "typecheck": "tsc -p tsconfig.web.json && tsc -p tsconfig.backend.json && tsc -p tsconfig.node.json",
     "lint": "eslint .",

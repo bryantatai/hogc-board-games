@@ -1,6 +1,6 @@
-// Bundles backend/src into one Apps Script file: backend/dist/Code.gs (paste it into the Apps Script editor).
+// Bundles backend/src into backend/dist/Code.gs and copies the manifest beside it (clasp pushes that folder).
 //   node scripts/build-backend.ts      (or: npm run build:backend)
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -34,6 +34,7 @@ export async function buildBackend(): Promise<string> {
   const code = `${HEADER}${bundle}\n// Apps Script entry points (must be top-level functions).\n${stubs}\n`;
   mkdirSync(dirname(CODE_GS), { recursive: true });
   writeFileSync(CODE_GS, code);
+  copyFileSync(resolve(root, 'backend/appsscript.json'), resolve(dirname(CODE_GS), 'appsscript.json'));
   return CODE_GS;
 }
 
