@@ -8,7 +8,8 @@ export interface Shrunk {
   base64: string;
 }
 
-export const MAX_PHOTO_BYTES = 400_000;
+/** SPEC allows 400 KB; 250 KB keeps the scale display sharp and uploads faster on a phone. */
+export const MAX_PHOTO_BYTES = 250_000;
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -29,7 +30,7 @@ export async function shrinkPhoto(file: Blob, maxBytes = MAX_PHOTO_BYTES): Promi
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('no canvas');
-    let side = 1600;
+    let side = 1280;
     let quality = 0.82;
     for (let i = 0; i < 8; i++) {
       const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));

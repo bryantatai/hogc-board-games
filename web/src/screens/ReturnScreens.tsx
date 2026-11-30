@@ -162,7 +162,7 @@ export function PhotoCheck({ photo, onRetake }: { photo: Shrunk; onRetake: (p: S
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 
 /** Number pad in grams. Submit is Telegram's MainButton. A hardware keyboard works too. */
-export function WeightPad({ photo, typed, onKey }: { photo: Shrunk; typed: string; onKey: (k: string) => void }) {
+export function WeightPad({ photo, typed, checking, onKey }: { photo: Shrunk; typed: string; checking: boolean; onKey: (k: string) => void }) {
   const keyRef = useRef(onKey);
   keyRef.current = onKey;
   useEffect(() => {
@@ -179,10 +179,17 @@ export function WeightPad({ photo, typed, onKey }: { photo: Shrunk; typed: strin
         <img class="wthumb" src={photo.dataUrl} alt={T.yourPhoto} />
         <h1>{T.typeNumber}</h1>
       </div>
-      <div class="wdisp" aria-live="polite" aria-label={typed ? T.grams(typed) : T.noNumberYet}>
-        <span class={`d${typed ? '' : ' ph'}`}>{typed || '0'}</span>
-        <span class="u">g</span>
-      </div>
+      {checking ? (
+        <div class="wdisp checking" role="status">
+          <span class="spin" aria-hidden="true" />
+          <span class="ck-t">{T.checkingWeight}</span>
+        </div>
+      ) : (
+        <div class="wdisp" aria-live="polite" aria-label={typed ? T.grams(typed) : T.noNumberYet}>
+          <span class={`d${typed ? '' : ' ph'}`}>{typed || '0'}</span>
+          <span class="u">g</span>
+        </div>
+      )}
       <div class="pad-keys" role="group" aria-label={T.numberPad}>
         {KEYS.map((k, i) =>
           k === '' ? (

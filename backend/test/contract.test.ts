@@ -7,7 +7,7 @@ import { CODE_GS } from '../../scripts/build-backend.ts';
 import { buildCatalogue } from '../../shared/catalogue.ts';
 import { TABS, type TabName } from '../../shared/rows.ts';
 import { TEST_BOT_TOKEN, nowSec, signInitData } from '../../shared/test-helpers.ts';
-import { FakeSpreadsheet, fakeServices, type FakeWorld } from './fakes.ts';
+import { FakeSpreadsheet, fakeServices, world_calls, type FakeWorld } from './fakes.ts';
 
 const code = readFileSync(CODE_GS, 'utf8');
 const csv = (name: string) => readFileSync(new URL(`../../data/${name}`, import.meta.url), 'utf8');
@@ -345,6 +345,12 @@ describe('doPost: loan.return', () => {
     expect(rowsOf('ReturnAttempts')).toEqual([
       expect.objectContaining({ loan_id: 'L-2', attempt: 1, photo_file_id: 'file-1', verdict: 'ok', request_id: 'r-eeeeeeeeeeeeeeeeeeee' }),
     ]);
+  });
+
+  it('a return makes two Sheet format calls, not one per column (speed)', () => {
+    const before = world_calls.formatCalls;
+    write('loan.return', { code: 'JNS-A', typedG: expectedOf('JNS-A'), photo: PHOTO });
+    expect(world_calls.formatCalls - before).toBe(2);
   });
 
   it('uses the folder already in DRIVE_FOLDER_ID', () => {

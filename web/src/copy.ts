@@ -49,6 +49,7 @@ export const T = {
   typeNumber: 'Type the number',
   grams: (n: string) => `${n} grams`,
   noNumberYet: 'No number yet',
+  checkingWeight: 'Checking…',
   numberPad: 'Number pad',
   deleteKey: 'Delete',
   submit: 'Submit',

@@ -363,6 +363,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         <WeightPad
           photo={view.ret.photo}
           typed={view.ret.typed}
+          checking={saving !== null}
           onKey={(k) => !saving && setView((v) => (v.name === 'weight' ? { ...v, ret: { ...v.ret, typed: pressKey(v.ret.typed, k) } } : v))}
         />
       )}

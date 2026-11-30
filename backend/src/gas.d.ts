@@ -16,6 +16,7 @@ interface GasRange {
   getValues(): GasCell[][];
   setValues(values: unknown[][]): GasRange;
   setNumberFormat(format: string): GasRange;
+  setNumberFormats(formats: string[][]): GasRange;
 }
 
 interface GasSheet {

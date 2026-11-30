@@ -53,7 +53,7 @@ describe('appendRows', () => {
     appendRows(book, 'Crew', [{ tg_id: '1', active: true }]);
     const copies = book.getSheetByName('Copies')!;
     expect(copies.values[1]![TABS.Copies.indexOf('weight_g')]).toBe(512);
-    expect(copies.formats.has(`2:${TABS.Copies.indexOf('weight_g') + 1}`)).toBe(false);
+    expect(copies.formats.get(`2:${TABS.Copies.indexOf('weight_g') + 1}`)).toBe('General');
     expect(book.getSheetByName('Crew')!.values[1]![TABS.Crew.indexOf('active')]).toBe(true);
   });
 });

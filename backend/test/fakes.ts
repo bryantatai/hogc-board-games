@@ -8,6 +8,9 @@ type Cell = string | number | boolean | Date | null;
 const toSigned = (buf: Buffer): number[] => [...new Int8Array(buf.buffer, buf.byteOffset, buf.length)];
 const toBuffer = (v: number[] | string): Buffer => (typeof v === 'string' ? Buffer.from(v, 'utf8') : Buffer.from(v.map((b) => b & 0xff)));
 
+/** Counts Sheet format calls across all fakes (performance guard in the tests). */
+export const world_calls = { formatCalls: 0 };
+
 export class FakeRange {
   readonly sheet: FakeSheet;
   readonly row: number;
@@ -36,6 +39,11 @@ export class FakeRange {
         row[this.col - 1 + j] = v;
       }),
     );
+    return this;
+  }
+  setNumberFormats(formats: string[][]): FakeRange {
+    world_calls.formatCalls++;
+    formats.forEach((r, i) => r.forEach((f, j) => this.sheet.formats.set(`${this.row + i}:${this.col + j}`, f)));
     return this;
   }
   setNumberFormat(format: string): FakeRange {

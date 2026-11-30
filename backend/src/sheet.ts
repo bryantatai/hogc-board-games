@@ -58,11 +58,15 @@ export function appendRows(book: GasSpreadsheet, tab: TabName, rows: RawRow[]): 
   const numbers = new Set<string>(NUMBER_COLUMNS[tab] ?? []);
   const booleans = new Set<string>(BOOLEAN_COLUMNS[tab] ?? []);
   const start = sheet.getLastRow() + 1;
-  headers.forEach((h, i) => {
-    if (h && !numbers.has(h) && !booleans.has(h)) sheet.getRange(start, i + 1, rows.length, 1).setNumberFormat('@');
-  });
-  const values = rows.map((r) => headers.map((h) => toCell(r[h], numbers.has(h), booleans.has(h))));
-  sheet.getRange(start, 1, rows.length, headers.length).setValues(values);
+  // Two Sheet calls for the whole block: each call to Google costs time, so never format column by column.
+  const formats = headers.map((h) => formatOf(h, numbers, booleans));
+  const range = sheet.getRange(start, 1, rows.length, headers.length);
+  range.setNumberFormats(rows.map(() => formats));
+  range.setValues(rows.map((r) => headers.map((h) => toCell(r[h], numbers.has(h), booleans.has(h)))));
+}
+
+function formatOf(header: string, numbers: Set<string>, booleans: Set<string>): string {
+  return numbers.has(header) || booleans.has(header) ? 'General' : '@';
 }
 
 function toCell(v: unknown, isNumber: boolean, isBoolean: boolean): GasCell {
@@ -102,16 +106,22 @@ export function updateWhere(book: GasSpreadsheet, tab: TabName, keyHeader: strin
   const numbers = new Set<string>(NUMBER_COLUMNS[tab] ?? []);
   const booleans = new Set<string>(BOOLEAN_COLUMNS[tab] ?? []);
   const asText = (v: GasCell) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v).toFixed(0) : String(v ?? '').trim());
+  const cols = Object.keys(patch)
+    .map((h) => headers.indexOf(h))
+    .filter((c) => c >= 0);
+  if (cols.length === 0) return 0;
+  const first = Math.min(...cols);
+  const last = Math.max(...cols);
   let changed = 0;
   values.forEach((row, i) => {
     if (i === 0 || asText(row[keyCol] ?? '') !== keyValue) return;
-    for (const [h, v] of Object.entries(patch)) {
-      const col = headers.indexOf(h);
-      if (col < 0) continue;
-      const range = sheet.getRange(i + 1, col + 1);
-      if (!numbers.has(h) && !booleans.has(h)) range.setNumberFormat('@');
-      range.setValues([[toCell(v, numbers.has(h), booleans.has(h))]]);
-    }
+    // One span from the first to the last patched column: unpatched cells inside it are written back unchanged.
+    const span = headers.slice(first, last + 1).map((h, j) =>
+      h in patch ? toCell(patch[h], numbers.has(h), booleans.has(h)) : (row[first + j] ?? ''),
+    );
+    const range = sheet.getRange(i + 1, first + 1, 1, last - first + 1);
+    range.setNumberFormats([headers.slice(first, last + 1).map((h) => formatOf(h, numbers, booleans))]);
+    range.setValues([span]);
     changed++;
   });
   return changed;
