@@ -1,7 +1,7 @@
 // The Sheet as a WriteDb. Each tab is read at most once per request and the Sheet is opened only when needed;
 // taking the lock drops the cache, so a write always checks against fresh rows.
 import {
-  toAttemptRow, toCopyRow, toCrewRow, toGameRow, toLoanRow, toMemberRow, toSettingRow, type RawRow, type TabName,
+  toAttemptRow, toMomentRow, toCopyRow, toCrewRow, toGameRow, toLoanRow, toMemberRow, toSettingRow, type RawRow, type TabName,
 } from '../../shared/rows.ts';
 import type { WriteDb } from '../../shared/views.ts';
 import { appendRows, readTable, updateWhere, withScriptLock } from './sheet.ts';
@@ -27,6 +27,7 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore): Wri
     crew: () => load('Crew', toCrewRow),
     settings: () => load('Settings', toSettingRow),
     attempts: () => load('ReturnAttempts', toAttemptRow),
+    moments: () => load('Moments', toMomentRow),
     withLock: (fn) =>
       withScriptLock(() => {
         cache.clear();
@@ -64,6 +65,14 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore): Wri
     updateGame(gameId, patch) {
       updateWhere(open(), 'Games', 'game_id', gameId, patch as RawRow);
       cache.delete('Games');
+    },
+    addMoment(row) {
+      appendRows(open(), 'Moments', [row as unknown as RawRow]);
+      cache.delete('Moments');
+    },
+    updateMoment(id, patch) {
+      updateWhere(open(), 'Moments', 'moment_id', id, patch as RawRow);
+      cache.delete('Moments');
     },
     queueMessage(row) {
       appendRows(open(), 'Reminders', [row as unknown as RawRow]);

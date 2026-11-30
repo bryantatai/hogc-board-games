@@ -31,6 +31,12 @@ Every change is logged in StatusEvents.
 **Lend to someone without Telegram.** Open the copy (scan) as crew → "Lend to someone without Telegram" → name + CG.
 Anyone can return it by scanning.
 
+**Moments.** Members share a photo + caption of a game night; it waits under Crew dashboard → Moments to approve.
+Approve (shows on the game page, initials only) or Hide (photo deleted overnight).
+
+**Featured games.** Settings tab: add a row `featured` with game ids, e.g. `CDN, TTB, AVL` (crew picks, in order).
+Leave it out to feature the most borrowed games.
+
 **Approve videos.** Dashboard → Games → ▶ Hook / ▶ How-to to watch → tick **Watched and OK**. Only ticked videos show.
 
 **Print stickers.** On the maintainer PC: `npm run stickers` (all copies) or `npm run stickers SPL-A SPL-B` →

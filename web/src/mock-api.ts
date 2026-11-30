@@ -77,6 +77,12 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
       { key: 'tolerance_default_g', value: '10' },
     ],
     attempts: extras.attempts,
+    moments: [
+      { moment_id: 'M-1', game_id: 'CDN', code: 'CDN-B', tg_id: '200000002', caption: 'Having fun with Codenames!', photo_file_id: 'mock-m1', status: 'approved', at: now, reviewed_by: '', reviewed_at: '', request_id: '' },
+      ...(opts.asCrew
+        ? [{ moment_id: 'M-2', game_id: 'TTR', code: 'TTR-A', tg_id: '200000002', caption: 'Chaos with the trains', photo_file_id: 'mock-m2', status: 'pending', at: now, reviewed_by: '', reviewed_at: '', request_id: '' }]
+        : []),
+    ],
   };
 }
 

@@ -85,7 +85,7 @@ function CameraOverlay({ onShot, onFail, onClose }: { onShot: (p: Shrunk) => voi
 const canUseCamera = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
 /** Take photo: in-app camera when the browser has one; otherwise (or if it fails) the file picker. */
-function CameraButton({ label, className, onPicked }: { label: string; className: string; onPicked: (p: Shrunk) => void }) {
+export function CameraButton({ label, className, onPicked }: { label: string; className: string; onPicked: (p: Shrunk) => void }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(!canUseCamera());
   const fail = useCallback(() => {
@@ -122,7 +122,7 @@ function CameraButton({ label, className, onPicked }: { label: string; className
   );
 }
 
-function PhotoButton({
+export function PhotoButton({
   label,
   className,
   camera,

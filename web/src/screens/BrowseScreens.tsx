@@ -70,6 +70,7 @@ export function MyGamesScreen({
   onReturn,
   onDashboard,
   onOpenVideo,
+  onMoment,
 }: {
   mine: MyLoan[];
   popular: BrowseGame[];
@@ -78,6 +79,7 @@ export function MyGamesScreen({
   onReturn: (loan: MyLoan) => void;
   onDashboard?: () => void;
   onOpenVideo: (url: string) => void;
+  onMoment: (loan: MyLoan) => void;
 }) {
   const fan = popular.slice(0, 2);
   return (
@@ -106,7 +108,15 @@ export function MyGamesScreen({
                 <DueChip overdueDays={l.overdueDays} />
               </div>
             </div>
-            {l.howto && <VideoButton video={l.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
+            <div class="my-acts">
+              {l.howto && <VideoButton video={l.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
+              <button type="button" class="vbtn" onClick={() => onMoment(l)}>
+                <span class="vplay cam" aria-hidden="true">
+                  📸
+                </span>
+                {T.shareMoment}
+              </button>
+            </div>
             <button type="button" class="btn" onClick={() => onReturn(l)}>
               <Icon.ret />
               {T.returnTitle}

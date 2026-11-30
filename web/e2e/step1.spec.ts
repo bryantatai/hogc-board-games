@@ -39,7 +39,7 @@ test.afterEach(() => {
 
 test('copy screen (light): a free copy from its sticker', async ({ page }, info) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   await expect(page.getByText('Available · 1 of 1')).toBeVisible();
   await expect(page.getByText('Shelf ?')).toBeVisible();
   await expect(page.getByText('End of day')).toBeVisible();
@@ -54,7 +54,7 @@ test('copy screen (light): a free copy from its sticker', async ({ page }, info)
 
 test('copy screen (dark): follows the Telegram theme, and switches live', async ({ page }, info) => {
   await page.goto('?mock=1&theme=dark#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(24, 24, 24)');
   await shot(page, 'copy-dark', info);
@@ -72,7 +72,7 @@ test('a copy out with someone else shows their initials and offers Return it for
 
 test('the code in the sticker is not case-sensitive', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_cdn-b');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
 });
 
 test('unknown sticker', async ({ page }, info) => {
@@ -102,7 +102,7 @@ test('loading skeleton, then "Still loading…" after 3 s, then the copy', async
   await expect(page.getByText('Still loading…')).toBeHidden();
   await expect(page.getByText('Still loading…')).toBeVisible({ timeout: 5000 });
   await shot(page, 'loading', info);
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible({ timeout: 8000 });
 });
 
 test('home: the in-app scanner opens a copy, and Back returns home', async ({ page }, info) => {
@@ -120,7 +120,7 @@ test('home: the in-app scanner opens a copy, and Back returns home', async ({ pa
 
 test('an old Telegram (6.0) skips newer features but still works', async ({ page }) => {
   await page.goto('?mock=1&tgv=6.0#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   const made = await calls(page);
   expect(made).toEqual(expect.arrayContaining(['ready', 'expand']));
   expect(made.filter((c) => /^(setHeaderColor|setBackgroundColor|setBottomBarColor|haptic)/.test(c))).toEqual([]);

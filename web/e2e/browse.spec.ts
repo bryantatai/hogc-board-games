@@ -250,7 +250,7 @@ test('crew: lend a copy to someone without Telegram', async ({ page }) => {
 
 test('members do not see Lend', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Lend to someone/ })).toHaveCount(0);
 });
 
@@ -275,4 +275,39 @@ test('Find: Featured carousel with hooks, quick-pick rows, then moods and all ga
   await featured.getByRole('button').first().click();
   await expect(page.getByText(/“Loyal knights go on quests/)).toBeVisible();
   await shot(page, 'spot-hook', info);
+});
+
+test('moments: share one from My games; approved ones show on the game page; crew approve', async ({ page }, info) => {
+  await page.goto('?mock=1');
+  await page.locator('.mycard').getByRole('button', { name: /Share a moment/ }).click();
+  await expect(page.getByRole('heading', { name: /Share a moment/ })).toBeVisible();
+  await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true');
+  const dataUrl = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 800;
+    c.height = 1000;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#3d7dd8';
+    g.fillRect(0, 0, 800, 1000);
+    return c.toDataURL('image/jpeg', 0.9);
+  });
+  await page.locator('input[type="file"]:not([capture])').first().setInputFiles({ name: 'm.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64') });
+  await page.getByPlaceholder('Having fun with Avalon!').fill('Merlin was found in round 2');
+  await page.getByText('Everyone in this photo is OK with sharing it').click();
+  await shot(page, 'moment-post', info);
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Thanks for sharing!' })).toBeVisible();
+
+  await page.goto('?mock=1&fresh=1#tgWebAppStartParam=c_CDN-B');
+  const strip = page.getByRole('region', { name: 'The fun at Codenames' });
+  await expect(strip.getByText('Having fun with Codenames!')).toBeVisible();
+  await expect(strip.getByRole('img', { name: 'Having fun with Codenames!' })).toBeVisible();
+
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  const review = page.locator('.mreview', { hasText: 'Chaos with the trains' });
+  await expect(review).toBeVisible();
+  await shot(page, 'moment-review', info);
+  await review.getByRole('button', { name: /Approve/ }).click();
+  await expect(review.getByText('Approved')).toBeVisible();
 });

@@ -6,6 +6,7 @@ import type { DashCheck, DashGame, DashLoan } from '../../../shared/dashboard.ts
 import { trackPhases, type Api } from '../api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Message } from '../components/Shell.tsx';
+import { MomentReview } from './MomentScreens.tsx';
 import { T } from '../copy.ts';
 
 type Tab = 'today' | 'games' | 'members';
@@ -415,6 +416,19 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
               </ul>
             )}
           </section>
+
+          {data.moments.length > 0 && (
+            <section id="d-moments">
+              <h2 class="dh2">
+                📸 {T.momentsToApprove} <span class="cnt">{data.moments.length}</span>
+              </h2>
+              <ul class="dlist">
+                {data.moments.map((m) => (
+                  <MomentReview key={m.id} api={api} m={m} onDone={load} />
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section id="d-out">
             <h2 class="dh2">

@@ -29,6 +29,7 @@ interface GasSheet {
 
 interface GasSpreadsheet {
   getSheetByName(name: string): GasSheet | null;
+  insertSheet(name: string): GasSheet;
 }
 
 declare const SpreadsheetApp: {

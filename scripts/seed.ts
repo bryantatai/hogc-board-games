@@ -58,6 +58,7 @@ export function seedRows(cat: Catalogue): Record<TabName, SeedRow[]> {
     Crew: [],
     Settings: SEED_SETTINGS.map(([key, value]) => ({ key, value })),
     Health: [],
+    Moments: [],
   };
 }
 

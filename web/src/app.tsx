@@ -11,6 +11,7 @@ import { useBackButton, useMainButton } from './hooks.ts';
 import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/BorrowScreens.tsx';
 import { CopyScreen } from './screens/CopyScreen.tsx';
 import { DashboardScreen } from './screens/DashboardScreen.tsx';
+import { MomentPost, MomentsStrip, type MomentForm } from './screens/MomentScreens.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
 import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
@@ -55,6 +56,8 @@ export type View =
   | { name: 'retry'; ret: Ret; triesLeft: number }
   | { name: 'crewcheck' }
   | { name: 'dashboard' }
+  | { name: 'moment'; code: string; title: string; form: MomentForm }
+  | { name: 'momentDone'; title: string }
   | { name: 'lend'; copy: CopyView; from: From; person: string; cg: string; error: string }
   | { name: 'lent'; person: string; title: string }
   | { name: 'note'; icon: string; title: string; hint: string; from: From; again?: () => void }
@@ -268,6 +271,25 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     });
   };
 
+  const openMoment = (code: string, title: string) =>
+    setView({ name: 'moment', code, title, form: { photo: null, caption: '', consent: false, error: '' } });
+
+  const postMoment = (v: Extract<View, { name: 'moment' }>) => {
+    if (!api || !v.form.photo) return;
+    setSaving('busy');
+    const payload = { code: v.code, caption: v.form.caption, photo: v.form.photo.base64, consent: v.form.consent };
+    void trackPhases(api.call('moment.post', payload, makeRequestId()), (p) => p === 'slow' && setSaving('slow')).then((r) => {
+      setSaving(null);
+      if (r.kind === 'ok') {
+        tg.haptic.notify('success');
+        setView({ name: 'momentDone', title: v.title });
+      } else {
+        tg.haptic.notify('error');
+        setView({ ...v, form: { ...v.form, error: r.message || T.unreachableHint } });
+      }
+    });
+  };
+
   const startReturn = (ret: Ret, photo: Shrunk) => setView({ name: 'photo', ret: { ...ret, photo } });
 
   const scanRef = useRef<() => void>(() => {});
@@ -393,6 +415,12 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     main = saving ? savingButton(T.lendButton) : { text: T.lendButton, active: ready, onClick: () => lend(v) };
   }
   if (view.name === 'lent') main = { text: T.done, onClick: goHome };
+  if (view.name === 'moment') {
+    const v = view;
+    const ready = !!v.form.photo && v.form.caption.trim() !== '' && v.form.consent;
+    main = saving ? savingButton(T.share) : { text: T.share, active: ready, onClick: () => postMoment(v) };
+  }
+  if (view.name === 'momentDone') main = { text: T.done, onClick: goHome };
   if (view.name === 'note' && view.again && tg.canScan()) main = { text: T.scanAgain, onClick: view.again };
   if ((view.name === 'unknown' || view.name === 'taken') && tg.canScan()) main = { text: T.scanAnother, onClick: scan };
   if (view.name === 'problem' && view.code && (view.kind === 'unreachable' || view.kind === 'server')) {
@@ -408,6 +436,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     back = () => setView({ name: 'find', q, mood: null });
   }
   if (view.name === 'spot') back = () => setView({ name: 'find', q: '', mood: null });
+  if (view.name === 'moment' && !saving) back = goHome;
   if (view.name === 'lend' && !saving) {
     const { copy, from } = view;
     back = () => setView({ name: 'copy', copy, from });
@@ -458,6 +487,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           canScan={tg.canScan()}
           onReturn={returnLoan}
           onOpenVideo={openVideo}
+          onMoment={(l) => openMoment(l.code, l.title)}
           onDashboard={role !== 'member' && api ? () => setView({ name: 'dashboard' }) : undefined}
         />
       )}
@@ -475,9 +505,19 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         />
       )}
       {view.name === 'spot' && <SpotScreen g={view.game} onOpenVideo={openVideo} />}
+      {view.name === 'spot' && api && (
+        <div class="pad moments-pad">
+          <MomentsStrip api={api} gameId={view.game.gameId} title={view.game.title} />
+        </div>
+      )}
       {view.name === 'dashboard' && api && <DashboardScreen api={api} userId={tg.launch.userId} onOpenVideo={openVideo} />}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} />}
       {view.name === 'copy' && <CopyScreen copy={view.copy} onOpenVideo={openVideo} />}
+      {view.name === 'copy' && api && (
+        <div class="pad moments-pad">
+          <MomentsStrip api={api} gameId={view.copy.gameId} title={view.copy.title} />
+        </div>
+      )}
       {view.name === 'copy' && role !== 'member' && view.copy.status === 'free' && (
         <div class="pad lend-link">
           <button type="button" class="btn2" onClick={() => view.name === 'copy' && setView({ name: 'lend', copy: view.copy, from: view.from, person: '', cg: '', error: '' })}>
@@ -523,6 +563,10 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           )}
         </div>
       )}
+      {view.name === 'moment' && (
+        <MomentPost title={view.title} form={view.form} onChange={(next) => setView((v) => (v.name === 'moment' ? { ...v, form: { ...v.form, ...next } } : v))} />
+      )}
+      {view.name === 'momentDone' && <Message icon="📸" title={T.momentThanksTitle} hint={T.momentThanksHint(view.title)} />}
       {view.name === 'lent' && <Message icon="🤝" title={T.lentTitle(view.person)} hint={T.lentHint} />}
       {view.name === 'welcome' && (
         <WelcomeScreen
@@ -532,7 +576,13 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           onChange={(next) => setForm((f) => ({ ...f, ...next }))}
         />
       )}
-      {view.name === 'borrowed' && <BorrowedScreen result={view.result} reminder={writeAccess === 'allowed'} onDone={goHome} onOpenVideo={openVideo} />}
+      {view.name === 'borrowed' && <BorrowedScreen
+          result={view.result}
+          reminder={writeAccess === 'allowed'}
+          onDone={goHome}
+          onOpenVideo={openVideo}
+          onMoment={() => view.name === 'borrowed' && openMoment(view.result.code, view.result.title)}
+        />}
       {view.name === 'taken' &&
         (view.message === MSG.missing ? (
           <Message icon="🧩" title={T.missing} hint={view.message} />

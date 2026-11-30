@@ -91,6 +91,11 @@ export class FakeSpreadsheet {
   getSheetByName(name: string): FakeSheet | null {
     return this.sheets.get(name) ?? null;
   }
+  insertSheet(name: string): FakeSheet {
+    const s = new FakeSheet(name, []);
+    this.sheets.set(name, s);
+    return s;
+  }
 }
 
 export interface FakeWorld {

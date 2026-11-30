@@ -2,7 +2,7 @@
 // 22:00 and "overdue" at 09:00 Singapore time. The bot token is read from Script Properties and never logged.
 import { QUEUED, compose, dueTonight, overdue, queued, sendMessageBody, type ReminderRow } from '../../shared/messages.ts';
 import { toReminderRow, type RawRow } from '../../shared/rows.ts';
-import { DELETED, healthFor, photosToDelete, yesterday } from '../../shared/housekeeping.ts';
+import { DELETED, healthFor, hiddenMomentPhotos, photosToDelete, yesterday } from '../../shared/housekeeping.ts';
 import { setting } from '../../shared/views.ts';
 import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
@@ -101,6 +101,15 @@ export function dailyHousekeeping(now = new Date()): string {
         console.warn(`photo ${a.attempt_id} already gone: ${err instanceof Error ? err.message : String(err)}`);
       }
       updateWhere(book, 'ReturnAttempts', 'attempt_id', a.attempt_id, { photo_file_id: DELETED });
+      deleted++;
+    }
+    for (const m of hiddenMomentPhotos(db)) {
+      try {
+        DriveApp.getFileById(m.photo_file_id).setTrashed(true);
+      } catch (err) {
+        console.warn(`moment photo ${m.moment_id} already gone: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      updateWhere(book, 'Moments', 'moment_id', m.moment_id, { photo_file_id: DELETED });
       deleted++;
     }
     const day = yesterday(now);

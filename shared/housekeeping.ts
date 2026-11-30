@@ -17,6 +17,11 @@ export function photosToDelete(db: ReadDb, now: Date): AttemptRow[] {
     .filter((a) => a.photo_file_id && a.photo_file_id !== DELETED && a.at !== '' && a.at.slice(0, 10) < cutoff && !waiting.has(a.loan_id));
 }
 
+/** Hidden moments keep no photo. */
+export function hiddenMomentPhotos(db: ReadDb): { moment_id: string; photo_file_id: string }[] {
+  return db.moments().filter((m) => m.status === 'hidden' && m.photo_file_id && m.photo_file_id !== DELETED);
+}
+
 export interface HealthRow {
   date: string;
   borrows: number;

@@ -575,6 +575,10 @@ button {
   font: 800 18px var(--ui);
   text-transform: uppercase;
 }
+.cg-in.cap-in {
+  text-transform: none;
+  font-weight: 700;
+}
 .cg-in::placeholder {
   text-transform: none;
   font-weight: 600;
@@ -2334,6 +2338,65 @@ section[id^='d-'] {
   font-size: 13px;
   font-weight: 800;
   line-height: 1.15;
+}
+.my-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.vplay.cam {
+  background: var(--yellow);
+  font-size: 15px;
+  padding: 0;
+}
+.moment-empty {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  border-radius: 18px;
+  background: var(--skeleton);
+  font-size: 56px;
+}
+.moments-pad {
+  padding-top: 0;
+}
+.mcard {
+  flex: 0 0 168px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mcard img,
+.mcard .noshot {
+  width: 168px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--skeleton);
+}
+.mcap {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.mby {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.mreview-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.mreview-ph img,
+.mreview-ph .noshot {
+  width: 96px;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 12px;
+  display: block;
 }
 .spot-pitch {
   font-size: 18px;

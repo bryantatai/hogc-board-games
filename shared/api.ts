@@ -111,6 +111,8 @@ export interface ReturnResult {
 export type { Dashboard } from './dashboard.ts';
 import type { Dashboard } from './dashboard.ts';
 export type { Browse, BrowseGame, MyLoan } from './browse.ts';
+export type { MomentView, PendingMoment } from './moments.ts';
+import type { MomentView } from './moments.ts';
 import type { Browse } from './browse.ts';
 
 export interface ActionMap {
@@ -119,6 +121,10 @@ export interface ActionMap {
   'loan.borrow': { payload: BorrowPayload; data: BorrowResult };
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   browse: { payload: Record<string, never>; data: Browse };
+  'moment.post': { payload: { code: string; caption: string; photo: string; consent: boolean }; data: { id: string; status: string } };
+  'moment.list': { payload: { gameId: string }; data: { moments: MomentView[] } };
+  'moment.photo': { payload: { id: string }; data: { base64: string } };
+  'crew.moment': { payload: { id: string; decision: 'approve' | 'hide' }; data: { id: string; status: string } };
   'crew.dashboard': { payload: Record<string, never>; data: Dashboard };
   'crew.status': {
     payload: { code: string; status: 'Active' | 'Inactive' | 'Missing'; reason: string };

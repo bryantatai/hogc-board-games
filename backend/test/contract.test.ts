@@ -29,7 +29,8 @@ function makeWorld(): FakeWorld {
   const copies = catalogue.copies.map((c) => (c.code === 'UNO-A' ? { ...c, status: 'Inactive' } : c));
   // Columns in a different order from SPEC §6: the backend must find them by header name.
   const shuffledCopyHeaders = [...TABS.Copies].reverse();
-  const tabs: Record<TabName, ReturnType<typeof tab>> = {
+  // No Moments tab: like the live Sheet before Moments, it is created on first use.
+  const tabs: Partial<Record<TabName, ReturnType<typeof tab>>> = {
     Games: tab(TABS.Games, catalogue.games as unknown as Row[]),
     Copies: tab(shuffledCopyHeaders, copies as unknown as Row[]),
     Members: tab(TABS.Members, [
@@ -582,6 +583,29 @@ describe('daily housekeeping (03:00)', () => {
     world.triggers = [{ handler: 'sendQueued', every: '1m' }];
     (app as unknown as Jobs).sendQueued();
     expect(world.triggers.map((t) => t.handler).sort()).toEqual(['dailyHousekeeping', 'remindDueTonight', 'remindOverdue', 'sendQueued']);
+  });
+});
+
+describe('moments (built Code.gs)', () => {
+  it('the Moments tab is created on first use; post → crew approve → listed; hidden photos are cleaned up', () => {
+    expect(world.book.getSheetByName('Moments')).toBeNull();
+    expect(write('moment.post', { code: 'JNS-A', caption: 'Lunge for the totem!', photo: PHOTO, consent: true }, { requestId: 'r-pppppppppppppppppppp' })).toEqual({
+      ok: true,
+      data: { id: 'M-pppppppppppppppppppp', status: 'pending' },
+    });
+    expect(world.book.getSheetByName('Moments')!.values[0]).toEqual([...TABS.Moments]);
+    expect(call('moment.list', { gameId: 'JNS' })).toEqual({ ok: true, data: { moments: [] } });
+    expect(call('crew.dashboard', {}, CREW)).toMatchObject({ data: { moments: [expect.objectContaining({ caption: 'Lunge for the totem!' })] } });
+    expect(write('crew.moment', { id: 'M-pppppppppppppppppppp', decision: 'approve' }, { userId: CREW, requestId: 'r-qqqqqqqqqqqqqqqqqqqq' })).toMatchObject({ ok: true });
+    expect(call('moment.list', { gameId: 'jns' }, OTHER)).toMatchObject({ data: { moments: [{ caption: 'Lunge for the totem!', by: 'J.H.' }] } });
+    expect(call('moment.photo', { id: 'M-pppppppppppppppppppp' }, OTHER)).toEqual({ ok: true, data: { base64: PHOTO } });
+    write('crew.moment', { id: 'M-pppppppppppppppppppp', decision: 'hide' }, { userId: CREW, requestId: 'r-rrrrrrrrrrrrrrrrrrrr' });
+    (app as unknown as { dailyHousekeeping(): string }).dailyHousekeeping();
+    expect(rowsOf('Moments')[0]).toMatchObject({ status: 'hidden', photo_file_id: 'deleted' });
+  });
+
+  it('members cannot post for a game they never had', () => {
+    expect(write('moment.post', { code: 'CDN-B', caption: 'x', photo: PHOTO, consent: true })).toMatchObject({ ok: false, code: 'forbidden' });
   });
 });
 

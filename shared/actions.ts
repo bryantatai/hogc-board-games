@@ -6,6 +6,7 @@ import { borrow, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
 import { approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
+import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
@@ -85,6 +86,30 @@ export const ACTIONS: ActionTable = {
     access: 'read',
     parse: () => ({}),
     run: ({ db, user, now }) => browseView(db, user.id, now),
+  },
+  'moment.post': {
+    access: 'write',
+    parse: (p) =>
+      isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && typeof p.caption === 'string' && p.caption.length <= 200 &&
+      typeof p.photo === 'string' && typeof p.consent === 'boolean'
+        ? { code: p.code, caption: p.caption, photo: p.photo, consent: p.consent }
+        : null,
+    run: ({ db, user, requestId, now }, payload) => unwrap(postMoment(db, user, requestId, payload, now)),
+  },
+  'moment.list': {
+    access: 'read',
+    parse: (p) => (isObject(p) && typeof p.gameId === 'string' && p.gameId.length <= 20 ? { gameId: p.gameId.toUpperCase() } : null),
+    run: ({ db }, { gameId }) => ({ moments: momentsFor(db, gameId) }),
+  },
+  'moment.photo': {
+    access: 'read',
+    parse: (p) => (isObject(p) && typeof p.id === 'string' && p.id.length <= 40 ? { id: p.id } : null),
+    run: ({ db, user }, { id }) => unwrap(momentPhoto(db, user, id)),
+  },
+  'crew.moment': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.id === 'string' && (p.decision === 'approve' || p.decision === 'hide') ? { id: p.id, decision: p.decision } : null),
+    run: ({ db, user, now }, { id, decision }) => unwrap(reviewMoment(db, user, id, decision, now)),
   },
   'crew.dashboard': {
     access: 'read',

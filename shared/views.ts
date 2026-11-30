@@ -3,6 +3,7 @@
 import type { CopyView, Role, SessionData, WriteAccess } from './api.ts';
 import { normaliseCode } from './codes.ts';
 import type { ReminderRow } from './messages.ts';
+import type { MomentRow } from './moments.ts';
 import type { AttemptRow, CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow, StatusEventRow } from './rows.ts';
 
 /** Read access to the tabs. The backend reads the Sheet; the mock API keeps arrays in memory. */
@@ -14,6 +15,7 @@ export interface ReadDb {
   crew(): CrewRow[];
   settings(): SettingRow[];
   attempts(): AttemptRow[];
+  moments(): MomentRow[];
 }
 
 /** Writes. Every write action runs inside withLock, which also makes the reads inside it fresh. */
@@ -33,6 +35,8 @@ export interface WriteDb extends ReadDb {
   addStatusEvent(row: StatusEventRow): void;
   /** Queues a Telegram message (a Reminders row with result "queued"); a job sends it. */
   queueMessage(row: ReminderRow): void;
+  addMoment(row: MomentRow): void;
+  updateMoment(id: string, patch: Partial<MomentRow>): void;
 }
 
 export interface Tables {
@@ -45,6 +49,7 @@ export interface Tables {
   attempts: AttemptRow[];
   statusEvents?: StatusEventRow[];
   reminders?: ReminderRow[];
+  moments?: MomentRow[];
 }
 
 /** A WriteDb over arrays in memory (mock API and tests). Writes change the arrays in place. */
@@ -67,6 +72,7 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
     crew: () => tables.crew,
     settings: () => tables.settings,
     attempts: () => tables.attempts,
+    moments: () => (t.moments ??= []),
     withLock: (fn) => fn(),
     addMember: (row) => void tables.members.push(row),
     addLoan: (row) => void tables.loans.push(row),
@@ -91,6 +97,11 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
       if (g) Object.assign(g, patch);
     },
     queueMessage: (row) => void (t.reminders ??= []).push(row),
+    addMoment: (row) => void (t.moments ??= []).push(row),
+    updateMoment(id, patch) {
+      const m = (t.moments ??= []).find((r) => r.moment_id === id);
+      if (m) Object.assign(m, patch);
+    },
   };
 }
 

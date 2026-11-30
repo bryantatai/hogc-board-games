@@ -20,6 +20,7 @@ export const TABS = {
   Crew: ['tg_id', 'name', 'role', 'active'],
   Settings: ['key', 'value'],
   Health: ['date', 'borrows', 'returns', 'flags', 'errors', 'median_scan_to_borrow_s'],
+  Moments: ['moment_id', 'game_id', 'code', 'tg_id', 'caption', 'photo_file_id', 'status', 'at', 'reviewed_by', 'reviewed_at', 'request_id'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type TabName = keyof typeof TABS;
@@ -263,6 +264,22 @@ export function toAttemptRow(r: RawRow): AttemptRow {
 
 export function toReminderRow(r: RawRow): { at: string; loan_id: string; kind: string; result: string } {
   return { at: cellText(r.at), loan_id: cellText(r.loan_id), kind: cellText(r.kind), result: cellText(r.result) };
+}
+
+export function toMomentRow(r: RawRow) {
+  return {
+    moment_id: cellText(r.moment_id),
+    game_id: cellText(r.game_id).toUpperCase(),
+    code: cellText(r.code).toUpperCase(),
+    tg_id: cellId(r.tg_id),
+    caption: cellText(r.caption),
+    photo_file_id: cellText(r.photo_file_id),
+    status: cellText(r.status).toLowerCase(),
+    at: cellText(r.at),
+    reviewed_by: cellId(r.reviewed_by),
+    reviewed_at: cellText(r.reviewed_at),
+    request_id: cellText(r.request_id),
+  };
 }
 
 export function toCrewRow(r: RawRow): CrewRow {

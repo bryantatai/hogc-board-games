@@ -159,11 +159,13 @@ export function BorrowedScreen({
   reminder,
   onDone,
   onOpenVideo,
+  onMoment,
 }: {
   result: BorrowResult;
   reminder: boolean;
   onDone: () => void;
   onOpenVideo: (url: string) => void;
+  onMoment: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -194,6 +196,12 @@ export function BorrowedScreen({
           </span>
         )}
         {result.howto && <VideoButton video={result.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
+        <button type="button" class="vbtn" onClick={onMoment}>
+          <span class="vplay cam" aria-hidden="true">
+            📸
+          </span>
+          {T.shareMoment}
+        </button>
       </div>
       <button type="button" class="btn white" onClick={onDone}>
         {T.done}

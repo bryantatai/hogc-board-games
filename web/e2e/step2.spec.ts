@@ -39,7 +39,7 @@ test.afterEach(() => {
 
 test('a returning member borrows in one tap', async ({ page }, info) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   await mainButton(page).click();
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
   await expect(page.getByText('End of day')).toBeVisible();
@@ -65,7 +65,7 @@ test('after borrowing, scanning that copy again opens Return', async ({ page }) 
 
 test('first time: welcome, CG, rules, agree, then borrow and allow reminders', async ({ page }, info) => {
   await page.goto('?mock=1&as=new&pm=0#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   await mainButton(page).click();
 
   await expect(page.getByRole('heading', { name: 'New player' })).toBeVisible();
@@ -110,7 +110,7 @@ test('Back on the welcome returns to the copy', async ({ page }) => {
   await mainButton(page).click();
   await expect(page.getByRole('heading', { name: 'New player' })).toBeVisible();
   await page.getByRole('button', { name: '‹ Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
 });
 
 test('someone else takes it first: "Just taken"', async ({ page }, info) => {
@@ -125,7 +125,7 @@ test('someone else takes it first: "Just taken"', async ({ page }, info) => {
 
 test('a slow save shows progress, then "Still saving…"', async ({ page }, info) => {
   await page.goto('?mock=1&delay=4500#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible({ timeout: 10000 });
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible({ timeout: 10000 });
   await mainButton(page).click();
   await expect(page.locator('#tgm-main.busy')).toBeVisible();
   await expect(mainButton(page)).toHaveText('Still saving…', { timeout: 5000 });
@@ -135,7 +135,7 @@ test('a slow save shows progress, then "Still saving…"', async ({ page }, info
 
 test('a copy opened from a sticker has Back, which goes home', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
-  await expect(page.getByRole('heading', { name: 'Codenames' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '‹ Back' }).click();
   await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
   await expect(page.getByRole('button', { name: '‹ Back' })).toBeHidden();

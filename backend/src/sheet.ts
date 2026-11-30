@@ -14,10 +14,19 @@ export function openBook(sheetId: string): GasSpreadsheet {
   return active;
 }
 
+/** Tabs added after the first deploy: created with their header row the first time they are needed. */
+const AUTO_TABS: readonly TabName[] = ['Moments'];
+
 function sheetOf(book: GasSpreadsheet, tab: TabName): GasSheet {
   const sheet = book.getSheetByName(tab);
-  if (!sheet) throw new SetupError(`The Sheet has no "${tab}" tab.`);
-  return sheet;
+  if (sheet) return sheet;
+  if (AUTO_TABS.includes(tab)) {
+    const created = book.insertSheet(tab);
+    const headers = [...TABS[tab]];
+    created.getRange(1, 1, 1, headers.length).setValues([headers]);
+    return created;
+  }
+  throw new SetupError(`The Sheet has no "${tab}" tab.`);
 }
 
 function headersOf(values: GasCell[][]): string[] {

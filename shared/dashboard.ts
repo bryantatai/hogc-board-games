@@ -1,5 +1,6 @@
 // Crew dashboard (crew and IC only; the action refuses members). Crew see first name + CG so they can follow up a
 // loan, and the expected weight on a flagged return so they can check it (SPEC §4: weights are crew-only).
+import { pendingMoments, type PendingMoment } from './moments.ts';
 import { toleranceFor } from './returns.ts';
 import type { LoanRow } from './rows.ts';
 import { sgtDate } from './time.ts';
@@ -94,6 +95,7 @@ export interface Dashboard {
   recent: DashEvent[];
   games: DashGame[];
   members: DashMember[];
+  moments: PendingMoment[];
 }
 
 /** Whole days from a to b, both "YYYY-MM-DD". */
@@ -225,5 +227,6 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
     recent,
     games: gameRows,
     members: memberRows,
+    moments: pendingMoments(db),
   };
 }
