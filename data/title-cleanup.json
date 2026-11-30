@@ -1,0 +1,413 @@
+{
+ "date": "2026-12-01",
+ "rows": [
+  {
+   "id": "AVL",
+   "title": "Avalon",
+   "hook_title": "Avalon: gameplay",
+   "howto_title": "How to play Avalon · 4 min"
+  },
+  {
+   "id": "CDN",
+   "title": "Codenames",
+   "hook_title": "Codenames: trailer",
+   "howto_title": "How to play Codenames · 3 min"
+  },
+  {
+   "id": "RMK",
+   "title": "Rummikub",
+   "hook_title": "Rummikub: trailer",
+   "howto_title": "How to play Rummikub"
+  },
+  {
+   "id": "JNS",
+   "title": "Jungle Speed",
+   "hook_title": "Jungle Speed: trailer",
+   "howto_title": "How to play Jungle Speed"
+  },
+  {
+   "id": "JNG",
+   "title": "Jenga",
+   "hook_title": "Jenga: trailer",
+   "howto_title": "How to play Jenga"
+  },
+  {
+   "id": "SCH",
+   "title": "Secret Hitler",
+   "hook_title": "Secret Hitler: trailer",
+   "howto_title": "How to play Secret Hitler · 4 min"
+  },
+  {
+   "id": "EXK",
+   "title": "Exploding Kittens",
+   "hook_title": "Exploding Kittens: trailer",
+   "howto_title": "How to play Exploding Kittens"
+  },
+  {
+   "id": "SPL",
+   "title": "Splendor",
+   "hook_title": "Splendor: trailer",
+   "howto_title": "How to play Splendor · 3 min"
+  },
+  {
+   "id": "MSM",
+   "title": "Moose Master",
+   "hook_title": "Moose Master: trailer",
+   "howto_title": "How to play Moose Master"
+  },
+  {
+   "id": "WNR",
+   "title": "We're Not Really Strangers",
+   "hook_title": "We're Not Really Strangers: trailer",
+   "howto_title": "How to play We're Not Really Strangers"
+  },
+  {
+   "id": "MND",
+   "title": "Monopoly Deal",
+   "hook_title": "",
+   "howto_title": "How to play Monopoly Deal · 3 min"
+  },
+  {
+   "id": "UGD",
+   "title": "Ugly Dolls",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "SBT",
+   "title": "Saboteur",
+   "hook_title": "",
+   "howto_title": "How to play Saboteur · 4 min"
+  },
+  {
+   "id": "SHG",
+   "title": "Sushi Go",
+   "hook_title": "",
+   "howto_title": "How to play Sushi Go · 5 min"
+  },
+  {
+   "id": "NFR",
+   "title": "No Filter (Red Box)",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "COP",
+   "title": "Coup",
+   "hook_title": "",
+   "howto_title": "How to play Coup"
+  },
+  {
+   "id": "SND",
+   "title": "The Singaporean Dream",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "UNO",
+   "title": "Uno",
+   "hook_title": "",
+   "howto_title": "How to play Uno · 3 min"
+  },
+  {
+   "id": "JRJ",
+   "title": "Jurassic Jumble",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "UNM",
+   "title": "Uno No Mercy",
+   "hook_title": "",
+   "howto_title": "How to play Uno No Mercy"
+  },
+  {
+   "id": "UNP",
+   "title": "Uno Party",
+   "hook_title": "",
+   "howto_title": "How to play Uno Party"
+  },
+  {
+   "id": "HLG",
+   "title": "Halli Galli",
+   "hook_title": "",
+   "howto_title": "How to play Halli Galli"
+  },
+  {
+   "id": "BNG",
+   "title": "Bang!",
+   "hook_title": "",
+   "howto_title": "How to play Bang!"
+  },
+  {
+   "id": "UNU",
+   "title": "Unstable Unicorns",
+   "hook_title": "",
+   "howto_title": "How to play Unstable Unicorns · 5 min"
+  },
+  {
+   "id": "MFT",
+   "title": "Muffin Time",
+   "hook_title": "",
+   "howto_title": "How to play Muffin Time"
+  },
+  {
+   "id": "UNF",
+   "title": "Uno Flip",
+   "hook_title": "",
+   "howto_title": "How to play Uno Flip · 3 min"
+  },
+  {
+   "id": "TTB",
+   "title": "Throw Throw Burrito",
+   "hook_title": "",
+   "howto_title": "How to play Throw Throw Burrito"
+  },
+  {
+   "id": "TTR",
+   "title": "Ticket to Ride",
+   "hook_title": "",
+   "howto_title": "How to play Ticket to Ride · 2 min"
+  },
+  {
+   "id": "PCT",
+   "title": "Pictureka",
+   "hook_title": "",
+   "howto_title": "How to play Pictureka"
+  },
+  {
+   "id": "UNS",
+   "title": "Uno Stacko",
+   "hook_title": "",
+   "howto_title": "How to play Uno Stacko · 4 min"
+  },
+  {
+   "id": "ULW",
+   "title": "Ultimate Werewolf",
+   "hook_title": "",
+   "howto_title": "How to play Ultimate Werewolf"
+  },
+  {
+   "id": "RST",
+   "title": "The Resistance",
+   "hook_title": "",
+   "howto_title": "How to play The Resistance"
+  },
+  {
+   "id": "PFP",
+   "title": "P for Pizza",
+   "hook_title": "",
+   "howto_title": "How to play P for Pizza"
+  },
+  {
+   "id": "GAM",
+   "title": "The Game",
+   "hook_title": "",
+   "howto_title": "How to play The Game"
+  },
+  {
+   "id": "KOT",
+   "title": "King of Tokyo",
+   "hook_title": "",
+   "howto_title": "How to play King of Tokyo · 3 min"
+  },
+  {
+   "id": "ATA",
+   "title": "Apples to Apples",
+   "hook_title": "",
+   "howto_title": "How to play Apples to Apples"
+  },
+  {
+   "id": "DCP",
+   "title": "Doctor Pills",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "TSR",
+   "title": "Tsuro",
+   "hook_title": "",
+   "howto_title": "How to play Tsuro · 1 min"
+  },
+  {
+   "id": "SCD",
+   "title": "Scrabble Deluxe",
+   "hook_title": "",
+   "howto_title": "How to play Scrabble Deluxe · 3 min"
+  },
+  {
+   "id": "T3P",
+   "title": "Team 3 (Pink)",
+   "hook_title": "",
+   "howto_title": "How to play Team 3 (Pink)"
+  },
+  {
+   "id": "SDN",
+   "title": "The Singaporean Dream: The New Normal",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "ANM",
+   "title": "Anomia",
+   "hook_title": "",
+   "howto_title": "How to play Anomia"
+  },
+  {
+   "id": "T3G",
+   "title": "Team 3 (Green)",
+   "hook_title": "",
+   "howto_title": "How to play Team 3 (Green)"
+  },
+  {
+   "id": "SGP",
+   "title": "Sushi Go Party",
+   "hook_title": "",
+   "howto_title": "How to play Sushi Go Party · 6 min"
+  },
+  {
+   "id": "WLP",
+   "title": "Walk the Plank",
+   "hook_title": "",
+   "howto_title": "How to play Walk the Plank"
+  },
+  {
+   "id": "CLD",
+   "title": "Cluedo",
+   "hook_title": "",
+   "howto_title": "How to play Cluedo · 3 min"
+  },
+  {
+   "id": "MSC",
+   "title": "Mascarade",
+   "hook_title": "",
+   "howto_title": "How to play Mascarade"
+  },
+  {
+   "id": "RMF",
+   "title": "Ramen Fury",
+   "hook_title": "",
+   "howto_title": "How to play Ramen Fury · 3 min"
+  },
+  {
+   "id": "KPK",
+   "title": "Kopi King",
+   "hook_title": "",
+   "howto_title": "How to play Kopi King"
+  },
+  {
+   "id": "CTD",
+   "title": "Citadels",
+   "hook_title": "",
+   "howto_title": "How to play Citadels"
+  },
+  {
+   "id": "TCG",
+   "title": "Taco Cat Goat Cheese Pizza",
+   "hook_title": "",
+   "howto_title": "How to play Taco Cat Goat Cheese Pizza · 2 min"
+  },
+  {
+   "id": "CHK",
+   "title": "Checkers",
+   "hook_title": "",
+   "howto_title": "How to play Checkers"
+  },
+  {
+   "id": "CN4",
+   "title": "Connect 4",
+   "hook_title": "",
+   "howto_title": "How to play Connect 4"
+  },
+  {
+   "id": "SCT",
+   "title": "Scout",
+   "hook_title": "",
+   "howto_title": "How to play Scout"
+  },
+  {
+   "id": "KNG",
+   "title": "Kingdomino",
+   "hook_title": "",
+   "howto_title": "How to play Kingdomino"
+  },
+  {
+   "id": "CTV",
+   "title": "Catventure",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "DCR",
+   "title": "Decrypto",
+   "hook_title": "",
+   "howto_title": "How to play Decrypto"
+  },
+  {
+   "id": "DRD",
+   "title": "Durian Dash",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "HLD",
+   "title": "Happy Little Dinosaurs",
+   "hook_title": "",
+   "howto_title": "How to play Happy Little Dinosaurs"
+  },
+  {
+   "id": "SKK",
+   "title": "Skull King",
+   "hook_title": "",
+   "howto_title": "How to play Skull King"
+  },
+  {
+   "id": "TIR",
+   "title": "Things in Rings",
+   "hook_title": "",
+   "howto_title": "How to play Things in Rings"
+  },
+  {
+   "id": "SCO",
+   "title": "Scrabble Original",
+   "hook_title": "",
+   "howto_title": "How to play Scrabble Original · 3 min"
+  },
+  {
+   "id": "DSA",
+   "title": "Deep Sea Adventure",
+   "hook_title": "",
+   "howto_title": "How to play Deep Sea Adventure"
+  },
+  {
+   "id": "HWW",
+   "title": "Hawker Wars",
+   "hook_title": "",
+   "howto_title": "How to play Hawker Wars"
+  },
+  {
+   "id": "INT",
+   "title": "Inca Treasure",
+   "hook_title": "",
+   "howto_title": "How to play Inca Treasure"
+  },
+  {
+   "id": "MNM",
+   "title": "Monster Misfits",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "NFW",
+   "title": "No Filter (White Box)",
+   "hook_title": "",
+   "howto_title": ""
+  },
+  {
+   "id": "SMT",
+   "title": "Smiley Tower",
+   "hook_title": "",
+   "howto_title": ""
+  }
+ ]
+}

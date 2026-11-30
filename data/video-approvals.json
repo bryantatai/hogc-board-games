@@ -1,0 +1,402 @@
+{
+ "checkedOn": "2026-12-01",
+ "method": "YouTube oEmbed: public, embeddable, title names the game (PO asked to tick without watching)",
+ "approve": [
+  {
+   "gameId": "AVL",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=zRQYLzWRuaw",
+   "title": "The Resistance: Avalon - Board Game Play"
+  },
+  {
+   "gameId": "AVL",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=MpZYDpIM2dQ",
+   "title": "How to Play The Resistance + Avalon | Roll For Crit"
+  },
+  {
+   "gameId": "CDN",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=UGKbLRuAOtE",
+   "title": "Codenames Trailer"
+  },
+  {
+   "gameId": "CDN",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=zQVHkl8oQEU",
+   "title": "How to Play Codenames in 3 Minutes - The Rules Girl"
+  },
+  {
+   "gameId": "RMK",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=0kvvmlYY-yw",
+   "title": "Rummikub Game Commercial"
+  },
+  {
+   "gameId": "RMK",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=nNlQNFrsWFg",
+   "title": "How to play RUMMIKUB (official rules, gameplay and instructions) | boardgamesTV"
+  },
+  {
+   "gameId": "JNS",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=KK_tLyGmLLQ",
+   "title": "Jungle Speed Commercial"
+  },
+  {
+   "gameId": "JNS",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=iO_lJEz3GGw",
+   "title": "How to Play Jungle Speed | Board Game Rules & Instructions"
+  },
+  {
+   "gameId": "JNG",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=s4qVbDI5kek",
+   "title": "'Jenga' & Raise the Fun Official Teaser - Hasbro Gaming"
+  },
+  {
+   "gameId": "JNG",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=u74iWNcNksc",
+   "title": "How to Play Jenga (ALL Official Rules)"
+  },
+  {
+   "gameId": "SCH",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=BP9d6JUKiy8",
+   "title": "Secret Hitler Game"
+  },
+  {
+   "gameId": "SCH",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=mbGXIDYdtas",
+   "title": "How to Play Secret Hitler in 4 Minutes - The Rules Girl"
+  },
+  {
+   "gameId": "EXK",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=OtREUajBwIQ",
+   "title": "Exploding Kittens - A new card game on Kickstarter"
+  },
+  {
+   "gameId": "EXK",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=MRTxkBDO-fM",
+   "title": "How to Play Exploding Kittens! @ExplodingKittensInc"
+  },
+  {
+   "gameId": "SPL",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=_YFeGfFF-sY",
+   "title": "Splendor - Trailer"
+  },
+  {
+   "gameId": "SPL",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=2A0CQ0xsrv0",
+   "title": "How to Play Splendor in 3 Minutes - The Rules Girl"
+  },
+  {
+   "gameId": "MSM",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=CTF5jAuuP0s",
+   "title": "Follow The Rules or Else... | Board AF: Moose Master"
+  },
+  {
+   "gameId": "MSM",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=I1Sn3MpgtWE",
+   "title": "How To Play Moose Master"
+  },
+  {
+   "gameId": "WNR",
+   "which": "hook",
+   "url": "https://www.youtube.com/watch?v=TUNLssmbwTU",
+   "title": "We're Not Really Strangers Game | Couple Videos | Card Game"
+  },
+  {
+   "gameId": "WNR",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=p7o-6tTrazE",
+   "title": "How to Play We’re Not Really Strangers"
+  },
+  {
+   "gameId": "MND",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=DAw_EhrbQK0",
+   "title": "How To Play Monopoly Deal in 3 Minutes (Monopoly + Card Game)"
+  },
+  {
+   "gameId": "SBT",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=G6avDieg_2Q",
+   "title": "How To Play Saboteur Card Game in 4 Minutes"
+  },
+  {
+   "gameId": "SHG",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=o0jdqucqqfQ",
+   "title": "How to Play Sushi Go! Complete Game Rules in 5 Minutes"
+  },
+  {
+   "gameId": "COP",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=a8bY3zI9FL4",
+   "title": "How to Play Coup"
+  },
+  {
+   "gameId": "UNO",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=jWbpCIgTYhU",
+   "title": "How to Play UNO in 3 Minutes (UNO Card Game Rules)"
+  },
+  {
+   "gameId": "UNM",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=wPmthcFuDC8",
+   "title": "UNO: NO MERCY - How To Play"
+  },
+  {
+   "gameId": "UNP",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=rYl1Y5rjap0",
+   "title": "How to play UNO PARTY (official rules, instructions and gameplay) | boardgamesTV x Mattel Games"
+  },
+  {
+   "gameId": "HLG",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=KodvuKZiLHM",
+   "title": "Aprenda a Jogar - Halli Galli"
+  },
+  {
+   "gameId": "BNG",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=dcanu6cwfxc",
+   "title": "How to play BANG!"
+  },
+  {
+   "gameId": "UNU",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=YqzqUwDml0c",
+   "title": "5 Minute Tutorial - Unstable Unicorns"
+  },
+  {
+   "gameId": "MFT",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=u4rwJb0QR4g",
+   "title": "How to play: Muffin Time — The Utterly Unpredictable Card Game"
+  },
+  {
+   "gameId": "UNF",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=CVu1BWaheLw",
+   "title": "How To Play UNO Flip In Under 3 Minutes! | UNO Flip Card Meanings"
+  },
+  {
+   "gameId": "TTB",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=L0o4P3nuMjU",
+   "title": "How to play Throw Throw Burrito"
+  },
+  {
+   "gameId": "TTR",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=fMttd9JwZ7c",
+   "title": "2-Minute Guide to Playing TICKET to RIDE"
+  },
+  {
+   "gameId": "PCT",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=X2knVpy3K4M",
+   "title": "How to Play Pictureka! The Fun, Easy Way"
+  },
+  {
+   "gameId": "UNS",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=BNdDB--ldIU",
+   "title": "How to Play Uno Stacko in 4 minutes (Jenga + Uno)"
+  },
+  {
+   "gameId": "ULW",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=VDRSUgcKuf8",
+   "title": "How to Play & Moderate Ultimate Werewolf (Rules School) with the Game Boy Geek"
+  },
+  {
+   "gameId": "RST",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=MpZYDpIM2dQ",
+   "title": "How to Play The Resistance + Avalon | Roll For Crit"
+  },
+  {
+   "gameId": "PFP",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=Khw3LxWxe4w",
+   "title": "How to Play P For Pizza | Board Game Rules & Instructions"
+  },
+  {
+   "gameId": "GAM",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=twRdIxdBH4g",
+   "title": "How to play THE GAME"
+  },
+  {
+   "gameId": "KOT",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=RWYGlPf6IzE",
+   "title": "How to Play King of Tokyo in 3 Minutes - The Rules Girl"
+  },
+  {
+   "gameId": "TSR",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=MGvY3jsLN1I",
+   "title": "How to Play Tsuro in 1 Minute - The Rules Girl"
+  },
+  {
+   "gameId": "SCD",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=S8PZdXYBapI",
+   "title": "How to Play Scrabble in 3 Minutes (Scrabble Boardgame Rules)"
+  },
+  {
+   "gameId": "T3P",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=v2gCtOgYvts",
+   "title": "Team3, Review: Rules Overview & Impression (In English, #boardgame #Review #Team3 #coop)"
+  },
+  {
+   "gameId": "ANM",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=p8MuXaAT5Rs",
+   "title": "How to play: Anomia"
+  },
+  {
+   "gameId": "T3G",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=v2gCtOgYvts",
+   "title": "Team3, Review: Rules Overview & Impression (In English, #boardgame #Review #Team3 #coop)"
+  },
+  {
+   "gameId": "SGP",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=FnnT4nlAPuM",
+   "title": "How to Play Sushi Go Party! Complete Game Rules in 6 Minutes + Every Card Type"
+  },
+  {
+   "gameId": "WLP",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=go2cJ1wKgkE",
+   "title": "Walk the Plank e Piratas ao Mar - Como Jogar"
+  },
+  {
+   "gameId": "CLD",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=cIj6TTnFoVA",
+   "title": "How to Play Clue Suspect Card Game in 3 minutes (Cluedo Suspect Card Game)"
+  },
+  {
+   "gameId": "MSC",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=jArxmY5Ya6U",
+   "title": "MASCARADE | Bluff your friends!"
+  },
+  {
+   "gameId": "RMF",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=qFLoyPg0rY4",
+   "title": "Ramen Fury Under 3 Minutes"
+  },
+  {
+   "gameId": "KPK",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=62T8HEKag3M",
+   "title": "Play!TV How to Play: Kopi King"
+  },
+  {
+   "gameId": "CTD",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=_jNNYfxSgw0",
+   "title": "How to play Citadels - Games Explained"
+  },
+  {
+   "gameId": "TCG",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=PX4ADNFZVqI",
+   "title": "Taco Cat Goat Cheese Pizza - How to Play In Under 2 Minutes!"
+  },
+  {
+   "gameId": "CHK",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=GnHQJ-PSBB0",
+   "title": "How to play Checkers"
+  },
+  {
+   "gameId": "CN4",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=7q3eEXEGsCE",
+   "title": "How to play Connect 4  | rules of Connect 4"
+  },
+  {
+   "gameId": "SCT",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=BjArzfadbsY",
+   "title": "SCOUT PV (EN)"
+  },
+  {
+   "gameId": "KNG",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=smbwBPmP4Ms",
+   "title": "Kingdomino - How To Play"
+  },
+  {
+   "gameId": "DCR",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=2DBg7Z2-pQ4",
+   "title": "Decrypto - How To Play"
+  },
+  {
+   "gameId": "HLD",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=wffczBBvbOo",
+   "title": "How to Play: Happy Little Dinosaurs"
+  },
+  {
+   "gameId": "SKK",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=xlFHfCqY-5Y",
+   "title": "How to Play Skull King from Grandpa Beck's Games"
+  },
+  {
+   "gameId": "TIR",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=c6t6Pgo2_Lk",
+   "title": "Things in Rings | How to Play"
+  },
+  {
+   "gameId": "SCO",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=S8PZdXYBapI",
+   "title": "How to Play Scrabble in 3 Minutes (Scrabble Boardgame Rules)"
+  },
+  {
+   "gameId": "DSA",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=Acu4_CR_hpc",
+   "title": "How to Play Deep Sea Adventure | Concise Board Game Rules & Instructions"
+  },
+  {
+   "gameId": "HWW",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=8RdeEDfdkNc",
+   "title": "How to Play Hawker Wars- Easy rules and tips"
+  },
+  {
+   "gameId": "INT",
+   "which": "howto",
+   "url": "https://www.youtube.com/watch?v=ru9kmfY2UJE",
+   "title": "How to play Incan Gold"
+  }
+ ]
+}

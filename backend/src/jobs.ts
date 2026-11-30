@@ -8,6 +8,7 @@ import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
 import { readPhoto, savePhoto } from './photos.ts';
 import { appendRows, openBook, readTable, updateWhere, withScriptLock } from './sheet.ts';
+import { runMigrations } from './migrations.ts';
 import { tidyIfNeeded } from './tidy.ts';
 
 /** Bot API errors are short JSON; keep only the description, never the URL (it contains the token). */
@@ -26,6 +27,7 @@ export function sendQueued(now = new Date()): number {
   if (!cfg.botToken) return 0;
   ensureTriggers();
   tidyIfNeeded();
+  runMigrations();
   const book = openBook(cfg.sheetId);
   return withScriptLock(() => {
     const sheet = book.getSheetByName('Reminders');

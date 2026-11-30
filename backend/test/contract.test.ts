@@ -755,6 +755,27 @@ describe('bug sweep fixes (server)', () => {
   });
 });
 
+describe('one-off migrations', () => {
+  it('ticks the checked videos once, only where the Sheet still has the same link', () => {
+    const games = world.book.getSheetByName('Games')!;
+    const h = games.values[0] as string[];
+    const row = (id: string) => games.values.find((r) => r[h.indexOf('game_id')] === id)!;
+    // Crew changed Codenames' how-to link: it must not be ticked.
+    row('CDN')[h.indexOf('howto_url')] = 'https://www.youtube.com/watch?v=somethingElse1';
+    (app as unknown as { sendQueued(): number }).sendQueued();
+    expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
+    expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
+    expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01');
+    expect(row('CDN')[h.indexOf('howto_title')]).toBe('How to play Codenames · 3 min');
+    expect(row('AVL')[h.indexOf('hook_title')]).toBe('Avalon: gameplay');
+    expect(call('copy.get', { code: 'AVL-B' })).toMatchObject({ data: { hook: { url: expect.stringContaining('youtube') } } });
+    row('AVL')[h.indexOf('howto_ok')] = false;
+    (app as unknown as { sendQueued(): number }).sendQueued();
+    expect(row('AVL')[h.indexOf('howto_ok')]).toBe(false);
+  });
+});
+
 describe('authorize (run once from the editor)', () => {
   it('is a top-level function that checks the Sheet and creates the photo folder', () => {
     expect(code).toMatch(/^function authorize\(e\) \{ return __app\.authorize\(e\); \}$/m);
