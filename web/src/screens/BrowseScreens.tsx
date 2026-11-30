@@ -169,8 +169,72 @@ function GameCard({ g, onOpen }: { g: BrowseGame; onOpen: (g: BrowseGame) => voi
   );
 }
 
+/** "5-10" → 10, "3+" → 99, "2" → 2, unknown → 0. */
+export function maxPlayers(players: string): number {
+  const p = players.replace(/\(.*?\)/g, '').trim();
+  if (/\d+\s*\+/.test(p)) return 99;
+  const nums = p.match(/\d+/g)?.map(Number) ?? [];
+  return nums.length ? Math.max(...nums) : 0;
+}
+
+/** "10-30" → 10, "15" → 15, unknown → Infinity. */
+export function minMinutes(minutes: string): number {
+  const nums = minutes.match(/\d+/g)?.map(Number) ?? [];
+  return nums.length ? Math.min(...nums) : Infinity;
+}
+
+function FeatureCard({ g, badge, onOpen }: { g: BrowseGame; badge: string; onOpen: (g: BrowseGame) => void }) {
+  const players = playersText(g.players);
+  const minutes = minutesText(g.minutes);
+  const mood = MOODS[g.mood];
+  return (
+    <li class={`feat m-${g.mood || 'none'}`}>
+      <button type="button" class="feat-b" onClick={() => onOpen(g)} aria-label={`${g.title}. ${g.pitch}`}>
+        <span class="feat-badge">{badge}</span>
+        <span class="feat-cv">
+          <Cover title={g.title} gameId={g.gameId} />
+        </span>
+        <span class="feat-t">{g.title}</span>
+        {g.pitch && <span class="feat-p">{g.pitch}</span>}
+        <span class="feat-meta">
+          {players && <span>👥 {players}</span>}
+          {minutes && <span>⏱ {minutes}</span>}
+          {mood && (
+            <span>
+              {mood.emoji} {mood.label}
+            </span>
+          )}
+        </span>
+        <Availability g={g} />
+      </button>
+    </li>
+  );
+}
+
+function Shelf({ title, games, onOpen }: { title: string; games: BrowseGame[]; onOpen: (g: BrowseGame) => void }) {
+  if (games.length === 0) return null;
+  return (
+    <section class="shelfrow" aria-label={title}>
+      <h2 class="row-h">{title}</h2>
+      <ul class="hscroll">
+        {games.map((g) => (
+          <li key={g.gameId}>
+            <button type="button" class="mini" onClick={() => onOpen(g)} aria-label={`${g.title}, ${g.free > 0 ? T.available(g.free, g.total) : T.out}`}>
+              <Cover title={g.title} gameId={g.gameId} />
+              <span class={`mini-dot${g.free > 0 ? ' in' : ''}`} aria-hidden="true" />
+              <span class="mini-t">{g.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function FindScreen({
   games,
+  featured,
+  crewPicks,
   loading,
   q,
   mood,
@@ -179,6 +243,8 @@ export function FindScreen({
   onOpen,
 }: {
   games: BrowseGame[];
+  featured: string[];
+  crewPicks: boolean;
   loading: boolean;
   q: string;
   mood: string | null;
@@ -190,6 +256,10 @@ export function FindScreen({
   const shown = games.filter((g) => (!mood || g.mood === mood) && (!needle || g.title.toLowerCase().includes(needle)));
   const count = (m: string) => games.filter((g) => g.mood === m).length;
   const picked = mood ? MOODS[mood] : null;
+  const browsing = !mood && !needle;
+  const feats = featured.map((id) => games.find((g) => g.gameId === id)).filter((g): g is BrowseGame => !!g);
+  const quick = games.filter((g) => minMinutes(g.minutes) <= 15).slice(0, 10);
+  const big = games.filter((g) => maxPlayers(g.players) >= 6).slice(0, 10);
   return (
     <div class="find" data-screen="find">
       <div class="find-bar">
@@ -206,7 +276,24 @@ export function FindScreen({
         </label>
       </div>
       <div class="pad">
-        {!mood && !needle && (
+        {browsing && feats.length > 0 && (
+          <section aria-label={T.featured}>
+            <h2 class="row-h feat-h">
+              ✨ {T.featured} <span class="pop">{T.swipeHint} →</span>
+            </h2>
+            <ul class="feats">
+              {feats.map((g) => (
+                <FeatureCard
+                  key={g.gameId}
+                  g={g}
+                  badge={crewPicks ? `⭐ ${T.crewPick}` : `🔥 ${T.mostBorrowed(games.indexOf(g) + 1)}`}
+                  onOpen={onOpen}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+        {browsing && (
           <ul class="moods" aria-label={T.moods}>
             {MOOD_ORDER.map((m) => (
               <li key={m}>
@@ -221,15 +308,15 @@ export function FindScreen({
             ))}
           </ul>
         )}
+        {browsing && <Shelf title={`⚡ ${T.quickGames}`} games={quick} onOpen={onOpen} />}
+        {browsing && <Shelf title={`👥 ${T.bigGroups}`} games={big} onOpen={onOpen} />}
         <div class="find-head">
           {picked ? (
             <h2 class="h-anton">
               <span aria-hidden="true">{picked.emoji}</span> {picked.label} <span class="cnt">{shown.length}</span>
             </h2>
           ) : (
-            <h2 class="find-count">
-              🎲 {needle ? T.results(shown.length) : T.allGames(games.length)}
-            </h2>
+            <h2 class="find-count">🎲 {needle ? T.results(shown.length) : T.allGames(games.length)}</h2>
           )}
           <span class="pop">🔥 {T.popularFirst}</span>
         </div>
@@ -271,6 +358,7 @@ export function SpotScreen({ g, onOpenVideo }: { g: BrowseGame; onOpenVideo: (ur
           </span>
         </div>
       </div>
+      {g.pitch && <p class="spot-pitch">“{g.pitch}”</p>}
       <section class="shelfcard" aria-label={T.whereIsIt}>
         <span class="sc-pin">
           <Icon.pin />

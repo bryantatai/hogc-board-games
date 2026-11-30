@@ -464,6 +464,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       {view.name === 'find' && (
         <FindScreen
           games={browse?.games ?? []}
+          featured={browse?.featured ?? []}
+          crewPicks={browse?.crewPicks ?? false}
           loading={browseLoading}
           q={view.q}
           mood={view.mood}

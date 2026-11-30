@@ -3,7 +3,7 @@
 import { daysBetween } from './dashboard.ts';
 import type { GameRow } from './rows.ts';
 import { sgtDate } from './time.ts';
-import { isAwaitingCrew, isOpenLoan, videosOf, type ReadDb } from './views.ts';
+import { isAwaitingCrew, isOpenLoan, setting, videosOf, type ReadDb } from './views.ts';
 
 export interface BrowseGame {
   gameId: string;
@@ -16,6 +16,8 @@ export interface BrowseGame {
   total: number;
   /** Where to find a free copy (or any copy when none is free). */
   shelf: string;
+  /** The one-line hook (the catalogue pitch); "" when there is none. */
+  pitch: string;
   hook?: { url: string; title: string };
   howto?: { url: string; title: string };
 }
@@ -34,6 +36,18 @@ export interface MyLoan {
 export interface Browse {
   games: BrowseGame[];
   mine: MyLoan[];
+  /** Game ids for the Featured carousel: Settings "featured" (crew picks), else the most borrowed. */
+  featured: string[];
+  /** true when the featured list came from crew picks. */
+  crewPicks: boolean;
+}
+
+export const FEATURED_DEFAULT = 4;
+
+/** Catalogue notes like "(Game not identified …)" are not hooks. */
+export function pitchOf(pitch: string): string {
+  const p = pitch.trim();
+  return p.startsWith('(') ? '' : p;
 }
 
 export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
@@ -58,6 +72,7 @@ export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
         free: free.length,
         total: mine.length,
         shelf: (free[0] ?? mine[0])!.shelf,
+        pitch: pitchOf(g.pitch),
         ...videosOf(g),
       };
     })
@@ -82,7 +97,13 @@ export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
     })
     .sort((a, b) => b.overdueDays - a.overdueDays || a.title.localeCompare(b.title));
 
-  return { games, mine };
+  const ids = new Set(games.map((g) => g.gameId));
+  const picks = setting(db, 'featured')
+    .split(/[\s,]+/)
+    .map((s) => s.trim().toUpperCase())
+    .filter((s) => ids.has(s));
+  const featured = picks.length > 0 ? picks : games.filter((g) => g.pitch).slice(0, FEATURED_DEFAULT).map((g) => g.gameId);
+  return { games, mine, featured, crewPicks: picks.length > 0 };
 }
 
 function pickHowto(game: GameRow | undefined): { howto?: { url: string; title: string } } {

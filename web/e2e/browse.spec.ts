@@ -262,3 +262,17 @@ test('offline: a banner says so, and goes away when back online', async ({ page,
   await context.setOffline(false);
   await expect(page.getByText("You're offline.", { exact: false })).toBeHidden();
 });
+
+test('Find: Featured carousel with hooks, quick-pick rows, then moods and all games', async ({ page }, info) => {
+  await page.goto('?mock=1');
+  await page.getByRole('button', { name: 'Find' }).click();
+  const featured = page.getByRole('region', { name: 'Featured' });
+  await expect(featured.getByRole('button').first()).toContainText('most borrowed');
+  await expect(featured.getByText(/Loyal knights go on quests/)).toBeVisible();
+  await expect(page.getByRole('region', { name: /Under 15 minutes/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: /Big groups/ })).toBeVisible();
+  await shot(page, 'find-featured', info);
+  await featured.getByRole('button').first().click();
+  await expect(page.getByText(/“Loyal knights go on quests/)).toBeVisible();
+  await shot(page, 'spot-hook', info);
+});
