@@ -318,3 +318,16 @@ test("home: Scan a sticker to borrow shows at once while My games is still loadi
   await expect(page.getByText("Checking your games…")).toBeVisible();
   await expect(page.getByText("Checking your games…")).toBeHidden({ timeout: 6000 });
 });
+
+test("covers: the publisher cover fades in over the generated one; a broken link keeps the generated cover", async ({ page }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  await page.route("https://cdn.prod.website-files.com/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: png }));
+  await page.route("https://www.secrethitler.com/**", (r) => r.fulfill({ status: 404, body: "" }));
+  await page.goto("?mock=1#tgWebAppStartParam=c_CDN-B");
+  const hero = page.locator(".g-hero .cv");
+  await expect(hero.locator("img.cv-img.on")).toHaveAttribute("loading", "lazy");
+  await expect(hero.getByRole("img", { name: "Codenames box" })).toBeAttached();
+  await page.goto("?mock=1&x=2#tgWebAppStartParam=c_SCH-A");
+  await expect(page.locator(".g-hero .cv svg")).toBeVisible();
+  await expect(page.locator(".g-hero .cv img.cv-img.on")).toHaveCount(0);
+});

@@ -162,6 +162,23 @@ a:focus-visible {
   width: 100%;
   height: 100%;
 }
+.cv {
+  position: relative;
+}
+/* The picture sits on the generated cover and fades in once loaded (white behind transparent PNG boxes). */
+.cv-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.cv-img.on {
+  opacity: 1;
+}
 .cv-big {
   width: 184px;
   aspect-ratio: 3 / 4;

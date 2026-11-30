@@ -25,7 +25,10 @@ test.beforeEach(async ({ page }) => {
   outside = [];
   // No real network: Telegram's script is stubbed (the mock stands in for Telegram) and anything else is recorded.
   await page.route('https://telegram.org/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
+  // Publisher cover images may come from outside (CSP img-src https:); tests block them, so the generated cover shows.
+  await page.route((url) => url.protocol === 'https:' && url.hostname !== 'telegram.org', (route) => (route.request().resourceType() === 'image' ? route.abort() : route.continue()));
   page.on('request', (req) => {
+    if (req.resourceType() === 'image') return;
     const url = req.url();
     if (!url.startsWith(ORIGIN) && !url.startsWith('https://telegram.org/js/telegram-web-app.js') && !url.startsWith('data:')) {
       outside.push(url);

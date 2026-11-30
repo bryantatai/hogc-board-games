@@ -99,6 +99,15 @@ export const ACTIONS: ActionTable = {
     parse: () => ({}),
     run: ({ db, user, now }) => browseView(db, user.id, now),
   },
+  'game.photo': {
+    access: 'read',
+    parse: (p) => (isObject(p) && typeof p.gameId === 'string' && p.gameId.length <= 20 ? { gameId: p.gameId.toUpperCase() } : null),
+    run: ({ db }, { gameId }) => {
+      const g = db.games().find((x) => x.game_id === gameId && x.active);
+      if (!g || !g.box_photo_file_id) throw new ActionError('not_found', 'No box photo.');
+      return { base64: db.readPhoto(g.box_photo_file_id) };
+    },
+  },
   'moment.post': {
     access: 'write',
     parse: (p) =>

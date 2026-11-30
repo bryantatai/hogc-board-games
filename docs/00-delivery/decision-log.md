@@ -11,6 +11,7 @@
 | PO-07 | 27 Nov 2026 | Loan length | Back by end of day; Telegram reminder at 22:00; nudge next morning | No | Due, reminders |
 | PO-08 | 29 Nov 2026 | Videos | Two per game: a hook before borrowing, a simple how-to after; members see a video only after crew approve it | No | Videos |
 | PO-09 | 29 Nov 2026 | Pictures | Crew photograph their own boxes; no publisher art in the app | No (lead recommendation, user asked for real pictures) | Covers |
+| PO-09b | 1 Dec 2026 | Pictures | Show publisher covers by URL (cover_url), lazy; crew box photo first; generated cover as fallback; CSP img-src https:. Images are never downloaded or committed | Yes (PO) | Covers |
 | PO-10 | 29 Nov 2026 | Go live without IT | Telegram Mini App; GitHub Pages + Google Apps Script + Google Sheet; $0 | No | Architecture |
 | PO-11 | 29 Nov 2026 | Bot | @hogc_boardgames_bot, created by the user; token never shared | No | Bot |
 | PO-12 | 29 Nov 2026 | Repo | New repo `hogc-board-games` | No | Repo |

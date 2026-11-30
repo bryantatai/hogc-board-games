@@ -1,12 +1,13 @@
 // The whole app as a few screens in a state variable (no URL routing, so Telegram's launch data in the address
 // is never disturbed).
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
 import { MSG, cleanCg } from '../../shared/borrow.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
 import { makeRequestId, trackPhases, type Api, type ApiResult } from './api.ts';
 import { readCachedBrowse, writeCachedBrowse } from './browse-cache.ts';
 import { Message, Shell } from './components/Shell.tsx';
+import { CoverContext } from './components/Cover.tsx';
 import { T } from './copy.ts';
 import { useBackButton, useMainButton } from './hooks.ts';
 import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/BorrowScreens.tsx';
@@ -486,7 +487,13 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   }
   useBackButton(tg, back);
 
+  const coverSources = useMemo(
+    () => ({ api, boxPhotos: new Set((browse?.games ?? []).filter((g) => g.boxPhoto).map((g) => g.gameId)) }),
+    [api, browse],
+  );
+
   return (
+    <CoverContext.Provider value={coverSources}>
     <Shell
       crew={role !== 'member'}
       band={view.name !== 'home' && view.name !== 'find'}
@@ -645,5 +652,6 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       {view.name === 'unknown' && <UnknownScreen shown={view.shown} />}
       {view.name === 'problem' && <ProblemScreen kind={view.kind} message={view.message} />}
     </Shell>
+    </CoverContext.Provider>
   );
 }

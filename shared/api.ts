@@ -129,6 +129,7 @@ export interface ActionMap {
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   browse: { payload: Record<string, never>; data: Browse };
   boot: { payload: { code?: string }; data: BootData };
+  'game.photo': { payload: { gameId: string }; data: { base64: string } };
   'moment.post': { payload: { code: string; caption: string; photo: string; consent: boolean }; data: { id: string; status: string } };
   'moment.list': { payload: { gameId: string }; data: { moments: MomentView[] } };
   'moment.photo': { payload: { id: string }; data: { base64: string } };

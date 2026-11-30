@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { buildCatalogue } from '../shared/catalogue.ts';
 import { stickerPageHtml } from '../scripts/sticker-pages.ts';
 import { SAMPLE_WEIGHTS, weightsPlugin } from '../scripts/weights-file.ts';
+import { coversPlugin } from '../scripts/covers-file.ts';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -48,7 +49,8 @@ function contentSecurityPolicy(): Plugin {
     "default-src 'self'",
     "script-src 'self' https://telegram.org",
     "connect-src 'self' https://script.google.com https://script.googleusercontent.com",
-    "img-src 'self' data: blob:",
+    // https: for publisher cover images (PO, 1 Dec 2026); scripts and API calls stay locked down.
+    "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "base-uri 'none'",
@@ -81,5 +83,5 @@ export default defineConfig({
     fs: { allow: [repoRoot] },
   },
   // weightsPlugin feeds the dev-only mock API (private/weights.csv if present, else the sample).
-  plugins: [stickerPages(), contentSecurityPolicy(), weightsPlugin(), apiUrlMeta()],
+  plugins: [stickerPages(), contentSecurityPolicy(), weightsPlugin(), apiUrlMeta(), coversPlugin()],
 });

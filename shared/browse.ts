@@ -18,6 +18,8 @@ export interface BrowseGame {
   shelf: string;
   /** The one-line hook (the catalogue pitch); "" when there is none. */
   pitch: string;
+  /** Crew took a box photo (shown instead of the publisher cover). */
+  boxPhoto: boolean;
   hook?: { url: string; title: string };
   howto?: { url: string; title: string };
 }
@@ -73,6 +75,7 @@ export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
         total: mine.length,
         shelf: (free[0] ?? mine[0])!.shelf,
         pitch: pitchOf(g.pitch),
+        boxPhoto: g.box_photo_file_id !== '',
         ...videosOf(g),
       };
     })

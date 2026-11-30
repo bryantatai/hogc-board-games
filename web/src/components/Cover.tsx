@@ -1,5 +1,60 @@
-// Generated title cover, ported from genCover in the member prototype (private/design/, local only): a brand colour, a thin frame and
-// the title in Anton. No publisher art and no outside images (decision PO-09).
+// A game's cover, best first: the crew's box photo (through the API) → the publisher cover from data/games.csv
+// (cover_url, lazy) → the generated title cover (brand colour, thin frame, title in Anton; ported from the prototype).
+// The generated cover is always drawn underneath, so a slow or broken picture never leaves a blank box.
+import { createContext } from 'preact';
+import { useContext, useEffect, useState } from 'preact/hooks';
+import { covers } from 'virtual:hogc-covers';
+import type { Api } from '../api.ts';
+
+export interface CoverSources {
+  api: Api | null;
+  /** game_ids with a crew box photo. */
+  boxPhotos: ReadonlySet<string>;
+}
+
+export const CoverContext = createContext<CoverSources>({ api: null, boxPhotos: new Set() });
+
+const boxCache = new Map<string, Promise<string | null>>();
+
+function boxPhoto(api: Api, gameId: string): Promise<string | null> {
+  let p = boxCache.get(gameId);
+  if (!p) {
+    p = api.call('game.photo', { gameId }).then((r) => (r.kind === 'ok' ? `data:image/jpeg;base64,${r.data.base64}` : null));
+    boxCache.set(gameId, p);
+  }
+  return p;
+}
+
+/** The picture over the generated cover: box photo first, then the publisher cover; nothing if both fail. */
+function Picture({ gameId }: { gameId: string }) {
+  const { api, boxPhotos } = useContext(CoverContext);
+  const hasBox = !!api && boxPhotos.has(gameId);
+  const [box, setBox] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (!hasBox || !api) return;
+    let live = true;
+    void boxPhoto(api, gameId).then((src) => live && setBox(src));
+    return () => {
+      live = false;
+    };
+  }, [api, gameId, hasBox]);
+  const src = box ?? (failed ? undefined : covers[gameId]);
+  if (!src) return null;
+  return (
+    <img
+      class={`cv-img${loaded ? ' on' : ''}`}
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerpolicy="no-referrer"
+      onLoad={() => setLoaded(true)}
+      onError={() => (box ? setBox(null) : setFailed(true))}
+    />
+  );
+}
 
 const PALETTE: readonly [bg: string, fg: string][] = [
   ['#FFC72C', '#111111'],
@@ -64,6 +119,7 @@ export function Cover({ title, gameId, class: cls = '' }: { title: string; gameI
           );
         })}
       </svg>
+      <Picture gameId={gameId} />
     </span>
   );
 }

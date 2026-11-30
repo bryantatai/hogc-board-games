@@ -43,7 +43,8 @@ never committed (lead ruling L-01). If `private/` is missing on a machine, ask t
 - Commit secrets. The bot token lives only in Apps Script Script Properties. Never ask for it or print it.
 - Put real member data in the repo, fixtures or logs.
 - Serve the Mini App UI from Apps Script HtmlService (origin hardening, Bot API 10.2).
-- Use publisher box art.
+- Download, store or commit cover images. Publisher covers load by URL only (data/games.csv cover_url; PO, 1 Dec 2026,
+  replacing PO-09); a crew box photo wins; the generated title cover is the fallback.
 - Run `playwright install` (Playwright is pre-installed).
 - Add dependencies without a reason in PROGRESS.md.
 - Commit real weights or anything under private/. That includes writing a real weight into code, tests, fixtures,
