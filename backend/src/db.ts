@@ -1,12 +1,12 @@
 // The Sheet as a WriteDb. Each tab is read at most once per request and the Sheet is opened only when needed;
 // taking the lock drops the cache, so a write always checks against fresh rows.
 import {
-  toCopyRow, toCrewRow, toGameRow, toLoanRow, toMemberRow, toSettingRow, type RawRow, type TabName,
+  toAttemptRow, toCopyRow, toCrewRow, toGameRow, toLoanRow, toMemberRow, toSettingRow, type RawRow, type TabName,
 } from '../../shared/rows.ts';
 import type { WriteDb } from '../../shared/views.ts';
 import { appendRows, readTable, updateWhere, withScriptLock } from './sheet.ts';
 
-export function sheetDb(openBook: () => GasSpreadsheet): WriteDb {
+export function sheetDb(openBook: () => GasSpreadsheet, savePhoto: (base64: string, name: string) => string): WriteDb {
   let book: GasSpreadsheet | null = null;
   const open = () => (book ??= openBook());
   const cache = new Map<TabName, unknown[]>();
@@ -21,6 +21,7 @@ export function sheetDb(openBook: () => GasSpreadsheet): WriteDb {
     members: () => load('Members', toMemberRow),
     crew: () => load('Crew', toCrewRow),
     settings: () => load('Settings', toSettingRow),
+    attempts: () => load('ReturnAttempts', toAttemptRow),
     withLock: (fn) =>
       withScriptLock(() => {
         cache.clear();
@@ -38,5 +39,14 @@ export function sheetDb(openBook: () => GasSpreadsheet): WriteDb {
       updateWhere(open(), 'Members', 'tg_id', tgId, { write_access: value });
       cache.delete('Members');
     },
+    updateLoan(loanId, patch) {
+      updateWhere(open(), 'Loans', 'loan_id', loanId, patch as RawRow);
+      cache.delete('Loans');
+    },
+    addAttempt(row) {
+      appendRows(open(), 'ReturnAttempts', [row as unknown as RawRow]);
+      cache.delete('ReturnAttempts');
+    },
+    savePhoto,
   };
 }

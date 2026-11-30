@@ -3,6 +3,7 @@
 // the mock reads the user without checking.
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
 import { borrow, recordWriteAccess } from './borrow.ts';
+import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
 import { isRequestId } from './request-id.ts';
@@ -60,6 +61,19 @@ export const ACTIONS: ActionTable = {
     },
     run: ({ db, user, requestId, now }, payload) => {
       const out = borrow(db, user, requestId, payload, now);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return out.result;
+    },
+  },
+  'loan.return': {
+    access: 'write',
+    parse: (p) => {
+      if (!isObject(p) || typeof p.code !== 'string' || p.code.length > 40) return null;
+      if (typeof p.typedG !== 'number' || typeof p.photo !== 'string') return null;
+      return { code: p.code, typedG: p.typedG, photo: p.photo };
+    },
+    run: ({ db, user, requestId, now }, payload) => {
+      const out = returnCopy(db, user, requestId, payload, now);
       if (!out.ok) throw new ActionError(out.code, out.message);
       return out.result;
     },

@@ -23,7 +23,8 @@ never committed (lead ruling L-01). If `private/` is missing on a machine, ask t
 - `npm run build` (web → `web/dist` + checks in `scripts/check-dist.ts`; backend → `backend/dist/Code.gs`)
 - `npm run e2e` (Playwright on :5174, mock API) · `npm run screens` (same, and saves screenshots to
   `docs/04-technical/screens-step<N>/`). On a machine without Playwright's Chromium, `PW_CHANNEL=msedge` uses Edge.
-- `npm run deploy:backend` (build, `clasp push`, redeploy the one web app deployment; needs `clasp login`)
+- `npm run deploy:backend` (build, `clasp push`, redeploy the one web app deployment; needs `clasp login`). If the
+  version uses a new Google service, the maintainer must run `authorize` once in the editor (runbook).
 - `npm run seed` (writes `backend/dist/seed.xlsx` from `data/games.csv` + `private/weights.csv`, or the fake
   `data/weights.sample.csv` when the private file is missing; it prints which). Tests, Playwright and CI always use
   the sample (`HOGC_WEIGHTS=sample`).

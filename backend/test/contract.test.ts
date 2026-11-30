@@ -60,6 +60,7 @@ function makeWorld(): FakeWorld {
     lockAvailable: true,
     calls: { openById: [], getActive: 0, locks: 0, releases: 0 },
     logs: [],
+    drive: { folders: new Map(), files: [] },
   };
 }
 
@@ -328,6 +329,67 @@ describe('doPost: member.writeAccess', () => {
   });
 });
 
+// ---- step ③: return ----
+
+const PHOTO = '/9j/' + 'A'.repeat(400);
+const expectedOf = (code: string) => catalogue.copies.find((c) => c.code === code)!.weight_g!;
+
+describe('doPost: loan.return', () => {
+  it('in range: closes the loan, saves the photo in a new private folder, logs the attempt', () => {
+    const res = write('loan.return', { code: 'JNS-A', typedG: expectedOf('JNS-A') + 4, photo: PHOTO }, { requestId: 'r-eeeeeeeeeeeeeeeeeeee' });
+    expect(res).toMatchObject({ ok: true, data: { verdict: 'ok', code: 'JNS-A', forSomeoneElse: false, triesLeft: 0 } });
+    expect(JSON.stringify(res)).not.toContain(String(expectedOf('JNS-A')));
+    expect(rowsOf('Loans').find((l) => l.loan_id === 'L-2')).toMatchObject({ returned_by: String(ME), check_result: 'ok' });
+    expect(world.drive.files).toEqual([{ id: 'file-1', folderId: 'folder-1', name: 'L-2-1.jpg', contentType: 'image/jpeg', size: 303 }]);
+    expect(world.props.DRIVE_FOLDER_ID).toBe('folder-1');
+    expect(rowsOf('ReturnAttempts')).toEqual([
+      expect.objectContaining({ loan_id: 'L-2', attempt: 1, photo_file_id: 'file-1', verdict: 'ok', request_id: 'r-eeeeeeeeeeeeeeeeeeee' }),
+    ]);
+  });
+
+  it('uses the folder already in DRIVE_FOLDER_ID', () => {
+    world.drive.folders.set('kept', { name: 'Return photos' });
+    world.props.DRIVE_FOLDER_ID = 'kept';
+    write('loan.return', { code: 'JNS-A', typedG: expectedOf('JNS-A'), photo: PHOTO });
+    expect(world.drive.files[0]!.folderId).toBe('kept');
+  });
+
+  it('off twice: retry, then crew; the copy then shows "checking" to others', () => {
+    const off = expectedOf('JNS-A') + 50;
+    expect(write('loan.return', { code: 'JNS-A', typedG: off, photo: PHOTO }, { requestId: 'r-ffffffffffffffffffff' })).toMatchObject({
+      data: { verdict: 'retry', triesLeft: 1 },
+    });
+    expect(write('loan.return', { code: 'JNS-A', typedG: off, photo: PHOTO }, { requestId: 'r-gggggggggggggggggggg' })).toMatchObject({
+      data: { verdict: 'crew' },
+    });
+    expect(rowsOf('Loans').find((l) => l.loan_id === 'L-2')).toMatchObject({ check_result: 'crew' });
+    expect(call('copy.get', { code: 'JNS-A' }, OTHER)).toMatchObject({ data: { status: 'checking' } });
+  });
+
+  it('return for someone else: their loan closes with me as returned_by', () => {
+    expect(write('loan.return', { code: 'TTR-A', typedG: expectedOf('TTR-A'), photo: PHOTO })).toMatchObject({
+      data: { verdict: 'ok', forSomeoneElse: true },
+    });
+    expect(rowsOf('Loans').find((l) => l.loan_id === 'L-1')).toMatchObject({ tg_id: OTHER, returned_by: String(ME) });
+  });
+
+  it('refuses a copy that is not out, and a non-JPEG photo, without saving anything', () => {
+    expect(write('loan.return', { code: 'CDN-B', typedG: 300, photo: PHOTO })).toMatchObject({ ok: false, code: 'conflict' });
+    expect(write('loan.return', { code: 'JNS-A', typedG: 300, photo: 'iVBOR' + 'A'.repeat(400) })).toMatchObject({ ok: false, code: 'invalid' });
+    expect(world.drive.files).toHaveLength(0);
+    expect(rowsOf('ReturnAttempts')).toHaveLength(0);
+  });
+});
+
+describe('authorize (run once from the editor)', () => {
+  it('is a top-level function that checks the Sheet and creates the photo folder', () => {
+    expect(code).toMatch(/^function authorize\(e\) \{ return __app\.authorize\(e\); \}$/m);
+    const msg = (app as unknown as { authorize(): string }).authorize();
+    expect(msg).toMatch(/^OK: Sheet readable \(2 settings\), photo folder folder-1\.$/);
+    expect(world.props.DRIVE_FOLDER_ID).toBe('folder-1');
+  });
+});
+
 describe('privacy', () => {
   it('no member-facing response ever contains a weight or tolerance', () => {
     // Make sure every member-facing case ran in this file, then check them all.
@@ -337,6 +399,7 @@ describe('privacy', () => {
     call('copy.get', { code: 'JNS-A' });
     call('copy.get', { code: 'ZZZ-Z' });
     write('loan.borrow', { code: 'CDN-B' });
+    write('loan.return', { code: 'JNS-A', typedG: 5, photo: PHOTO }, { requestId: 'r-hhhhhhhhhhhhhhhhhhhh' });
     expect(memberResponses.length).toBeGreaterThanOrEqual(5);
     const keys = new Set<string>();
     const walk = (v: unknown) => {

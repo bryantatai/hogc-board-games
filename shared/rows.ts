@@ -101,6 +101,18 @@ export interface LoanRow {
   request_id: string;
 }
 
+export interface AttemptRow {
+  attempt_id: string;
+  loan_id: string;
+  attempt: number;
+  typed_g: number | null;
+  photo_file_id: string;
+  /** ok · retry · crew */
+  verdict: string;
+  at: string;
+  request_id: string;
+}
+
 export interface CrewRow {
   tg_id: string;
   name: string;
@@ -223,6 +235,19 @@ export function toLoanRow(r: RawRow): LoanRow {
     resolved_by: cellId(r.resolved_by),
     resolved_at: cellText(r.resolved_at),
     by_crew: cellBool(r.by_crew, false),
+    request_id: cellText(r.request_id),
+  };
+}
+
+export function toAttemptRow(r: RawRow): AttemptRow {
+  return {
+    attempt_id: cellText(r.attempt_id),
+    loan_id: cellText(r.loan_id),
+    attempt: cellNumber(r.attempt) ?? 0,
+    typed_g: cellNumber(r.typed_g),
+    photo_file_id: cellText(r.photo_file_id),
+    verdict: cellText(r.verdict).toLowerCase(),
+    at: cellText(r.at),
     request_id: cellText(r.request_id),
   };
 }

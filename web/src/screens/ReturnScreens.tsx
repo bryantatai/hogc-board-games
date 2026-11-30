@@ -1,0 +1,222 @@
+// Step ③: return. Three picture steps → the phone's camera → number pad in grams → verdict.
+// The camera is a plain <input type=file capture>: a <label> tap is a real user gesture on every Telegram client,
+// which Telegram's MainButton is not, so the photo buttons live on the page.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { CopyView, ReturnResult } from '../../../shared/api.ts';
+import { Cover } from '../components/Cover.tsx';
+import { Icon } from '../components/Shell.tsx';
+import { T } from '../copy.ts';
+import { shrinkPhoto, type Shrunk } from '../photo.ts';
+
+export const MAX_DIGITS = 5;
+
+/** The typed grams as a number, or null while it isn't a usable reading. */
+export function typedGrams(typed: string): number | null {
+  if (!/^[1-9]\d{0,4}$/.test(typed)) return null;
+  return Number(typed);
+}
+
+/** One key press on the pad → the new typed text. */
+export function pressKey(typed: string, key: string): string {
+  if (key === 'del') return typed.slice(0, -1);
+  if (!/^\d$/.test(key) || typed.length >= MAX_DIGITS) return typed;
+  if (typed === '' && key === '0') return typed;
+  return typed + key;
+}
+
+function PhotoButton({ label, className, onPicked }: { label: string; className: string; onPicked: (p: Shrunk) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  return (
+    <>
+      <label class={`${className}${busy ? ' busy' : ''}`} aria-busy={busy}>
+        <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          class="sr"
+          disabled={busy}
+          onChange={(e) => {
+            const input = e.currentTarget as HTMLInputElement;
+            const file = input.files?.[0];
+            input.value = '';
+            if (!file) return;
+            setBusy(true);
+            setError(false);
+            shrinkPhoto(file)
+              .then(onPicked)
+              .catch(() => setError(true))
+              .finally(() => setBusy(false));
+          }}
+        />
+        <Icon.camera />
+        {busy ? T.preparingPhoto : label}
+      </label>
+      {error && (
+        <p class="form-err" role="alert">
+          {T.photoFailed}
+        </p>
+      )}
+    </>
+  );
+}
+
+const Pics = {
+  box: () => (
+    <svg class="pic" viewBox="0 0 80 80" aria-hidden="true">
+      <path d="M40 4v9m-4-4 4 4 4-4" stroke="#111" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+      <rect x="20" y="17" width="40" height="8" rx="2" fill="#A93220" />
+      <rect x="22" y="23" width="36" height="25" rx="2" fill="#D9412B" />
+      {[0, 1, 2].flatMap((c) =>
+        [0, 1].map((r) => <rect key={`${c}${r}`} x={26 + c * 10} y={27 + r * 9} width="7" height="6" rx="1" fill="#FFF4E0" opacity={(r + c) % 2 ? 0.5 : 1} />),
+      )}
+      <rect x="9" y="48" width="62" height="5" rx="2.5" fill="#D6D6D2" />
+      <rect x="13" y="53" width="54" height="21" rx="6" fill="#fff" stroke="#111" stroke-width="2" />
+      <rect x="27" y="57" width="26" height="12" rx="2.5" fill="#1D2420" />
+    </svg>
+  ),
+  snap: () => (
+    <svg class="pic" viewBox="0 0 80 80" aria-hidden="true">
+      <rect x="20" y="6" width="40" height="68" rx="8" fill="#111" />
+      <rect x="24" y="13" width="32" height="54" rx="3" fill="#EDEAE2" />
+      <rect x="27" y="44" width="26" height="13" rx="3" fill="#fff" stroke="#111" stroke-width="1.5" />
+      <rect x="32" y="47" width="16" height="7" rx="1.5" fill="#1D2420" />
+      <rect x="31" y="33" width="18" height="11" rx="1.5" fill="#D9412B" />
+      <path d="M28 30v-4h4M52 30v-4h-4M28 60v4h4M52 60v4h-4" stroke="#FFC72C" stroke-width="2.4" fill="none" stroke-linecap="round" />
+      <path d="M66 6l2.2 5.4 5.4 2.2-5.4 2.2L66 21l-2.2-5.2-5.4-2.2 5.4-2.2z" fill="#F26B1D" />
+    </svg>
+  ),
+  type: () => (
+    <svg class="pic" viewBox="0 0 80 80" aria-hidden="true">
+      <rect x="17" y="6" width="46" height="68" rx="9" fill="#111" />
+      <rect x="22" y="12" width="36" height="13" rx="3" fill="#FFC72C" />
+      <rect x="40" y="15" width="2.2" height="7" rx="1" fill="#111" />
+      {[0, 1, 2, 3].flatMap((r) =>
+        [0, 1, 2].map((c) => (r === 3 && c !== 1 ? null : <rect key={`${r}${c}`} x={23 + c * 12} y={30 + r * 10.5} width="10" height="8" rx="2" fill="#fff" />)),
+      )}
+    </svg>
+  ),
+};
+
+/** The three picture steps, then the camera. */
+export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forThem: boolean; onPicked: (p: Shrunk) => void }) {
+  return (
+    <div class="pad" data-screen="return">
+      <h1 class="h-anton">{forThem ? T.returnForThem : T.returnTitle}</h1>
+      <div class="loan-flat">
+        <Cover title={copy.title} gameId={copy.gameId} class="th" />
+        <b>{copy.title}</b>
+        {forThem && copy.outWithInitials && <span class="chip">{T.outWith(copy.outWithInitials)}</span>}
+      </div>
+      <ol class="steps" aria-label={T.threeSteps}>
+        <li class="step on" aria-current="step">
+          <span class="n">1</span>
+          <Pics.box />
+          <b>{T.step1}</b>
+        </li>
+        <li class="step">
+          <span class="n">2</span>
+          <Pics.snap />
+          <b>{T.step2}</b>
+        </li>
+        <li class="step">
+          <span class="n">3</span>
+          <Pics.type />
+          <b>{T.step3}</b>
+        </li>
+      </ol>
+      <PhotoButton label={T.snapScale} className="btn" onPicked={onPicked} />
+    </div>
+  );
+}
+
+/** The photo just taken: retake it, or use it (MainButton). */
+export function PhotoCheck({ photo, onRetake }: { photo: Shrunk; onRetake: (p: Shrunk) => void }) {
+  return (
+    <div class="pad" data-screen="photo">
+      <h1 class="h-anton">{T.checkPhoto}</h1>
+      <p class="hint left">{T.checkPhotoHint}</p>
+      <img class="shot" src={photo.dataUrl} alt={T.yourPhoto} />
+      <PhotoButton label={T.retake} className="btn2" onPicked={onRetake} />
+    </div>
+  );
+}
+
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
+
+/** Number pad in grams. Submit is Telegram's MainButton. A hardware keyboard works too. */
+export function WeightPad({ photo, typed, onKey }: { photo: Shrunk; typed: string; onKey: (k: string) => void }) {
+  const keyRef = useRef(onKey);
+  keyRef.current = onKey;
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) keyRef.current(e.key);
+      else if (e.key === 'Backspace') keyRef.current('del');
+    };
+    document.addEventListener('keydown', onDown);
+    return () => document.removeEventListener('keydown', onDown);
+  }, []);
+  return (
+    <div class="pad" data-screen="weight">
+      <div class="wtop">
+        <img class="wthumb" src={photo.dataUrl} alt={T.yourPhoto} />
+        <h1>{T.typeNumber}</h1>
+      </div>
+      <div class="wdisp" aria-live="polite" aria-label={typed ? T.grams(typed) : T.noNumberYet}>
+        <span class={`d${typed ? '' : ' ph'}`}>{typed || '0'}</span>
+        <span class="u">g</span>
+      </div>
+      <div class="pad-keys" role="group" aria-label={T.numberPad}>
+        {KEYS.map((k, i) =>
+          k === '' ? (
+            <span key={i} class="key blank" aria-hidden="true" />
+          ) : (
+            <button key={i} type="button" class="key" aria-label={k === 'del' ? T.deleteKey : undefined} onClick={() => onKey(k)}>
+              {k === 'del' ? <Icon.del /> : k}
+            </button>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ReturnedScreen({ result, onDone }: { result: ReturnResult; onDone: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <div class="win" data-screen="returned">
+      <div class="win-main">
+        <div class="hero-cv">
+          <span class="burst" aria-hidden="true" />
+          <Cover title={result.title} gameId={result.gameId} />
+          <span class="okb" aria-hidden="true">
+            <Icon.check />
+          </span>
+        </div>
+        <h1 class="win-h" tabIndex={-1} ref={heading}>
+          {T.thanks}
+        </h1>
+        <div class="shelfput">
+          <Icon.pin />
+          <span>{T.putBack}</span>
+          <b>{result.shelf || '?'}</b>
+        </div>
+      </div>
+      <button type="button" class="btn white" onClick={onDone}>
+        {T.done}
+      </button>
+    </div>
+  );
+}
+
+export function InfoRow({ icon, text }: { icon: string; text: string }) {
+  return (
+    <div class="irow">
+      <span class="ii" aria-hidden="true">
+        {icon}
+      </span>
+      {text}
+    </div>
+  );
+}

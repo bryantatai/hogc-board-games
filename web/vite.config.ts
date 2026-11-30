@@ -35,7 +35,7 @@ function contentSecurityPolicy(): Plugin {
     "default-src 'self'",
     "script-src 'self' https://telegram.org",
     "connect-src 'self' https://script.google.com https://script.googleusercontent.com",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "base-uri 'none'",

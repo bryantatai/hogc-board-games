@@ -1,4 +1,4 @@
-# Build progress: HOGC Board Games · Current step: ② borrow (built, deployed to staging, waiting on the phone test) · Last good state: tag `step-1-complete`, 30 Nov 2026
+# Build progress: HOGC Board Games · Current step: ③ return (built, deployed to staging, waiting on the phone test) · Last good state: tag `step-2-complete`, 30 Nov 2026
 
 ## Done (verified)
 - [x] 30 Nov, step ① live on staging: public repo bryantatai/hogc-board-games, CI and Pages green; Sheet "HOGC Board
@@ -40,15 +40,22 @@
 Totals at this state: see the latest check run in the step ① report (Vitest and Playwright counts).
 
 ## In progress
-- Step ② borrow: built and tested (208 unit/contract, 17 Playwright on Edge), backend deployed to staging, Mini App
-  pushed. Waiting on the PO's phone test; then tag `step-2-complete`.
-  - `loan.borrow` (write, script lock, request-id idempotent): free copy → Loans row; out with someone else →
-    409 "Just taken"; Missing → 409; Inactive / unknown → 404; no Members row → 403 → welcome; with `join.cg` →
-    Members row then the loan, in one lock.
-  - `member.writeAccess` stores Telegram's allow-messages answer; `session` now also returns `writeAccess`.
-  - Screens: Borrow on the copy screen, first-time welcome (name from Telegram, CG typed once, "I agree to the rules"
-    + rules sheet), "Have fun!" with confetti, "Just taken", "Couldn't confirm" + Check again (same request id).
-    Screenshots: `docs/04-technical/screens-step2/`.
+- Step ③ return: built and tested (226 unit/contract, 21 Playwright on Edge), backend deployed to staging. Needs the
+  PO to run `authorize` once in the Apps Script editor (new Drive permission for photos), then a phone test; then tag
+  `step-3-complete`.
+  - `loan.return` (write, lock, request-id idempotent): base64 JPEG ≤ ~600 KB + typed grams (1–20000). Photo → private
+    Drive folder (created on first use, id saved as `DRIVE_FOLDER_ID`). One ReturnAttempts row per try. Within
+    tolerance (copy `tolerance_g` → Settings `tolerance_default_g` → 10 g) → loan closed `ok`; first miss → `retry`
+    (loan stays open); second miss or no expected weight → loan closed with `check_result = crew` + `flagged_at`.
+  - A copy whose last loan is `crew` and not resolved shows "Crew is checking" and can't be borrowed (409).
+  - Scanning my own out copy opens Return; someone else's shows "Return it for them".
+  - Screens: 3 picture steps, camera (`<input capture>`, shrunk on the phone to ≤ 400 KB, EXIF dropped), "Can you read
+    it?" + Retake, number pad, Thanks + shelf, Weight looks off, Crew will check. Screenshots in
+    `docs/04-technical/screens-step3/`.
+
+## Done (step ②)
+- [x] 30 Nov, step ② borrow live on staging and verified on the PO's phone; tagged `step-2-complete`. Members row:
+  tg_id, first name, CG, consent, write_access (no username). Back on every screen leads home (PO request).
 
 ## Decisions made without the user
 | Date | Decision | Reasoning | Revisit? |
@@ -82,6 +89,12 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 30 Nov | Unconfirmed saves (network error or 15 s) show "Couldn't confirm" + Check again, which re-sends the same request id | Never re-sends blind (US-NFR-01) | No |
 | 30 Nov | `PW_CHANNEL=msedge` in playwright.config.ts | This PC has Edge but not Playwright's Chromium | No |
 
+| 30 Nov | Camera = `<input type=file capture=environment>` started from an on-page button, not the MainButton | A label tap is a real user gesture on every Telegram client; MainButton clicks are not, so file pickers can be blocked | No |
+| 30 Nov | "Off twice" closes the loan (box is at the Helpdesk) but flags it; the copy is not borrowable until crew resolve it (step ⑥) | The member can leave; nobody borrows a box with missing pieces | No |
+| 30 Nov | A copy with no expected weight goes straight to "Crew will check" | Nothing to compare against | When crew weigh it |
+| 30 Nov | Return photos: one private Drive folder, created by the script on first use | No manual setup; nothing shared | No |
+| 30 Nov | Telegram messages on return (incl. "returned for you") wait for step ④ with the Bot API work | One place for all bot messages | No |
+
 ## Blocked
 - Nothing.
 
@@ -98,6 +111,5 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 8. ~~Weights in the public repo?~~ Answered by lead ruling L-01: real weights only in gitignored `private/`.
 
 ## Next action
-- PO: phone test of step ② (see the chat). Then step ③ return. Backend changes ship with `npm run deploy:backend`
-  (needs `clasp login` on the machine; `.clasp.json` is local only). Keep `private/` backed up: it is the only home of
-  the real weights and the prototypes.
+- PO: Apps Script editor → choose `authorize` → Run → allow Drive; then the step ③ phone test (see the chat).
+- Then step ④: My games + reminders (Telegram messages on borrow, 10 pm, overdue, returned).

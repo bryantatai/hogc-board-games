@@ -18,6 +18,8 @@ function StatusPill({ copy }: { copy: CopyView }) {
   const text =
     copy.status === 'missing'
       ? T.missing
+      : copy.status === 'checking'
+        ? T.checking
       : copy.status === 'inactive'
         ? T.inactive
         : copy.mine

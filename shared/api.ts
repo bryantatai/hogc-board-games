@@ -26,8 +26,11 @@ export interface SessionData {
   writeAccess: WriteAccess;
 }
 
-/** free: on the shelf · out: on loan · missing: crew marked it Missing · inactive: hidden (crew only see it). */
-export type CopyStatus = 'free' | 'out' | 'missing' | 'inactive';
+/**
+ * free: on the shelf · out: on loan · checking: returned with a weight that looked off, waiting for crew ·
+ * missing: crew marked it Missing · inactive: hidden (crew only see it).
+ */
+export type CopyStatus = 'free' | 'out' | 'checking' | 'missing' | 'inactive';
 
 /** What a member sees about one copy. Never contains weights, tolerances or other members' names. */
 export interface CopyView {
@@ -72,10 +75,34 @@ export interface BorrowResult {
   writeAccess: WriteAccess;
 }
 
+/** ok: closed · retry: weight looked off, one more try · crew: off twice (or no expected weight), crew will check. */
+export type ReturnVerdict = 'ok' | 'retry' | 'crew';
+
+export interface ReturnPayload {
+  code: string;
+  /** What the member typed from the scale display, in grams. */
+  typedG: number;
+  /** The scale photo: base64 JPEG, without the "data:" prefix. */
+  photo: string;
+}
+
+/** Never contains the expected weight, the difference or the tolerance. */
+export interface ReturnResult {
+  verdict: ReturnVerdict;
+  code: string;
+  title: string;
+  gameId: string;
+  shelf: string;
+  triesLeft: number;
+  /** The loan was someone else's ("Return it for them"). */
+  forSomeoneElse: boolean;
+}
+
 export interface ActionMap {
   session: { payload: Record<string, never>; data: SessionData };
   'copy.get': { payload: { code: string }; data: CopyView };
   'loan.borrow': { payload: BorrowPayload; data: BorrowResult };
+  'loan.return': { payload: ReturnPayload; data: ReturnResult };
   'member.writeAccess': { payload: { allowed: boolean }; data: { writeAccess: WriteAccess } };
 }
 

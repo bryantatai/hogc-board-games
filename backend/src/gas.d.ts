@@ -40,7 +40,8 @@ interface GasBlob {
 }
 
 declare const Utilities: {
-  newBlob(data: string): GasBlob;
+  newBlob(data: string | number[], contentType?: string, name?: string): GasBlob;
+  base64Decode(encoded: string): number[];
   /** HMAC-SHA256 of value with key. Bytes are Java bytes (-128…127). */
   computeHmacSha256Signature(value: number[], key: number[]): number[];
   getUuid(): string;
@@ -57,7 +58,22 @@ declare const LockService: {
 
 interface GasProperties {
   getProperty(key: string): string | null;
+  setProperty(key: string, value: string): GasProperties;
 }
+
+interface GasFile {
+  getId(): string;
+}
+
+interface GasFolder {
+  getId(): string;
+  createFile(blob: GasBlob): GasFile;
+}
+
+declare const DriveApp: {
+  getFolderById(id: string): GasFolder;
+  createFolder(name: string): GasFolder;
+};
 
 declare const PropertiesService: {
   getScriptProperties(): GasProperties;

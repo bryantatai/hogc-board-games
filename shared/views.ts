@@ -2,7 +2,7 @@
 // can't leak to members by accident.
 import type { CopyView, Role, SessionData, WriteAccess } from './api.ts';
 import { normaliseCode } from './codes.ts';
-import type { CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow } from './rows.ts';
+import type { AttemptRow, CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow } from './rows.ts';
 
 /** Read access to the tabs. The backend reads the Sheet; the mock API keeps arrays in memory. */
 export interface ReadDb {
@@ -12,6 +12,7 @@ export interface ReadDb {
   members(): MemberRow[];
   crew(): CrewRow[];
   settings(): SettingRow[];
+  attempts(): AttemptRow[];
 }
 
 /** Writes. Every write action runs inside withLock, which also makes the reads inside it fresh. */
@@ -20,6 +21,10 @@ export interface WriteDb extends ReadDb {
   addMember(row: MemberRow): void;
   addLoan(row: LoanRow): void;
   setWriteAccess(tgId: string, value: WriteAccess): void;
+  updateLoan(loanId: string, patch: Partial<LoanRow>): void;
+  addAttempt(row: AttemptRow): void;
+  /** Stores a return photo privately (Drive on the backend) and gives back its id. */
+  savePhoto(base64Jpeg: string, name: string): string;
 }
 
 export interface Tables {
@@ -29,6 +34,7 @@ export interface Tables {
   members: MemberRow[];
   crew: CrewRow[];
   settings: SettingRow[];
+  attempts: AttemptRow[];
 }
 
 /** A WriteDb over arrays in memory (mock API and tests). Writes change the arrays in place. */
@@ -40,7 +46,9 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
     members: t.members ?? [],
     crew: t.crew ?? [],
     settings: t.settings ?? [],
+    attempts: t.attempts ?? [],
   };
+  let photos = 0;
   return {
     games: () => tables.games,
     copies: () => tables.copies,
@@ -48,6 +56,7 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
     members: () => tables.members,
     crew: () => tables.crew,
     settings: () => tables.settings,
+    attempts: () => tables.attempts,
     withLock: (fn) => fn(),
     addMember: (row) => void tables.members.push(row),
     addLoan: (row) => void tables.loans.push(row),
@@ -55,6 +64,12 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
       const m = tables.members.find((r) => r.tg_id === tgId);
       if (m) m.write_access = value;
     },
+    updateLoan(loanId, patch) {
+      const l = tables.loans.find((r) => r.loan_id === loanId);
+      if (l) Object.assign(l, patch);
+    },
+    addAttempt: (row) => void tables.attempts.push(row),
+    savePhoto: () => `memory-photo-${++photos}`,
   };
 }
 
@@ -91,6 +106,11 @@ export function isOpenLoan(l: LoanRow): boolean {
   return l.code !== '' && l.returned_at === '';
 }
 
+/** Returned with a weight that looked off and not yet resolved by crew: not borrowable until crew clear it. */
+export function isAwaitingCrew(l: LoanRow): boolean {
+  return l.returned_at !== '' && l.check_result === 'crew' && l.resolved_at === '';
+}
+
 export function sessionView(db: ReadDb, tgId: string): SessionData {
   const member = db.members().find((m) => m.tg_id === tgId);
   return {
@@ -114,12 +134,25 @@ export function copyView(db: ReadDb, tgId: string, rawCode: string): CopyView | 
   if (!isCrew && (copy.status === 'Inactive' || !game.active)) return null;
 
   const openByCode = new Map<string, LoanRow>();
-  for (const l of db.loans()) if (isOpenLoan(l)) openByCode.set(l.code, l);
+  const checking = new Set<string>();
+  for (const l of db.loans()) {
+    if (isOpenLoan(l)) openByCode.set(l.code, l);
+    else if (isAwaitingCrew(l)) checking.add(l.code);
+  }
+  const unavailable = (c: string) => openByCode.has(c) || checking.has(c);
   const loan = openByCode.get(code);
 
   const activeSiblings = copies.filter((c) => c.game_id === game.game_id && c.status === 'Active');
   const status =
-    copy.status === 'Missing' ? 'missing' : copy.status === 'Inactive' ? 'inactive' : loan ? 'out' : 'free';
+    copy.status === 'Missing'
+      ? 'missing'
+      : copy.status === 'Inactive'
+        ? 'inactive'
+        : loan
+          ? 'out'
+          : checking.has(code)
+            ? 'checking'
+            : 'free';
   const mine = !!loan && loan.tg_id === tgId;
 
   const view: CopyView = {
@@ -127,7 +160,7 @@ export function copyView(db: ReadDb, tgId: string, rawCode: string): CopyView | 
     title: game.title,
     gameId: game.game_id,
     status,
-    availableCount: activeSiblings.filter((c) => !openByCode.has(c.code)).length,
+    availableCount: activeSiblings.filter((c) => !unavailable(c.code)).length,
     totalCount: activeSiblings.length,
     shelf: copy.shelf,
     mine,

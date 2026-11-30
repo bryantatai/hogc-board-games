@@ -5,7 +5,7 @@ import { normaliseCode } from './codes.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { LoanRow, MemberRow } from './rows.ts';
 import { sgtDate, sgtIso } from './time.ts';
-import { isOpenLoan, roleOf, setting, writeAccessOf, type WriteDb } from './views.ts';
+import { isAwaitingCrew, isOpenLoan, roleOf, setting, writeAccessOf, type WriteDb } from './views.ts';
 
 export type BorrowOutcome =
   | { ok: true; result: BorrowResult }
@@ -17,6 +17,7 @@ export const MSG = {
   unknown: "We don't know this sticker.",
   taken: 'Just taken. Try another copy.',
   missing: 'This copy is missing. Ask the Helpdesk.',
+  checking: 'Crew is checking this copy. Try another.',
 } as const;
 
 /** "be 5" → "BE 5". Letters, digits, spaces and - / & only, 1–20 characters; anything else → null. */
@@ -76,6 +77,9 @@ export function borrow(db: WriteDb, user: TelegramUser, requestId: string, paylo
   }
 
   if (copy.status === 'Missing') return { ok: false, code: 'conflict', message: MSG.missing };
+  if (db.loans().some((l) => l.code === copy.code && isAwaitingCrew(l))) {
+    return { ok: false, code: 'conflict', message: MSG.checking };
+  }
   const open = db.loans().find((l) => isOpenLoan(l) && l.code === copy.code);
   if (open && open.tg_id !== me) return { ok: false, code: 'conflict', message: MSG.taken };
 

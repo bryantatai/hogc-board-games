@@ -37,6 +37,7 @@ function setup(over: Partial<Tables> = {}) {
     members: [member('100'), member('200', { first_name: 'Jun Hao' })],
     crew: [{ tg_id: '900', name: 'Crew', role: 'crew', active: true }],
     settings: [{ key: 'consent_version', value: '2' }],
+    attempts: [],
     ...over,
   };
   return { t, db: memoryDb(t) };

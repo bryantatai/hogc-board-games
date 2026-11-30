@@ -1,7 +1,7 @@
 // Script Properties (Apps Script editor → Project Settings → Script properties).
 //   BOT_TOKEN        secret, typed in by the maintainer from @BotFather; never logged or returned
 //   SHEET_ID         optional; blank → the Sheet this script is attached to
-//   DRIVE_FOLDER_ID  later (step ③): the private folder for return photos
+//   DRIVE_FOLDER_ID  the private Drive folder for return photos; created and saved here on first use if blank
 
 export interface Config {
   botToken: string;

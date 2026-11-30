@@ -1,7 +1,7 @@
 // The whole app as a few screens in a state variable (no URL routing, so Telegram's launch data in the address
 // is never disturbed).
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { BorrowResult, CopyView, JoinPayload, Role, WriteAccess } from '../../shared/api.ts';
+import type { BorrowResult, CopyView, JoinPayload, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
 import { MSG, cleanCg } from '../../shared/borrow.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
 import { makeRequestId, trackPhases, type Api } from './api.ts';
@@ -10,6 +10,8 @@ import { T } from './copy.ts';
 import { useBackButton, useMainButton } from './hooks.ts';
 import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/BorrowScreens.tsx';
 import { CopyScreen } from './screens/CopyScreen.tsx';
+import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
+import type { Shrunk } from './photo.ts';
 import { HomeScreen, LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type ProblemKind } from './screens/OtherScreens.tsx';
 import type { Launch, MainButtonOptions, Tg } from './tg.ts';
 
@@ -24,6 +26,15 @@ interface Pending {
   from: From;
 }
 
+/** A return in progress: which copy, whose loan, the photo and the typed grams. */
+interface Ret {
+  copy: CopyView;
+  from: From;
+  forThem: boolean;
+  photo: Shrunk | null;
+  typed: string;
+}
+
 export type View =
   | { name: 'outside'; startParam: string }
   | { name: 'home' }
@@ -32,7 +43,14 @@ export type View =
   | { name: 'welcome'; copy: CopyView; from: From }
   | { name: 'borrowed'; result: BorrowResult }
   | { name: 'taken'; message: string; from: From }
-  | { name: 'unconfirmed'; pending: Pending; from: From }
+  | { name: 'unconfirmed'; retry: () => void; from: From }
+  | { name: 'return'; ret: Ret }
+  | { name: 'photo'; ret: Ret }
+  | { name: 'weight'; ret: Ret }
+  | { name: 'returned'; result: ReturnResult }
+  | { name: 'retry'; ret: Ret; triesLeft: number }
+  | { name: 'crewcheck' }
+  | { name: 'note'; icon: string; title: string; hint: string; from: From }
   | { name: 'unknown'; shown: string; from: From }
   | { name: 'problem'; kind: ProblemKind; message?: string; code?: string; from: From };
 
@@ -71,7 +89,10 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         if (phase === 'stuck') setView({ name: 'problem', kind: 'unreachable', code, from });
       }).then((r) => {
         if (!current()) return;
-        if (r.kind === 'ok') setView({ name: 'copy', copy: r.data, from });
+        if (r.kind === 'ok' && r.data.status === 'out' && r.data.mine) {
+          // My own copy: scanning it means I am bringing it back (SPEC 0a.2).
+          setView({ name: 'return', ret: { copy: r.data, from, forThem: false, photo: null, typed: '' } });
+        } else if (r.kind === 'ok') setView({ name: 'copy', copy: r.data, from });
         else if (r.kind === 'not_found') {
           tg.haptic.notify('warning');
           setView({ name: 'unknown', shown: code, from });
@@ -130,7 +151,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         if (phase === 'slow') setSaving('slow');
         if (phase === 'stuck') {
           setSaving(null);
-          setView({ name: 'unconfirmed', pending, from });
+          setView({ name: 'unconfirmed', retry: () => borrowRef.current(pending), from });
         }
       }).then((r) => {
         if (!current()) return;
@@ -157,12 +178,61 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           setForm((f) => ({ ...f, error: r.message || T.cgPlaceholder }));
         } else {
           tg.haptic.notify('error');
-          setView({ name: 'unconfirmed', pending, from });
+          setView({ name: 'unconfirmed', retry: () => borrowRef.current(pending), from });
         }
       });
     },
     [api, tg, askForReminders],
   );
+  const borrowRef = useRef(borrow);
+  borrowRef.current = borrow;
+
+  const submitReturn = useCallback(
+    (ret: Ret, requestId: string) => {
+      const grams = typedGrams(ret.typed);
+      if (!api || !ret.photo || grams === null) return;
+      const ticket = ++latest.current;
+      const current = () => latest.current === ticket;
+      const { from } = ret;
+      const again = () => submitRef.current(ret, requestId);
+      setSaving('busy');
+      void trackPhases(api.call('loan.return', { code: ret.copy.code, typedG: grams, photo: ret.photo.base64 }, requestId), (phase) => {
+        if (!current()) return;
+        if (phase === 'slow') setSaving('slow');
+        if (phase === 'stuck') {
+          setSaving(null);
+          setView({ name: 'unconfirmed', retry: again, from });
+        }
+      }).then((r) => {
+        if (!current()) return;
+        setSaving(null);
+        if (r.kind === 'ok') {
+          const v = r.data.verdict;
+          tg.haptic.notify(v === 'ok' ? 'success' : 'warning');
+          if (v === 'ok') setView({ name: 'returned', result: r.data });
+          else if (v === 'retry') setView({ name: 'retry', ret: { ...ret, photo: null, typed: '' }, triesLeft: r.data.triesLeft });
+          else setView({ name: 'crewcheck' });
+        } else if (r.kind === 'conflict') {
+          setView({ name: 'note', icon: '✅', title: T.alreadyBackTitle, hint: T.alreadyBackHint, from });
+        } else if (r.kind === 'not_found') {
+          setView({ name: 'unknown', shown: ret.copy.code, from });
+        } else if (r.kind === 'unauthorized') {
+          setView({ name: 'problem', kind: 'unauthorized', from });
+        } else if (r.kind === 'error' && r.code === 'invalid') {
+          tg.haptic.notify('error');
+          setView({ name: 'note', icon: '📷', title: T.photoFailed, hint: r.message, from });
+        } else {
+          tg.haptic.notify('error');
+          setView({ name: 'unconfirmed', retry: again, from });
+        }
+      });
+    },
+    [api, tg],
+  );
+  const submitRef = useRef(submitReturn);
+  submitRef.current = submitReturn;
+
+  const startReturn = (ret: Ret, photo: Shrunk) => setView({ name: 'photo', ret: { ...ret, photo } });
 
   const scan = useCallback(() => {
     tg.scanQr(T.scanHint, (text) => {
@@ -211,9 +281,28 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         };
   }
   if (view.name === 'unconfirmed') {
-    const { pending } = view;
-    main = saving ? savingButton(T.checkAgain) : { text: T.checkAgain, onClick: () => borrow(pending) };
+    const { retry } = view;
+    main = saving ? savingButton(T.checkAgain) : { text: T.checkAgain, onClick: retry };
   }
+  if (view.name === 'copy' && view.copy.status === 'out' && !view.copy.mine) {
+    const { copy, from } = view;
+    main = { text: T.returnItForThem, onClick: () => setView({ name: 'return', ret: { copy, from, forThem: true, photo: null, typed: '' } }) };
+  }
+  if (view.name === 'photo') {
+    const { ret } = view;
+    main = { text: T.usePhoto, onClick: () => setView({ name: 'weight', ret }) };
+  }
+  if (view.name === 'weight') {
+    const { ret } = view;
+    main = saving
+      ? savingButton(T.submit)
+      : { text: T.submit, active: typedGrams(ret.typed) !== null, onClick: () => submitReturn(ret, makeRequestId()) };
+  }
+  if (view.name === 'retry') {
+    const { ret, triesLeft } = view;
+    main = { text: T.snapAgain(triesLeft), onClick: () => setView({ name: 'return', ret }) };
+  }
+  if (view.name === 'crewcheck') main = { text: T.done, onClick: goHome };
   if ((view.name === 'unknown' || view.name === 'taken') && tg.canScan()) main = { text: T.scanAnother, onClick: scan };
   if (view.name === 'problem' && view.code && (view.kind === 'unreachable' || view.kind === 'server')) {
     const { code, from } = view;
@@ -227,7 +316,19 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     const { copy, from } = view;
     back = () => setView({ name: 'copy', copy, from });
   }
-  if (view.name === 'borrowed') back = null;
+  if (view.name === 'borrowed' || view.name === 'returned') back = null;
+  if (view.name === 'return' && view.ret.forThem) {
+    const { copy, from } = view.ret;
+    back = () => setView({ name: 'copy', copy, from });
+  }
+  if (view.name === 'photo') {
+    const { ret } = view;
+    back = () => setView({ name: 'return', ret: { ...ret, photo: null } });
+  }
+  if (view.name === 'weight' && !saving) {
+    const { ret } = view;
+    back = () => setView({ name: 'photo', ret });
+  }
   useBackButton(tg, back);
 
   return (
@@ -248,10 +349,35 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       {view.name === 'taken' &&
         (view.message === MSG.missing ? (
           <Message icon="🧩" title={T.missing} hint={view.message} />
+        ) : view.message === MSG.checking ? (
+          <Message icon="🛎️" title={T.checking} hint={view.message} />
         ) : (
           <Message icon="🏃" title={T.takenTitle} hint={T.takenHint} />
         ))}
       {view.name === 'unconfirmed' && <Message icon="🤔" title={T.unconfirmedTitle} hint={T.unconfirmedHint} />}
+      {view.name === 'return' && <ReturnIntro copy={view.ret.copy} forThem={view.ret.forThem} onPicked={(p) => startReturn(view.ret, p)} />}
+      {view.name === 'photo' && view.ret.photo && (
+        <PhotoCheck photo={view.ret.photo} onRetake={(p) => setView({ name: 'photo', ret: { ...view.ret, photo: p } })} />
+      )}
+      {view.name === 'weight' && view.ret.photo && (
+        <WeightPad
+          photo={view.ret.photo}
+          typed={view.ret.typed}
+          onKey={(k) => !saving && setView((v) => (v.name === 'weight' ? { ...v, ret: { ...v.ret, typed: pressKey(v.ret.typed, k) } } : v))}
+        />
+      )}
+      {view.name === 'returned' && <ReturnedScreen result={view.result} onDone={goHome} />}
+      {view.name === 'retry' && (
+        <Message icon="🤔" title={T.offTitle}>
+          <InfoRow icon="🧩" text={T.countPieces} />
+        </Message>
+      )}
+      {view.name === 'crewcheck' && (
+        <Message icon="🛎️" title={T.crewTitle}>
+          <InfoRow icon="📦" text={T.leaveAtHelpdesk} />
+        </Message>
+      )}
+      {view.name === 'note' && <Message icon={view.icon} title={view.title} hint={view.hint} />}
       {view.name === 'unknown' && <UnknownScreen shown={view.shown} />}
       {view.name === 'problem' && <ProblemScreen kind={view.kind} message={view.message} />}
     </Shell>

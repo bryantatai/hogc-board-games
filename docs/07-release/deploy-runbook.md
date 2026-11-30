@@ -115,6 +115,16 @@ and the app would keep using the old one.
 
 The Mini App updates itself: every push to `main` redeploys GitHub Pages.
 
+## When a new version needs new Google permissions
+
+Some steps add a permission (step ③: Drive, for return photos). After Claude deploys such a version, every request
+fails until you approve it once:
+
+1. Open the Apps Script project → in the toolbar, pick the function **authorize** → **Run**.
+2. Google asks for the new permission (it warns the app isn't verified: **Advanced** → **Go to … (unsafe)** → **Allow**).
+3. The log shows `OK: Sheet readable (…), photo folder …`. A private folder "HOGC Board Games: return photos (private)"
+   now exists in your Drive.
+
 ## If something is wrong
 
 | The app or check shows | Likely cause | Fix |

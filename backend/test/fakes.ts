@@ -91,6 +91,10 @@ export interface FakeWorld {
   lockAvailable: boolean;
   calls: { openById: string[]; getActive: number; locks: number; releases: number };
   logs: string[];
+  drive: {
+    folders: Map<string, { name: string }>;
+    files: { id: string; folderId: string; name: string; contentType: string; size: number }[];
+  };
 }
 
 /** The globals to put in the vm context, plus handles for the test to inspect. */
@@ -106,6 +110,17 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       getContent: () => out.content,
     };
     return out;
+  };
+  const folderOf = (id: string, name: string) => {
+    if (!world.drive.folders.has(id)) world.drive.folders.set(id, { name });
+    return {
+      getId: () => id,
+      createFile: (blob: { name: string; contentType: string; size: number; getBytes(): number[] }) => {
+        const fileId = `file-${world.drive.files.length + 1}`;
+        world.drive.files.push({ id: fileId, folderId: id, name: blob.name, contentType: blob.contentType, size: blob.size });
+        return { getId: () => fileId };
+      },
+    };
   };
   const forbidden = (name: string) =>
     new Proxy(
@@ -128,7 +143,11 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       },
     },
     Utilities: {
-      newBlob: (s: string) => ({ getBytes: () => toSigned(Buffer.from(s, 'utf8')) }),
+      newBlob: (data: string | number[], contentType = '', name = '') => {
+        const bytes = typeof data === 'string' ? Buffer.from(data, 'utf8') : toBuffer(data);
+        return { getBytes: () => toSigned(bytes), contentType, name, size: bytes.length };
+      },
+      base64Decode: (s: string) => toSigned(Buffer.from(s, 'base64')),
       computeHmacSha256Signature: (value: number[] | string, key: number[] | string) =>
         toSigned(createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest()),
       getUuid: () => randomUUID(),
@@ -145,10 +164,26 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       }),
     },
     PropertiesService: {
-      getScriptProperties: () => ({ getProperty: (k: string) => world.props[k] ?? null }),
+      getScriptProperties: () => {
+        const p = {
+          getProperty: (k: string) => world.props[k] ?? null,
+          setProperty: (k: string, v: string) => {
+            world.props[k] = v;
+            return p;
+          },
+        };
+        return p;
+      },
     },
     ContentService: { createTextOutput: textOutput, MimeType: { JSON: 'JSON', TEXT: 'TEXT' } },
-    DriveApp: forbidden('DriveApp'),
+    DriveApp: {
+      createFolder: (name: string) => folderOf(`folder-${world.drive.folders.size + 1}`, name),
+      getFolderById: (id: string) => {
+        const f = world.drive.folders.get(id);
+        if (!f) throw new Error(`No item with the given ID could be found (${id}).`);
+        return folderOf(id, f.name);
+      },
+    },
     UrlFetchApp: forbidden('UrlFetchApp'),
     console: {
       log: (...a: unknown[]) => world.logs.push(a.join(' ')),

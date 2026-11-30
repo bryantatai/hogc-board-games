@@ -7,6 +7,7 @@ import { toSettingRow } from '../../shared/rows.ts';
 import { authenticate } from './auth.ts';
 import { readConfig } from './config.ts';
 import { sheetDb } from './db.ts';
+import { photoFolder, savePhoto } from './photos.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
 
 function json(value: unknown): GasTextOutput {
@@ -43,7 +44,7 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
       return json(fail('invalid', 'Bad request.'));
     }
     const result = dispatch(body, {
-      db: sheetDb(() => openBook(cfg.sheetId)),
+      db: sheetDb(() => openBook(cfg.sheetId), savePhoto),
       authenticate: (initData, maxAgeSec) => authenticate(initData, maxAgeSec, cfg.botToken),
     });
     return json(result);
@@ -51,4 +52,17 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
     console.error(`doPost failed: ${describe(err)}`);
     return json(fail('error', err instanceof SetupError ? 'The library is not set up yet.' : 'Something went wrong.'));
   }
+}
+
+/**
+ * Run once from the Apps Script editor (select "authorize", then Run) after a deploy that needs new Google
+ * permissions: it asks for them, and creates the return-photo folder if there is none yet.
+ */
+export function authorize(): string {
+  const cfg = readConfig();
+  const tabs = readTable(openBook(cfg.sheetId), 'Settings').length;
+  const folder = photoFolder();
+  const message = `OK: Sheet readable (${tabs} settings), photo folder ${folder.getId()}.`;
+  console.info(message);
+  return message;
 }
