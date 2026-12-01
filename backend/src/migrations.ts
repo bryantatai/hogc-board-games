@@ -197,6 +197,7 @@ const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'settings-2026-12-01', run: addSettingRows },
   { id: 'ranks-2026-12-01', run: realRanks },
   { id: 'shorts-2026-12-01', run: useShorts },
+  { id: 'shorts-po-2026-12-01', run: useShorts },
 ];
 
 export function runMigrations(): void {

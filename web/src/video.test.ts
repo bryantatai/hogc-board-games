@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIP_SECONDS, clipOf, embedUrl, seconds } from './video.ts';
+import { clipOf, embedUrl, seconds } from './video.ts';
 
 describe('clipOf', () => {
   it('reads the id from the usual YouTube link shapes', () => {
@@ -9,14 +9,14 @@ describe('clipOf', () => {
       'https://m.youtube.com/watch?v=dQw4w9WgXcQ&feature=share',
       'https://www.youtube.com/embed/dQw4w9WgXcQ',
     ]) {
-      expect(clipOf(url)).toEqual({ id: 'dQw4w9WgXcQ', start: 0, end: CLIP_SECONDS, portrait: false });
+      expect(clipOf(url)).toEqual({ id: 'dQw4w9WgXcQ', start: 0, end: null, portrait: false });
     }
   });
 
   it('uses Share → Start at, and an optional end', () => {
-    expect(clipOf('https://youtu.be/dQw4w9WgXcQ?t=42')).toEqual({ id: 'dQw4w9WgXcQ', start: 42, end: 42 + CLIP_SECONDS, portrait: false });
+    expect(clipOf('https://youtu.be/dQw4w9WgXcQ?t=42')).toEqual({ id: 'dQw4w9WgXcQ', start: 42, end: null, portrait: false });
     expect(clipOf('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m5s&end=80')).toEqual({ id: 'dQw4w9WgXcQ', start: 65, end: 80, portrait: false });
-    expect(clipOf('https://youtu.be/dQw4w9WgXcQ?t=30&end=10')?.end).toBe(30 + CLIP_SECONDS);
+    expect(clipOf('https://youtu.be/dQw4w9WgXcQ?t=30&end=10')?.end).toBeNull();
   });
 
   it('refuses anything that is not a YouTube video', () => {

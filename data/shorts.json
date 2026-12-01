@@ -1,6 +1,6 @@
 {
  "checkedOn": "2026-12-01",
- "method": "Official publisher channels; YouTube oEmbed says public and embeddable; title names the game",
+ "method": "UNO: official channel, oEmbed public + embeddable. AVL/CDN/MSM/SPL: picked by the PO (1 Dec 2026).",
  "swaps": [
   {
    "gameId": "UNM",
@@ -22,6 +22,34 @@
    "url": "https://www.youtube.com/shorts/mqGPynMqm2o",
    "title": "UNO Flip: Short",
    "source": "@UNO: when your friends team up so you can't win UNO 😒 | UNO Flip | #shorts"
+  },
+  {
+   "gameId": "AVL",
+   "from": "https://www.youtube.com/watch?v=zRQYLzWRuaw",
+   "url": "https://www.youtube.com/shorts/LU9aUVnPQvo",
+   "title": "Avalon: Short",
+   "source": "PO pick: Dan & Yady: Board game Avalon #funny"
+  },
+  {
+   "gameId": "CDN",
+   "from": "https://www.youtube.com/watch?v=UGKbLRuAOtE",
+   "url": "https://www.youtube.com/shorts/vccar8XmyQ0",
+   "title": "Codenames: Short",
+   "source": "PO pick: Vaseline Noodles: The Most Ridiculous Game of Codenames"
+  },
+  {
+   "gameId": "MSM",
+   "from": "https://www.youtube.com/watch?v=CTF5jAuuP0s",
+   "url": "https://www.youtube.com/shorts/V8tdHOZxJ48",
+   "title": "Moose Master: Short",
+   "source": "PO pick: Couple of Boxes: Moose Master - Laugh Until You Cry Fun"
+  },
+  {
+   "gameId": "SPL",
+   "from": "https://www.youtube.com/watch?v=_YFeGfFF-sY",
+   "url": "https://www.youtube.com/shorts/IbMivrQo-os",
+   "title": "Splendor: Short",
+   "source": "PO pick: nadiaplaysgames: So addictive, yet so simple"
   }
  ]
 }

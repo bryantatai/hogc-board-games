@@ -1,12 +1,10 @@
 // A YouTube link → what the in-app clip player needs. Crew set where the clip starts with YouTube's own
-// "Share → Start at" (…?t=42); an optional &end=57 sets where it stops. Without them: the first CLIP_SECONDS.
-
-export const CLIP_SECONDS = 20;
+// "Share → Start at" (…?t=42); an optional &end=57 sets where it stops. Otherwise it plays to the end.
 
 export interface Clip {
   id: string;
   start: number;
-  /** null = play to the end (Shorts). */
+  /** null = play to the end. */
   end: number | null;
   portrait: boolean;
 }
@@ -43,8 +41,7 @@ export function clipOf(url: string): Clip | null {
   if (!id || !ID.test(id)) return null;
   const start = seconds(u.searchParams.get('t') ?? u.searchParams.get('start')) ?? 0;
   const endRaw = seconds(u.searchParams.get('end'));
-  // A Short is already short: play all of it unless an end is given.
-  const end = endRaw !== null && endRaw > start ? endRaw : portrait ? null : start + CLIP_SECONDS;
+  const end = endRaw !== null && endRaw > start ? endRaw : null;
   return { id, start, end, portrait };
 }
 
