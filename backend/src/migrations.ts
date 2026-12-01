@@ -168,26 +168,31 @@ function useShorts(book: GasSpreadsheet): string {
   if (!sheet) return 'no Games tab';
   const values = sheet.getDataRange().getValues();
   const headers = (values[0] ?? []).map((h) => String(h ?? '').trim());
-  const [id, url, title, ok] = ['game_id', 'hook_url', 'hook_title', 'hook_ok'].map((h) => headers.indexOf(h));
-  if ([id, url, title, ok].some((c) => c! < 0)) return 'Games columns missing';
-  const list = (shorts as { swaps: { gameId: string; from: string; url: string; title: string }[] }).swaps;
+  const at = (h: string) => headers.indexOf(h);
+  const id = at('game_id');
+  if (id < 0 || at('hook_url') < 0 || at('howto_url') < 0) return 'Games columns missing';
+  const list = (shorts as { swaps: { gameId: string; which?: 'hook' | 'howto'; from: string; url: string; title: string }[] }).swaps;
   let n = 0;
   values.slice(1).forEach((r, i) => {
-    const s = list.find((x) => x.gameId === String(r[id!] ?? '').trim().toUpperCase());
-    const now = String(r[url!] ?? '').trim();
-    if (!s || (now !== s.from && now !== s.url)) return;
-    const row = i + 2;
-    sheet.getRange(row, url! + 1, 1, 1).setValues([[s.url]]);
-    sheet.getRange(row, title! + 1, 1, 1).setValues([[s.title]]);
-    sheet.getRange(row, ok! + 1, 1, 1).setValues([[true]]);
-    n++;
+    for (const s of list.filter((x) => x.gameId === String(r[id] ?? '').trim().toUpperCase())) {
+      const w = s.which ?? 'hook';
+      const [url, title, ok] = [at(`${w}_url`), at(`${w}_title`), at(`${w}_ok`)];
+      if ([url, title, ok].some((c) => c < 0)) continue;
+      const now = String(r[url] ?? '').trim();
+      if (now !== s.from && now !== s.url) continue;
+      const row = i + 2;
+      sheet.getRange(row, url + 1, 1, 1).setValues([[s.url]]);
+      sheet.getRange(row, title + 1, 1, 1).setValues([[s.title]]);
+      sheet.getRange(row, ok + 1, 1, 1).setValues([[true]]);
+      n++;
+    }
   });
   try {
     CacheService.getScriptCache().put('ver:Games', String(Date.now()), 21_600);
   } catch {
     // shows within a minute anyway
   }
-  return `${n} hook(s) now a Short`;
+  return `${n} video link(s) set`;
 }
 
 const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
@@ -200,6 +205,7 @@ const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'shorts-po-2026-12-01', run: useShorts },
   { id: 'shorts-po2-2026-12-01', run: useShorts },
   { id: 'shorts-po3-2026-12-01', run: useShorts },
+  { id: 'videos-po4-2026-12-01', run: useShorts },
 ];
 
 export function runMigrations(): void {
