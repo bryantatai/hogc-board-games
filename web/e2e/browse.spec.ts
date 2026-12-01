@@ -155,8 +155,11 @@ test('journey: return with the wrong weight twice, crew clears it, the game can 
   await expect(page.getByRole('heading', { name: 'Crew will check' })).toBeVisible();
   await mainButton(page).click(); // Done
 
-  // My games is empty again; Find shows Avalon as Out (waiting for crew).
-  await expect(page.locator('.mycard')).toHaveCount(0);
+  // My games keeps Avalon as "Crew checking" (no Return button); Find shows it as Out (waiting for crew).
+  const waiting = page.locator('.mycard', { hasText: 'Avalon' });
+  await expect(waiting.getByText('Crew checking')).toBeVisible();
+  await expect(waiting.getByRole('button', { name: 'Return' })).toHaveCount(0);
+  await shot(page, 'journey-crew-checking', info);
   await page.getByRole('button', { name: 'Find' }).click();
   await page.getByRole('searchbox', { name: 'Search games' }).fill('avalon');
   await expect(page.getByRole('button', { name: 'Avalon, Out' })).toBeVisible();
@@ -173,8 +176,9 @@ test('journey: return with the wrong weight twice, crew clears it, the game can 
   await expect(check.getByText('Back on the shelf')).toBeVisible();
   await expect(page.locator('.dcard.check', { hasText: 'Avalon' })).toHaveCount(0);
 
-  // Back as a member: Avalon is available and can be borrowed again.
+  // Back as a member: the "Crew checking" card is gone; Avalon is available and can be borrowed again.
   await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.locator('.mycard', { hasText: 'Crew checking' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Scan a sticker' }).click();
   await expect(page.getByText('Available · 1 of 1')).toBeVisible();
   await mainButton(page).click();

@@ -68,6 +68,8 @@ body {
 }
 body {
   font-family: var(--ui);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -83,6 +85,8 @@ a:focus-visible {
 /* ---------- app frame ---------- */
 #app {
   height: var(--tg-viewport-stable-height, 100vh);
+  /* Some Android phones report a Telegram viewport taller than the visible window, hiding the tab bar. */
+  height: min(var(--tg-viewport-stable-height, 100dvh), 100dvh);
   display: flex;
   flex-direction: column;
   padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left);
@@ -2836,4 +2840,17 @@ tr[id^='g-'] {
   bottom: auto;
   transform: translate(-50%, -50%);
   white-space: nowrap;
+}
+
+/* Reminders off: the chip becomes a button that asks Telegram */
+button.remind-off {
+  border: 1px dashed currentColor;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  opacity: 0.85;
+}
+button.remind-off:disabled {
+  opacity: 0.5;
 }

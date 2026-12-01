@@ -178,3 +178,13 @@ test("remove a game from the bag", async ({ page }) => {
   await page.getByRole("button", { name: "Remove Codenames" }).click();
   await expect(mainButton(page)).toHaveText("Borrow");
 });
+
+test('reminders declined: the chip offers to turn them on', async ({ page }) => {
+  await page.goto('?mock=1&as=new&pm=0&wa=deny#tgWebAppStartParam=c_CDN-B');
+  await mainButton(page).click();
+  await page.getByPlaceholder('Your CG, e.g. BE5').fill('BE5');
+  await page.getByText('I agree to the').click();
+  await mainButton(page).click();
+  await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Turn on Telegram reminders' })).toBeVisible();
+});

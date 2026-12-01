@@ -121,7 +121,14 @@ export function MyGamesScreen({
                 <b>
                   {l.title} <span class="mono">{l.code}</span>
                 </b>
-                <DueChip overdueDays={l.overdueDays} dueOn={l.dueOn} />
+                {l.checking ? (
+                  <span class="st st-serious">
+                    <span aria-hidden="true">🛎️</span>
+                    {T.crewChecking}
+                  </span>
+                ) : (
+                  <DueChip overdueDays={l.overdueDays} dueOn={l.dueOn} />
+                )}
               </div>
               {onOpenGame && (
                 <span class="my-go" aria-hidden="true">
@@ -129,19 +136,25 @@ export function MyGamesScreen({
                 </span>
               )}
             </button>
-            <div class="my-acts">
-              {l.howto && <VideoButton video={l.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
-              <button type="button" class="vbtn" onClick={() => onMoment(l)}>
-                <span class="vplay cam" aria-hidden="true">
-                  📸
-                </span>
-                {T.shareMoment}
-              </button>
-            </div>
-            <button type="button" class="btn" onClick={() => onReturn(l)}>
-              <Icon.ret />
-              {T.returnTitle}
-            </button>
+            {l.checking ? (
+              <p class="hint left">{T.crewCheckingHint}</p>
+            ) : (
+              <>
+                <div class="my-acts">
+                  {l.howto && <VideoButton video={l.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
+                  <button type="button" class="vbtn" onClick={() => onMoment(l)}>
+                    <span class="vplay cam" aria-hidden="true">
+                      📸
+                    </span>
+                    {T.shareMoment}
+                  </button>
+                </div>
+                <button type="button" class="btn" onClick={() => onReturn(l)}>
+                  <Icon.ret />
+                  {T.returnTitle}
+                </button>
+              </>
+            )}
           </article>
         ))}
         {/* Shown at once (not after the server answers): scanning is the next step either way. */}

@@ -439,8 +439,8 @@ describe('journey: borrow → wrong weight twice → crew resolves (built Code.g
     expect(write('loan.borrow', { code: 'SPL-A' }, { userId: OTHER, requestId: rid() })).toMatchObject({ ok: false, code: 'conflict' });
     const spl = (call('browse', {}, OTHER) as { data: { games: { gameId: string; free: number; total: number }[] } }).data.games.find((g) => g.gameId === 'SPL')!;
     expect(spl.free).toBe(spl.total - 1);
-    // The member's own My games no longer lists it (the box is at the Helpdesk).
-    expect((call('browse', {}, NEW, 'Wei Ling') as { data: { mine: unknown[] } }).data.mine).toEqual([]);
+    // The member's own My games keeps it as "Crew checking" (no Return) until crew finish.
+    expect((call('browse', {}, NEW, 'Wei Ling') as { data: { mine: unknown[] } }).data.mine).toEqual([expect.objectContaining({ code: 'SPL-A', checking: true })]);
     // Crew dashboard: one check with the borrower, the expected weight and both tries.
     const dash = call('crew.dashboard', {}, CREW) as { data: { counts: { checks: number }; checks: { loanId: string; name: string; cg: string; expectedG: number; tries: { typedG: number; photoFileId: string }[] }[] } };
     expect(dash.data.counts.checks).toBe(1);

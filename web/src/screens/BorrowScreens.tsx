@@ -1,5 +1,5 @@
 // Step ②: first-time welcome (name from Telegram, CG typed once, "I agree to the rules") and the "Have fun!" screen.
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { BorrowResult, CopyView } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
@@ -160,6 +160,7 @@ export function BorrowedScreen({
   results,
   failed,
   reminder,
+  onTurnOnReminders,
   onDone,
   onOpenVideo,
   onMoment,
@@ -167,6 +168,8 @@ export function BorrowedScreen({
   results: BorrowResult[];
   failed: { code: string; title: string; message: string }[];
   reminder: boolean;
+  /** Reminders are off: ask Telegram again (resolves true when allowed). */
+  onTurnOnReminders?: () => Promise<boolean>;
   onDone: () => void;
   onOpenVideo: (url: string) => void;
   onMoment: () => void;
@@ -199,13 +202,15 @@ export function BorrowedScreen({
             {T.notBorrowed(failed.map((f) => `${f.title} (${f.message.replace(/\.$/, '')})`).join(', '))}
           </span>
         )}
-        {reminder && (
+        {reminder ? (
           <span class="remind">
             <span class="bi">
               <Icon.plane />
             </span>
             {T.reminderOn}
           </span>
+        ) : (
+          onTurnOnReminders && <TurnOnReminders onAsk={onTurnOnReminders} />
         )}
         {result.howto && <VideoButton video={result.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
         <button type="button" class="vbtn" onClick={onMoment}>
@@ -219,5 +224,26 @@ export function BorrowedScreen({
         {T.done}
       </button>
     </div>
+  );
+}
+
+function TurnOnReminders({ onAsk }: { onAsk: () => Promise<boolean> }) {
+  const [state, setState] = useState<'idle' | 'asking' | 'no'>('idle');
+  if (state === 'no') return <p class="hint" role="status">{T.reminderBlocked}</p>;
+  return (
+    <button
+      type="button"
+      class="remind remind-off"
+      disabled={state === 'asking'}
+      onClick={() => {
+        setState('asking');
+        void onAsk().then((ok) => setState(ok ? 'idle' : 'no'));
+      }}
+    >
+      <span class="bi">
+        <Icon.plane />
+      </span>
+      {T.reminderTurnOn}
+    </button>
   );
 }

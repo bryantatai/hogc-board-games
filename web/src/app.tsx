@@ -711,6 +711,19 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           results={view.results}
           failed={view.failed}
           reminder={writeAccess === 'allowed'}
+          onTurnOnReminders={
+            api
+              ? () =>
+                  new Promise<boolean>((resolve) => {
+                    const asked = tg.requestWriteAccess((granted) => {
+                      setWriteAccess(granted ? 'allowed' : 'denied');
+                      void api.call('member.writeAccess', { allowed: granted });
+                      resolve(granted);
+                    });
+                    if (!asked) resolve(false);
+                  })
+              : undefined
+          }
           onDone={goHome}
           onOpenVideo={openVideo}
           onMoment={() => view.name === 'borrowed' && openMoment(view.results[0]!.code, view.results[0]!.title)}

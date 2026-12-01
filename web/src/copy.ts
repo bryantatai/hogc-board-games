@@ -43,6 +43,10 @@ export const T = {
 
   haveFun: 'Have fun!',
   reminderOn: 'Reminder on Telegram',
+  reminderTurnOn: 'Turn on Telegram reminders',
+  reminderBlocked: 'Telegram said no. Open @hogc_boardgames_bot and press Start to get reminders.',
+  crewChecking: 'Crew checking',
+  crewCheckingHint: 'Leave it at the Helpdesk. Crew will check it and message you on Telegram.',
   done: 'Done',
 
   returnTitle: 'Return',

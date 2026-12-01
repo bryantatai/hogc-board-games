@@ -33,6 +33,8 @@ export interface MyLoan {
   /** 0 = due today; 1+ = days overdue. */
   overdueDays: number;
   howto?: { url: string; title: string };
+  /** Returned, but the weight looked off: crew are checking it (it leaves My games once they finish). */
+  checking?: boolean;
 }
 
 export interface Browse {
@@ -151,8 +153,9 @@ export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
 
   const byCode = new Map(db.copies().map((c) => [c.code, c]));
   const gameById = new Map(db.games().map((g) => [g.game_id, g]));
+  const waiting = (l: (typeof loans)[number]) => !!l.returned_at && l.check_result === 'crew' && !l.resolved_at;
   const mine = loans
-    .filter((l) => isOpenLoan(l) && l.tg_id === tgId)
+    .filter((l) => l.tg_id === tgId && (isOpenLoan(l) || waiting(l)))
     .map((l) => {
       const gameId = byCode.get(l.code)?.game_id ?? '';
       return {
@@ -163,9 +166,10 @@ export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
         dueOn: l.due_on,
         overdueDays: l.due_on ? Math.max(0, daysBetween(l.due_on, today)) : 0,
         ...pickHowto(gameById.get(gameId)),
+        ...(waiting(l) ? { checking: true, overdueDays: 0 } : {}),
       };
     })
-    .sort((a, b) => b.overdueDays - a.overdueDays || a.title.localeCompare(b.title));
+    .sort((a, b) => Number(!!a.checking) - Number(!!b.checking) || b.overdueDays - a.overdueDays || a.title.localeCompare(b.title));
 
   const ids = new Set(games.map((g) => g.gameId));
   const picks = setting(db, 'featured')
