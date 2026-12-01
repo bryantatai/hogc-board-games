@@ -766,7 +766,7 @@ describe('one-off migrations', () => {
     expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
-    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01');
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01');
     expect(row('UNF')[h.indexOf('hook_url')]).toBe('https://www.youtube.com/shorts/mqGPynMqm2o');
     expect(row('UNF')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('hook_url')]).toBe('https://www.youtube.com/shorts/vccar8XmyQ0');
