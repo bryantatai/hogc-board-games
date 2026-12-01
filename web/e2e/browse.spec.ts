@@ -18,6 +18,12 @@ async function shot(page: Page, name: string, info: TestInfo): Promise<void> {
 const calls = (page: Page) => page.evaluate(() => window.__tgMockCalls ?? []);
 const mainButton = (page: Page) => page.locator('#tgm-main');
 
+/** Borrow, then confirm the return-day popup (Tonight is already chosen). */
+const borrowTap = async (page: Page) => {
+  await mainButton(page).click();
+  await page.getByRole('dialog', { name: 'When will you bring it back?' }).getByRole('button', { name: /^Borrow/ }).click();
+};
+
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('https://telegram.org/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
@@ -181,7 +187,7 @@ test('journey: return with the wrong weight twice, crew clears it, the game can 
   await expect(page.locator('.mycard', { hasText: 'Crew checking' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Scan a sticker' }).click();
   await expect(page.getByText('Available · 1 of 1')).toBeVisible();
-  await mainButton(page).click();
+  await borrowTap(page);
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
 });
 

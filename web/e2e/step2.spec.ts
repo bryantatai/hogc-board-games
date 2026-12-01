@@ -19,6 +19,12 @@ async function shot(page: Page, name: string, info: TestInfo): Promise<void> {
 const calls = (page: Page) => page.evaluate(() => window.__tgMockCalls ?? []);
 const mainButton = (page: Page) => page.locator('#tgm-main');
 
+/** Borrow, then confirm the return-day popup (Tonight is already chosen). */
+const borrowTap = async (page: Page) => {
+  await mainButton(page).click();
+  await page.getByRole('dialog', { name: 'When will you bring it back?' }).getByRole('button', { name: /^Borrow/ }).click();
+};
+
 let outside: string[];
 
 test.beforeEach(async ({ page }) => {
@@ -43,7 +49,7 @@ test.afterEach(() => {
 test('a returning member borrows in one tap', async ({ page }, info) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_CDN-B');
   await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible();
-  await mainButton(page).click();
+  await borrowTap(page);
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
   await expect(page.getByText('End of day')).toBeVisible();
   await expect(page.getByText('Reminder on Telegram')).toBeVisible();
@@ -59,7 +65,7 @@ test('a returning member borrows in one tap', async ({ page }, info) => {
 
 test('after borrowing, scanning that copy again opens Return', async ({ page }) => {
   await page.goto('?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/CDN-B#tgWebAppStartParam=c_CDN-B');
-  await mainButton(page).click();
+  await borrowTap(page);
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Scan a sticker' }).click();
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
@@ -90,7 +96,7 @@ test('first time: welcome, CG, rules, agree, then borrow and allow reminders', a
   await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true'); // CG still empty
   await page.getByPlaceholder('Your CG, e.g. BE5').fill('be5');
   await expect(mainButton(page)).not.toHaveAttribute('aria-disabled', 'true');
-  await mainButton(page).click();
+  await borrowTap(page);
 
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
   await expect.poll(() => calls(page)).toContain('requestWriteAccess');
@@ -102,7 +108,7 @@ test('first time, reminders declined: no reminder chip', async ({ page }) => {
   await mainButton(page).click();
   await page.getByPlaceholder('Your CG, e.g. BE5').fill('BE5');
   await page.getByText('I agree to the').click();
-  await mainButton(page).click();
+  await borrowTap(page);
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
   await expect.poll(() => calls(page)).toContain('requestWriteAccess');
   await expect(page.getByText('Reminder on Telegram')).toBeHidden();
@@ -118,7 +124,7 @@ test('Back on the welcome returns to the copy', async ({ page }) => {
 
 test('someone else takes it first: "Just taken"', async ({ page }, info) => {
   await page.goto('?mock=1&race=CDN-B#tgWebAppStartParam=c_CDN-B');
-  await mainButton(page).click();
+  await borrowTap(page);
   await expect(page.getByRole('heading', { name: 'Just taken' })).toBeVisible();
   await expect(page.getByText('Someone borrowed it first. Try another copy.')).toBeVisible();
   await expect(mainButton(page)).toHaveText('Scan another sticker');
@@ -129,7 +135,7 @@ test('someone else takes it first: "Just taken"', async ({ page }, info) => {
 test('a slow save shows progress, then "Still saving…"', async ({ page }, info) => {
   await page.goto('?mock=1&delay=4500#tgWebAppStartParam=c_CDN-B');
   await expect(page.getByRole('heading', { name: 'Codenames', exact: true })).toBeVisible({ timeout: 10000 });
-  await mainButton(page).click();
+  await borrowTap(page);
   await expect(page.locator('#tgm-main.busy')).toBeVisible();
   await expect(mainButton(page)).toHaveText('Still saving…', { timeout: 5000 });
   await shot(page, 'saving', info);
@@ -147,14 +153,20 @@ test('a copy opened from a sticker has Back, which goes home', async ({ page }) 
 test("borrow two games in one go, back on a chosen day", async ({ page }, info) => {
   await page.goto("?mock=1&scan=https://bryantatai.github.io/hogc-board-games/c/SPL-A#tgWebAppStartParam=c_CDN-B");
   await expect(page.getByRole("heading", { name: "Codenames", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Tonight/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: /Tonight/ })).toHaveCount(0); // the day is asked after Borrow
   await page.getByRole("button", { name: /Add another game/ }).click();
   await expect(page.getByRole("heading", { name: "Splendor" })).toBeVisible();
   await expect(page.getByRole("region", { name: "In your bag · 1" })).toContainText("Codenames");
   await expect(mainButton(page)).toHaveText("Borrow 2 games");
-  await page.getByRole("button", { name: /^Tomorrow/ }).click();
+  // (the day is picked in the popup after Borrow)
   await shot(page, "bag", info);
   await mainButton(page).click();
+  const sheet = page.getByRole("dialog", { name: "When will you bring it back?" });
+  await expect(sheet.getByRole("radio", { name: /Tonight/ })).toHaveAttribute("aria-checked", "true");
+  await sheet.getByRole("radio", { name: /^Tomorrow/ }).click();
+  await expect(sheet.getByRole("button", { name: "Borrow 2 games" })).toBeVisible();
+  await shot(page, "due-popup", info);
+  await sheet.getByRole("button", { name: /^Borrow/ }).click();
   await expect(page.getByRole("heading", { name: "Have fun!" })).toBeVisible();
   await expect(page.locator('.due-big')).toHaveText(/Due [A-Z][a-z]{2} \d+ [A-Z][a-z]{2}/);
   await expect(page.getByText("Also: Splendor")).toBeVisible();
@@ -167,7 +179,7 @@ test("a bag game taken meanwhile is reported; the others are borrowed", async ({
   await page.goto("?mock=1&race=CDN-B&scan=https://bryantatai.github.io/hogc-board-games/c/SPL-A#tgWebAppStartParam=c_CDN-B");
   await page.getByRole("button", { name: /Add another game/ }).click();
   await expect(mainButton(page)).toHaveText("Borrow 2 games");
-  await mainButton(page).click();
+  await borrowTap(page);
   await expect(page.getByRole("heading", { name: "Have fun!" })).toBeVisible();
   await expect(page.getByText(/Not borrowed: Codenames/)).toBeVisible();
 });
@@ -184,7 +196,7 @@ test('reminders declined: the chip offers to turn them on', async ({ page }) => 
   await mainButton(page).click();
   await page.getByPlaceholder('Your CG, e.g. BE5').fill('BE5');
   await page.getByText('I agree to the').click();
-  await mainButton(page).click();
+  await borrowTap(page);
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Turn on Telegram reminders' })).toBeVisible();
 });

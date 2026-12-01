@@ -15,7 +15,7 @@ import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/Borro
 import { CopyScreen } from './screens/CopyScreen.tsx';
 import { DashboardScreen } from './screens/DashboardScreen.tsx';
 import { MomentPost, MomentsStrip, type MomentForm } from './screens/MomentScreens.tsx';
-import { BagStrip, DuePicker, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
+import { BagStrip, DueSheet, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
 import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
@@ -92,6 +92,12 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   // Several games at once, and the return day (default: tonight).
   const [bag, setBag] = useState<CopyView[]>([]);
   const [dueOn, setDueOn] = useState(todaySgt);
+  /** Borrow was tapped: the return-day popup is open for these games. */
+  const [askDue, setAskDue] = useState<Omit<Pending, 'dueOn'> | null>(null);
+  const openDue = (p: Omit<Pending, 'dueOn'>) => {
+    setDueOn(todaySgt());
+    setAskDue(p);
+  };
   const latest = useRef(0);
   const asked = useRef(false);
   // My games and Find show the last visit's data at once (this phone, this person), then refresh.
@@ -349,7 +355,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   const borrowBag = (from: From) => {
     if (bag.length === 0) return;
     if (member === false) setView({ name: 'welcome', copy: bag[bag.length - 1]!, from });
-    else borrow({ copies: bag, requestId: makeRequestId(), from, dueOn });
+    else openDue({ copies: bag, requestId: makeRequestId(), from });
   };
 
   const startReturn = (ret: Ret, photo: Shrunk) => setView({ name: 'photo', ret: { ...ret, photo } });
@@ -436,7 +442,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           text: n > 1 ? T.borrowN(n) : T.borrow,
           onClick: () => {
             if (member === false) setView({ name: 'welcome', copy, from });
-            else borrow({ copies: withBag(copy), requestId: makeRequestId(), from, dueOn });
+            else openDue({ copies: withBag(copy), requestId: makeRequestId(), from });
           },
         };
   }
@@ -448,7 +454,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       : {
           text: T.borrow,
           active: form.agree && cg !== null,
-          onClick: () => cg && borrow({ copies: withBag(copy), join: { cg }, requestId: makeRequestId(), from, dueOn }),
+          onClick: () => cg && openDue({ copies: withBag(copy), join: { cg }, requestId: makeRequestId(), from }),
         };
   }
   if (view.name === 'unconfirmed') {
@@ -492,6 +498,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     const { code, from } = view;
     main = { text: T.tryAgain, onClick: () => load(code, from) };
   }
+  // While the return-day popup is open, its own button borrows (Telegram's button hides; Back closes it).
+  if (askDue) main = null;
   useMainButton(tg, main);
 
   // Every screen except home leads back home, including a copy opened straight from a sticker.
@@ -526,6 +534,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     const { ret } = view;
     back = () => setView({ name: 'photo', ret });
   }
+  if (askDue) back = () => setAskDue(null);
   useBackButton(tg, back);
 
   // Lists keep their scroll position: going back to My games or a Find list lands where you were.
@@ -560,6 +569,19 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
 
   return (
     <CoverContext.Provider value={coverSources}>
+    {askDue && (
+      <DueSheet
+        value={dueOn}
+        onChange={setDueOn}
+        count={askDue.copies.length}
+        onClose={() => setAskDue(null)}
+        onConfirm={() => {
+          const p = askDue;
+          setAskDue(null);
+          borrow({ ...p, dueOn });
+        }}
+      />
+    )}
     <datalist id="cg-codes">
       {CG_CODES.map((c) => (
         <option key={c} value={c} />
@@ -628,7 +650,6 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       {view.name === 'copy' && (
         <div class="pad borrow-extras">
           <BagStrip bag={bag.filter((c) => c.code !== view.copy.code)} onRemove={removeFromBag} onBorrowBag={view.copy.status === 'free' ? undefined : () => borrowBag(view.from)} />
-          {view.copy.status === 'free' && <DuePicker value={dueOn} onChange={setDueOn} />}
           {view.copy.status === 'free' && tg.canScan() && withBag(view.copy).length < MAX_BAG && (
             <button type="button" class="btn2" onClick={() => view.name === 'copy' && addToBag(view.copy)}>
               ＋ {T.addAnother}
@@ -701,11 +722,6 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           form={form}
           onChange={(next) => setForm((f) => ({ ...f, ...next }))}
         />
-      )}
-      {view.name === 'welcome' && (
-        <div class="pad borrow-extras">
-          <DuePicker value={dueOn} onChange={setDueOn} />
-        </div>
       )}
       {view.name === 'borrowed' && <BorrowedScreen
           results={view.results}

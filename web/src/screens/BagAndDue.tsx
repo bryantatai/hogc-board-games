@@ -1,4 +1,5 @@
 // Borrowing several games (the bag) and choosing the return day (Tonight · Tomorrow · Pick a day).
+import { useEffect, useRef } from 'preact/hooks';
 import type { CopyView } from '../../../shared/api.ts';
 import { dayLabel } from '../../../shared/messages.ts';
 import { sgtDate } from '../../../shared/time.ts';
@@ -73,5 +74,77 @@ export function BagStrip({ bag, onRemove, onBorrowBag }: { bag: CopyView[]; onRe
         </button>
       )}
     </section>
+  );
+}
+
+/** After Borrow: "When will you bring it back?" Tonight (end of day) is already chosen; one tap confirms. */
+export function DueSheet({
+  value,
+  onChange,
+  count,
+  onConfirm,
+  onClose,
+}: {
+  value: string;
+  onChange: (ymd: string) => void;
+  count: number;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const today = todaySgt();
+  const tomorrow = addDays(today, 1);
+  const picked = value !== today && value !== tomorrow;
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    okRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const opt = (on: boolean, icon: string, label: string, sub: string, pick?: () => void) => (
+    <button type="button" class="dopt" role="radio" aria-checked={on} onClick={pick}>
+      <span class="dopt-i" aria-hidden="true">{icon}</span>
+      <span class="dopt-t">
+        <b>{label}</b>
+        <small>{sub}</small>
+      </span>
+      <span class="dopt-r" aria-hidden="true" />
+    </button>
+  );
+  return (
+    <div class="overlay">
+      <button type="button" class="scrim" tabIndex={-1} aria-label={T.cancel} onClick={onClose} />
+      <div class="bsheet due-sheet" role="dialog" aria-modal="true" aria-label={T.whenBack}>
+        <span class="grab" aria-hidden="true" />
+        <h2 class="due-h">{T.whenBack}</h2>
+        <div class="dopts" role="radiogroup" aria-label={T.whenBack}>
+          {opt(value === today, '🌙', T.tonight, T.endOfDayDefault, () => onChange(today))}
+          {opt(value === tomorrow, '☀️', T.tomorrow, dayLabel(tomorrow), () => onChange(tomorrow))}
+          <div class="dopt" role="radio" aria-checked={picked}>
+            <span class="dopt-i" aria-hidden="true">📅</span>
+            <span class="dopt-t">
+              <b>{picked ? dayLabel(value) : T.pickDay}</b>
+              <small>{T.upToDays(MAX_DAYS)}</small>
+            </span>
+            <span class="dopt-r" aria-hidden="true" />
+            <input
+              type="date"
+              class="due-date"
+              min={today}
+              max={addDays(today, MAX_DAYS)}
+              value={value}
+              aria-label={T.pickDay}
+              onChange={(e) => {
+                const v = (e.currentTarget as HTMLInputElement).value;
+                if (v) onChange(v);
+              }}
+            />
+          </div>
+        </div>
+        <button type="button" class="btn" ref={okRef} onClick={onConfirm}>
+          {count > 1 ? T.borrowN(count) : T.borrow}
+        </button>
+      </div>
+    </div>
   );
 }

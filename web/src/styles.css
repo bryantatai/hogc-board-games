@@ -2854,3 +2854,72 @@ button.remind-off {
 button.remind-off:disabled {
   opacity: 0.5;
 }
+
+/* Return-day popup (after Borrow) */
+.due-sheet {
+  gap: 12px;
+}
+.due-h {
+  font: 800 22px/1.2 var(--ui);
+  margin: 4px 2px 2px;
+}
+.dopts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dopt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 14px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dopt[aria-checked='true'] {
+  border-color: #111;
+  background: #fff8dc;
+  color: #111;
+}
+.dopt-i {
+  font-size: 24px;
+  width: 30px;
+  text-align: center;
+}
+.dopt-t {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.dopt-t b {
+  font-size: 17px;
+}
+.dopt-t small {
+  font-size: 14px;
+  opacity: 0.75;
+}
+.dopt-r {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0.6;
+}
+.dopt[aria-checked='true'] .dopt-r {
+  opacity: 1;
+  background: radial-gradient(circle, #111 0 5px, transparent 6px);
+}
+.dopt .due-date {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
