@@ -45,6 +45,9 @@ export function doGet(e?: GasWebEvent): GasTextOutput {
 /** Reads that put the first screens up. They may use cached Members, Crew and live loans (see db.ts). */
 const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session'];
 
+/** A member's own writes. Inside the lock they may take Games, Settings and Crew from the cache (see db.ts). */
+const MEMBER_WRITES: readonly string[] = ['loan.borrow', 'loan.borrowMany', 'loan.return', 'member.writeAccess', 'moment.post'];
+
 /**
  * Simple trigger: someone edited a cell by hand in the Sheet. The cached copy of that tab is dropped, so the app
  * shows the edit at once. (Runs only when the script is attached to the Sheet.)
@@ -105,11 +108,11 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
       return openBook(cfg.sheetId);
     };
     const result = dispatch(body, {
-      db: sheetDb(book, { savePhoto, readPhoto }, { startup: STARTUP_ACTIONS.includes(action) }),
+      db: sheetDb(book, { savePhoto, readPhoto }, { startup: STARTUP_ACTIONS.includes(action), memberWrite: MEMBER_WRITES.includes(action) }),
       authenticate: (initData, maxAgeSec) => authenticate(initData, maxAgeSec, cfg.botToken),
     });
     // Timing for the Executions log: how long the script itself took, and whether it had to open the Sheet.
-    if (STARTUP_ACTIONS.includes(action)) console.info(`${action}: ${Date.now() - began} ms, ${openedSheet ? 'Sheet' : 'cache only'}`);
+    if (STARTUP_ACTIONS.includes(action) || MEMBER_WRITES.includes(action)) console.info(`${action}: ${Date.now() - began} ms, ${openedSheet ? 'Sheet' : 'cache only'}`);
     return json(result);
   } catch (err) {
     console.error(`doPost failed: ${describe(err)}`);

@@ -59,14 +59,25 @@ export function dropCached(tabs: readonly TabName[], cache: GasCache | null = sh
 export interface DbOptions {
   /** A start-up read (boot, browse, copy.get, session): Members, Crew and the live loans may come from the cache. */
   startup?: boolean;
+  /**
+   * A member's own write (borrow, return, a Moment): inside the lock, Games, Settings, Crew and Members may come
+   * from the cache (kept right by app writes and the Sheet's edit triggers). What decides the write (Loans, Copies,
+   * ReturnAttempts) is still read from the Sheet. Crew actions never set this.
+   */
+  memberWrite?: boolean;
 }
+
+/** What a member's write may take from the cache while it holds the lock. */
+const TRUSTED_IN_LOCK: readonly string[] = ['Games', 'Settings', 'Crew', 'Members'];
+/** New rows for these tabs are collected during a write and added in one go per tab just before the lock is released. */
+const BUFFERED: readonly TabName[] = ['Loans', 'Members', 'ReturnAttempts', 'Reminders', 'StatusEvents', 'Moments'];
 
 export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts: DbOptions = {}): WriteDb {
   let book: GasSpreadsheet | null = null;
   const open = () => (book ??= openBook());
   const cache = new Map<string, unknown[]>();
   const shared = sharedCache();
-  const names: readonly CacheName[] = opts.startup ? [...BASE, ...STARTUP] : BASE;
+  const names: readonly CacheName[] = opts.startup ? [...BASE, ...STARTUP] : opts.memberWrite ? [...BASE, 'Crew', 'Members'] : BASE;
   let locked = false;
   /** What the script cache held when this request first asked: versions, and the rows found under them. */
   let fetched: { vers: Record<string, string>; hits: Map<CacheName, unknown[]> } | null = null;
@@ -121,7 +132,8 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
   /** Converted rows under `name`: the script cache when allowed and present, else the Sheet (then cached). */
   function load<T>(name: string, read: () => T[]): T[] {
     if (!cache.has(name)) {
-      const cacheable = shared && !locked && (names as readonly string[]).includes(name);
+      const inLockOk = !locked || (opts.memberWrite === true && TRUSTED_IN_LOCK.includes(name));
+      const cacheable = shared && inLockOk && (names as readonly string[]).includes(name);
       if (!cacheable) cache.set(name, read());
       else {
         const { vers, hits } = fetchShared();
@@ -136,7 +148,15 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
     }
     return cache.get(name) as T[];
   }
-  const table = <T>(tab: TabName, convert: (r: RawRow) => T) => load(tab, () => readTable(open(), tab).map(convert));
+  /** Rows waiting to be added to the Sheet at the end of this write (already visible to the reads in it). */
+  const pending = new Map<TabName, RawRow[]>();
+  /** A tab's cells as read inside this lock: lets the rows added at the end skip reading the tab again. */
+  const raw = new Map<TabName, GasCell[][]>();
+  const table = <T>(tab: TabName, convert: (r: RawRow) => T) =>
+    load(tab, () => [
+      ...readTable(open(), tab, locked ? (v) => raw.set(tab, v) : undefined).map(convert),
+      ...((pending.get(tab) ?? []) as unknown as T[]),
+    ]);
 
   /** Tabs written during this request; their cached copies are dropped when the lock is released. */
   const dirty = new Set<TabName>();
@@ -150,6 +170,42 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
     for (const k of [...cache.keys()]) if (k === tab || k.startsWith(`${tab}:`)) cache.delete(k);
     dirty.add(tab);
     if (!locked) flush();
+  };
+  /** Marks a tab as written (its shared copy is dropped at the end) while keeping this request's own rows. */
+  const touch = (tab: TabName) => {
+    for (const k of [...cache.keys()]) if (k.startsWith(`${tab}:`)) cache.delete(k);
+    dirty.add(tab);
+    if (!locked) flush();
+  };
+  /**
+   * Adds rows. Inside a write they are kept until the lock is about to be released, then written with one Sheet
+   * read per tab (so three games cost the same as one, and a write that fails half-way adds nothing).
+   */
+  const add = (tab: TabName, rows: object[]) => {
+    if (!locked || !BUFFERED.includes(tab)) {
+      appendRows(open(), tab, rows as RawRow[]);
+      forget(tab);
+      return;
+    }
+    pending.set(tab, [...(pending.get(tab) ?? []), ...(rows as RawRow[])]);
+    (cache.get(tab) as object[] | undefined)?.push(...rows);
+    touch(tab);
+  };
+  const writePending = () => {
+    for (const [tab, rows] of pending) {
+      appendRows(open(), tab, rows, raw.get(tab));
+      raw.delete(tab);
+    }
+    pending.clear();
+  };
+  /** Changes rows already in the Sheet; this request's own copy of them is patched the same way. */
+  const change = (tab: TabName, keyHeader: string, keyValue: string, patch: object): number => {
+    if (pending.has(tab)) writePending();
+    const n = updateWhere(open(), tab, keyHeader, keyValue, patch as RawRow);
+    raw.delete(tab);
+    for (const row of (cache.get(tab) ?? []) as Record<string, unknown>[]) if (String(row[keyHeader]) === keyValue) Object.assign(row, patch);
+    touch(tab);
+    return n;
   };
   return {
     games: () => table('Games', toGameRow),
@@ -165,39 +221,35 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
     settings: () => table('Settings', toSettingRow),
     attempts: () => table('ReturnAttempts', toAttemptRow),
     moments: () => table('Moments', toMomentRow),
-    // Inside a write: everything is read fresh from the Sheet (never from the shared cache).
+    // Inside a write: read fresh from the Sheet (see DbOptions.memberWrite for the one exception).
     withLock: (fn) =>
       withScriptLock(() => {
         cache.clear();
+        pending.clear();
+        raw.clear();
         fetched = null;
         locked = true;
         try {
-          return fn();
+          const out = fn();
+          writePending();
+          return out;
         } finally {
+          // If the action failed, its collected rows are dropped: nothing half-written.
+          pending.clear();
+          raw.clear();
           locked = false;
           flush();
         }
       }),
-    addMember(row) {
-      appendRows(open(), 'Members', [row as unknown as RawRow]);
-      forget('Members');
-    },
-    addLoan(row) {
-      appendRows(open(), 'Loans', [row as unknown as RawRow]);
-      forget('Loans');
-    },
+    addMember: (row) => add('Members', [row]),
+    addLoan: (row) => add('Loans', [row]),
     setWriteAccess(tgId, value) {
-      updateWhere(open(), 'Members', 'tg_id', tgId, { write_access: value });
-      forget('Members');
+      change('Members', 'tg_id', tgId, { write_access: value });
     },
     updateLoan(loanId, patch) {
-      updateWhere(open(), 'Loans', 'loan_id', loanId, patch as RawRow);
-      forget('Loans');
+      change('Loans', 'loan_id', loanId, patch);
     },
-    addAttempt(row) {
-      appendRows(open(), 'ReturnAttempts', [row as unknown as RawRow]);
-      cache.delete('ReturnAttempts');
-    },
+    addAttempt: (row) => add('ReturnAttempts', [row]),
     savePhoto: photos.savePhoto,
     readPhoto: photos.readPhoto,
     updateCopy(code, patch) {
@@ -205,9 +257,7 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
       forget('Copies');
       if (n === 0) throw new SetupError(`Copies row ${code} not found for an update.`);
     },
-    addStatusEvent(row) {
-      appendRows(open(), 'StatusEvents', [row as unknown as RawRow]);
-    },
+    addStatusEvent: (row) => add('StatusEvents', [row]),
     addGame(row) {
       appendRows(open(), 'Games', [row as unknown as RawRow]);
       forget('Games');
@@ -221,17 +271,11 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
       forget('Games');
       if (n === 0) throw new SetupError(`Games row ${gameId} not found for an update.`);
     },
-    addMoment(row) {
-      appendRows(open(), 'Moments', [row as unknown as RawRow]);
-      cache.delete('Moments');
-    },
+    addMoment: (row) => add('Moments', [row]),
     updateMoment(id, patch) {
-      updateWhere(open(), 'Moments', 'moment_id', id, patch as RawRow);
-      cache.delete('Moments');
+      change('Moments', 'moment_id', id, patch);
     },
-    queueMessage(row) {
-      appendRows(open(), 'Reminders', [row as unknown as RawRow]);
-    },
+    queueMessage: (row) => add('Reminders', [row]),
   };
 }
 

@@ -39,8 +39,9 @@ function checkHeaders(tab: TabName, headers: string[]): void {
 }
 
 /** Every data row of a tab as {header: value}. Blank rows are skipped. Extra columns are kept but ignored. */
-export function readTable(book: GasSpreadsheet, tab: TabName): RawRow[] {
+export function readTable(book: GasSpreadsheet, tab: TabName, keep?: (values: GasCell[][]) => void): RawRow[] {
   const values = sheetOf(book, tab).getDataRange().getValues();
+  keep?.(values);
   const headers = headersOf(values);
   checkHeaders(tab, headers);
   return values
@@ -59,10 +60,15 @@ export function readTable(book: GasSpreadsheet, tab: TabName): RawRow[] {
  * Appends rows, matching keys to headers by name. Text columns are set to plain text ("@") first so "2-5" or an
  * ISO timestamp is never turned into a date, and free text gets the formula guard. Call inside withScriptLock.
  */
-export function appendRows(book: GasSpreadsheet, tab: TabName, rows: RawRow[]): void {
+/**
+ * `known`: the tab's cells as read a moment ago under the same lock (saves reading them again to find the end).
+ */
+export function appendRows(book: GasSpreadsheet, tab: TabName, rows: RawRow[], known?: GasCell[][]): void {
   if (rows.length === 0) return;
   const sheet = sheetOf(book, tab);
-  const headers = headersOf(sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues());
+  // One read gives both the header row and where the data ends (each read is a round trip to the Sheet).
+  const values = known ?? sheet.getDataRange().getValues();
+  const headers = headersOf(values);
   checkHeaders(tab, headers);
   const numbers = new Set<string>(NUMBER_COLUMNS[tab] ?? []);
   const booleans = new Set<string>(BOOLEAN_COLUMNS[tab] ?? []);
@@ -70,7 +76,6 @@ export function appendRows(book: GasSpreadsheet, tab: TabName, rows: RawRow[]): 
   // The new row goes after the last row with app data (helper formulas can make the sheet look longer).
   const contract = new Set<string>(TABS[tab]);
   const own = headers.map((h, i) => (contract.has(h) ? i : -1)).filter((i) => i >= 0);
-  const values = sheet.getDataRange().getValues();
   let last = 1;
   values.forEach((row, i) => {
     if (i > 0 && own.some((c) => row[c] !== '' && row[c] !== null && row[c] !== undefined)) last = i + 1;

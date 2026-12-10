@@ -743,6 +743,76 @@ describe('speed: start-up reads without the Sheet', () => {
   });
 });
 
+describe('speed: borrow and return read the Sheet as little as is safe', () => {
+  const reads = (fn: () => unknown): number => {
+    const before = world_calls.reads;
+    fn();
+    return world_calls.reads - before;
+  };
+  const warm = () => (app as unknown as { sendQueued(): number }).sendQueued();
+
+  it('a borrow reads Loans and Copies, then the Reminders tab to add its message', () => {
+    warm();
+    let res: unknown;
+    const n = reads(() => (res = write('loan.borrow', { code: 'CDN-B' })));
+    expect(res).toMatchObject({ ok: true });
+    expect(n).toBe(3); // was 10
+    expect(rowsOf('Loans').at(-1)).toMatchObject({ code: 'CDN-B' });
+    expect(rowsOf('Reminders').at(-1)).toMatchObject({ kind: 'borrowed' });
+  });
+
+  it('three games in one borrow cost the same reads as one, and each gets its loan and message', () => {
+    warm();
+    let res: unknown;
+    const n = reads(() => (res = write('loan.borrowMany', { codes: ['CDN-B', 'SPL-A', 'SPL-B'] })));
+    expect(res).toMatchObject({ ok: true, data: { borrowed: [{ code: 'CDN-B' }, { code: 'SPL-A' }, { code: 'SPL-B' }], failed: [] } });
+    expect(n).toBe(3); // was 20
+    expect(rowsOf('Loans').slice(-3).map((r) => r.code)).toEqual(['CDN-B', 'SPL-A', 'SPL-B']);
+    expect(rowsOf('Reminders').filter((r) => r.kind === 'borrowed')).toHaveLength(3);
+    // The same copy twice in one request is still one loan.
+    expect(write('loan.borrowMany', { codes: ['AVL-B', 'AVL-B'] }, { requestId: 'r-dddddddddddddddddddd' })).toMatchObject({ data: { borrowed: [{ code: 'AVL-B' }] } });
+    expect(rowsOf('Loans').filter((r) => r.code === 'AVL-B')).toHaveLength(1);
+  });
+
+  it('a return reads ReturnAttempts, Loans and Copies, then only what it must to write', () => {
+    warm();
+    let res: unknown;
+    const n = reads(() => (res = write('loan.return', { code: 'JNS-A', typedG: 1, photo: PHOTO })));
+    expect(res).toMatchObject({ ok: true, data: { verdict: 'retry' } });
+    expect(n).toBe(3); // was 7
+    expect(rowsOf('ReturnAttempts').at(-1)).toMatchObject({ verdict: 'retry', attempt: 1 });
+    const m = reads(() => (res = write('loan.return', { code: 'JNS-A', typedG: 2, photo: PHOTO }, { requestId: 'r-eeeeeeeeeeeeeeeeeeee' })));
+    expect(res).toMatchObject({ ok: true, data: { verdict: 'crew' } });
+    expect(m).toBe(5); // + Loans (update, read again on purpose) + Reminders (add)
+    expect(rowsOf('Loans').find((r) => r.loan_id === 'L-2')).toMatchObject({ check_result: 'crew' });
+    expect(rowsOf('ReturnAttempts')).toHaveLength(2);
+  });
+
+  it('a first-time borrow that fails on its return day adds no member and no loan', () => {
+    const before = { members: rowsOf('Members').length, loans: rowsOf('Loans').length };
+    expect(write('loan.borrowMany', { codes: ['CDN-B'], join: { cg: 'BE5' }, dueOn: '2020-01-01' }, { userId: 300000003, firstName: 'New' })).toMatchObject({ ok: false, code: 'invalid' });
+    expect({ members: rowsOf('Members').length, loans: rowsOf('Loans').length }).toEqual(before);
+  });
+
+  it('a borrow still reads Loans and Copies from the Sheet even when everything is cached', () => {
+    warm();
+    call('boot', {});
+    const copies = world.book.getSheetByName('Copies')!;
+    const h = copies.values[0] as string[];
+    copies.values.find((r) => r[h.indexOf('code')] === 'CDN-B')![h.indexOf('status')] = 'Missing';
+    expect(write('loan.borrow', { code: 'CDN-B' })).toMatchObject({ ok: false, code: 'conflict' });
+  });
+
+  it('crew actions read every tab from the Sheet, as before', () => {
+    warm();
+    const games = world.book.getSheetByName('Games')!;
+    const h = games.values[0] as string[];
+    games.values.find((r) => r[h.indexOf('game_id')] === 'CDN')![h.indexOf('title')] = 'Codenames (hand edit)';
+    expect(write('crew.borrowFor', { code: 'CDN-B', name: 'Walk In', cg: 'BE5' }, { userId: CREW, requestId: 'r-cccccccccccccccccccc' })).toMatchObject({ ok: true });
+    expect(call('crew.dashboard', {}, CREW)).toMatchObject({ ok: true });
+  });
+});
+
 describe('tidySheet (built Code.gs)', () => {
   type Jobs = { tidySheet(): string; sendQueued(): number };
   it('styles every tab, adds the Guide and helper columns, cleans data, and stays out of the app columns', () => {

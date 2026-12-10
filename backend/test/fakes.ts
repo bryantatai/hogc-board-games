@@ -9,7 +9,7 @@ const toSigned = (buf: Buffer): number[] => [...new Int8Array(buf.buffer, buf.by
 const toBuffer = (v: number[] | string): Buffer => (typeof v === 'string' ? Buffer.from(v, 'utf8') : Buffer.from(v.map((b) => b & 0xff)));
 
 /** Counts Sheet format calls across all fakes (performance guard in the tests). */
-export const world_calls = { formatCalls: 0 };
+export const world_calls = { formatCalls: 0, reads: 0 };
 
 export class FakeRange {
   readonly sheet: FakeSheet;
@@ -25,6 +25,7 @@ export class FakeRange {
     this.numCols = numCols;
   }
   getValues(): Cell[][] {
+    world_calls.reads++;
     return Array.from({ length: this.numRows }, (_, r) =>
       Array.from({ length: this.numCols }, (_, c) => this.sheet.values[this.row - 1 + r]?.[this.col - 1 + c] ?? ''),
     );
