@@ -2,6 +2,7 @@
 // `npm run screens` also copies the screenshots to docs/04-technical/screens-browse/.
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { giveCamera, snap } from './fake-camera.ts';
 
 const SCREENS_DIR = 'docs/04-technical/screens-browse';
 
@@ -132,18 +133,9 @@ test('crew: the Overdue tile filters the list; On shelf opens Games', async ({ p
 test('journey: return with the wrong weight twice, crew clears it, the game can be borrowed again', async ({ page }, info) => {
   // The mock crew member also has Avalon (AVL-B) out, so one person plays both parts.
   const avalon = Number(readFileSync('data/weights.sample.csv', 'utf8').split(/\r?\n/).find((l) => l.startsWith('Avalon,'))!.split(',').at(-1));
-  const photo = async () => {
-    const dataUrl = await page.evaluate(() => {
-      const c = document.createElement('canvas');
-      c.width = 800;
-      c.height = 1000;
-      const g = c.getContext('2d')!;
-      g.fillStyle = '#c0392b';
-      g.fillRect(100, 100, 600, 800);
-      return c.toDataURL('image/jpeg', 0.9);
-    });
-    await page.locator('input[type="file"]:not([capture])').first().setInputFiles({ name: 's.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(dataUrl.split(',')[1]!, 'base64') });
-  };
+  // A return photo comes from the in-app camera only.
+  await giveCamera(page);
+  const photo = () => snap(page);
   const typeAndSubmit = async (g: number) => {
     await mainButton(page).click(); // Use photo
     for (const d of String(g)) await page.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: d, exact: true }).click();
@@ -226,31 +218,80 @@ test('crew: Found it brings a Missing copy back; video ticks save', async ({ pag
   await page.getByRole('button', { name: /Crew dashboard/ }).click();
   await page.getByRole('tab', { name: /Games/ }).click();
   await page.getByRole('searchbox', { name: 'Search games' }).fill('splen');
-  await expect(page.getByText('1 missing')).toBeVisible();
-  await page.getByRole('button', { name: 'Found SPL-B' }).click();
-  await expect(page.getByText('1 missing')).toBeHidden();
-  await page.getByRole('searchbox', { name: 'Search games' }).fill('splendor');
-  const hookOk = page.getByRole('rowheader', { name: /Splendor/ }).getByRole('checkbox').first();
+  const row = page.locator('.glist').getByRole('button', { name: /Splendor/ });
+  await expect(row.getByText('1 missing')).toBeVisible();
+  await expect(row.getByRole('checkbox')).toHaveCount(0); // the list only reads; changes happen on the game's page
+  await row.click();
+  await expect(page.locator('[data-screen=dash-game]').getByRole('heading', { name: 'Splendor' })).toBeVisible();
+  const missing = page.locator('.cc[data-copy=SPL-B]');
+  await expect(missing.locator('.st')).toContainText('Missing');
+  await missing.getByRole('button', { name: 'Found it, back on shelf' }).click();
+  await expect(missing.getByText('On shelf')).toBeVisible();
+  const hookOk = page.getByRole('checkbox', { name: 'Hook: Watched and OK' });
   await expect(hookOk).not.toBeChecked();
   await hookOk.check();
   await expect(hookOk).toBeChecked();
+  // Back returns to the list with the search kept and the chip gone.
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search games' })).toHaveValue('splen');
+  await expect(page.locator('.glist').getByRole('button', { name: /Splendor/ })).toBeVisible();
+  await expect(page.getByText('1 missing')).toHaveCount(0);
 });
 
-test('crew: open a game, set a shelf and take a copy out of service', async ({ page }) => {
+test('crew: open a game, set a shelf and take a copy out of use', async ({ page }) => {
   await page.goto('?mock=1&as=crew');
   await page.getByRole('button', { name: /Crew dashboard/ }).click();
   await page.getByRole('tab', { name: /Games/ }).click();
   await page.getByRole('searchbox', { name: 'Search games' }).fill('jungle');
   await page.getByRole('button', { name: /Jungle Speed/ }).click();
-  await expect(page.getByText('3 copies')).toBeVisible();
-  const first = page.locator('.ced').first();
-  await first.getByRole('textbox').first().fill('b3');
-  await first.getByRole('button', { name: 'Save' }).first().click();
-  await expect(page.locator('.ced').first().getByRole('textbox').first()).toHaveValue('B3');
-  await page.locator('.ced').first().getByRole('combobox').selectOption('Inactive');
-  await page.locator('.ced').first().getByPlaceholder('Why? e.g. box damaged').fill('Box damaged');
-  await page.locator('.ced').first().getByRole('button', { name: 'Save' }).last().click();
-  await expect(page.locator('.ced').first().getByText('Box damaged')).toBeVisible();
+  await expect(page.locator('.cc')).toHaveCount(3);
+  const first = page.locator('.cc').first();
+  await first.getByLabel('Shelf').fill('b3');
+  await first.getByRole('button', { name: 'Save' }).click();
+  await expect(first.getByText('Saved')).toBeVisible();
+  await expect(first.getByLabel('Shelf')).toHaveValue('B3');
+  // Taking a box out of use asks why first, and won't save without a reason.
+  await first.getByRole('button', { name: 'Take out of use' }).click();
+  await expect(first.getByRole('button', { name: 'Take out of use' })).toBeDisabled();
+  await first.getByRole('button', { name: 'Box damaged' }).click();
+  await first.getByRole('button', { name: 'Take out of use' }).click();
+  await expect(first.getByText('Not in use')).toBeVisible();
+  await expect(first.getByText('Box damaged')).toBeVisible();
+  await first.getByRole('button', { name: 'Back in use' }).click();
+  await expect(first.getByText('On shelf')).toBeVisible();
+});
+
+test('crew: shelf and weight typed together save with one tap', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('jungle');
+  await page.getByRole('button', { name: /Jungle Speed/ }).click();
+  const first = page.locator('.cc').first();
+  await expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await first.getByLabel('Shelf').fill('c2');
+  await first.getByLabel('Weight (g)').fill('777');
+  await first.getByRole('button', { name: 'Save' }).click();
+  await expect(first.getByText('Saved')).toBeVisible();
+  await expect(first.getByLabel('Shelf')).toHaveValue('C2');
+  await expect(first.getByLabel('Weight (g)')).toHaveValue('777');
+  await expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
+test('crew: Games filters and search by sticker code', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('button', { name: /Missing/ }).click();
+  await expect(page.locator('.glist > li')).toHaveCount(1);
+  await expect(page.locator('.glist').getByRole('button', { name: /Splendor/ })).toBeVisible();
+  await page.getByRole('button', { name: /^All/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('spl-b');
+  await expect(page.locator('.glist > li')).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('zzzz');
+  await expect(page.getByText('No games match.')).toBeVisible();
+  await page.getByRole('button', { name: 'Show all games' }).click();
+  await expect(page.locator('.glist > li').nth(5)).toBeVisible();
 });
 
 test('crew: lend a copy to someone without Telegram', async ({ page }) => {
@@ -343,7 +384,8 @@ test("covers: the publisher cover fades in over the generated one; a broken link
   await page.route("https://www.secrethitler.com/**", (r) => r.fulfill({ status: 404, body: "" }));
   await page.goto("?mock=1#tgWebAppStartParam=c_CDN-B");
   const hero = page.locator(".g-hero .cv");
-  await expect(hero.locator("img.cv-img.on")).toHaveAttribute("loading", "lazy");
+  // The one big cover on a game's page loads at once; covers in lists stay lazy.
+  await expect(hero.locator("img.cv-img.on")).toHaveAttribute("loading", "eager");
   await expect(hero.getByRole("img", { name: "Codenames box" })).toBeAttached();
   await page.goto("?mock=1&x=2#tgWebAppStartParam=c_SCH-A");
   await expect(page.locator(".g-hero .cv svg")).toBeVisible();
@@ -434,13 +476,17 @@ test('crew: weigh a new box in the copy editor', async ({ page }) => {
   await page.getByRole('button', { name: /Crew dashboard/ }).click();
   await page.getByRole('tab', { name: /Games/ }).click();
   await page.getByRole('searchbox', { name: 'Search games' }).fill('azul');
-  await page.getByRole('button', { name: '▸ Azul', exact: true }).click();
-  const first = page.locator('.ced').first();
-  const weight = first.getByRole('textbox').nth(1);
+  await expect(page.locator('.glist').getByRole('button', { name: /^Azul(?! Summer)/ }).getByText('Not weighed')).toBeVisible();
+  await page.locator('.glist').getByRole('button', { name: /^Azul(?! Summer)/ }).click();
+  const first = page.locator('.cc').first();
+  await expect(first.getByText('Not weighed yet.', { exact: false })).toBeVisible();
+  const weight = first.getByLabel('Weight (g)');
   await weight.fill('912');
-  await first.getByRole('button', { name: 'Save' }).nth(1).click();
-  await expect(first.getByRole('button', { name: 'Save' }).nth(1)).toBeDisabled();
+  await first.getByRole('button', { name: 'Save' }).click();
+  await expect(first.getByText('Saved')).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
   await expect(weight).toHaveValue('912');
+  await expect(first.getByText('Not weighed yet.', { exact: false })).toHaveCount(0);
 });
 
 test('See it in action: a clip poster on the game page', async ({ page }, info) => {
@@ -459,13 +505,15 @@ test('My games: tapping a borrowed game opens its page; Back goes home', async (
   await expect(page.getByRole('heading', { name: 'Board game library' })).toBeVisible();
 });
 
-test('crew: tapping a game in Out now opens it in the Games tab', async ({ page }) => {
+test("crew: tapping a game in Out now opens the game's page; Back returns to Today", async ({ page }) => {
   await page.goto('?mock=1&as=crew');
   await page.getByRole('button', { name: /Crew dashboard/ }).click();
   await page.locator('#d-out').getByRole('button', { name: /, details$/ }).first().click();
-  await expect(page.getByRole('tab', { name: /Games/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('button.gname[aria-expanded=true]')).toBeVisible();
-  await expect(page.locator('.ced').first()).toBeVisible();
+  await expect(page.locator('[data-screen=dash-game]')).toBeVisible();
+  await expect(page.locator('.cc').first()).toBeVisible();
+  await expect(page.locator('.cc').getByText(/^📤 Out · /).first()).toBeVisible(); // who has it, on the copy itself
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('a YouTube Short plays portrait on the game page', async ({ page }, info) => {

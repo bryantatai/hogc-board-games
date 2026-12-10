@@ -23,7 +23,8 @@
     "test-kit": "node scripts/test-kit.ts",
     "stickers": "node scripts/test-kit.ts stickers",
     "e2e:quality": "playwright test web/e2e/quality.spec.ts",
-    "e2e:look:update": "playwright test web/e2e/quality.spec.ts -g look --update-snapshots"
+    "e2e:look:update": "playwright test web/e2e/quality.spec.ts -g look --update-snapshots",
+    "e2e:devices": "node scripts/e2e-devices.ts"
   },
   "dependencies": {
     "@fontsource/anton": "5.3.0",

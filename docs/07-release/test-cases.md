@@ -76,7 +76,7 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 |---|---|---|---|
 | RT-01 | Return from My games | Asks to scan that box's sticker; wrong sticker says so | A M |
 | RT-02 | Take photo (in-app camera) | Viewfinder opens on Android and iPhone; shutter gives a photo to check | A M |
-| RT-03 | Choose from gallery | Works when the camera is refused | M |
+| RT-03 | Camera refused on a return | No gallery and no file picker: a message says to allow the camera or ask the crew, with "Try the camera again" | A M |
 | RT-04 | Number pad | No leading zero, at most 5 digits, delete works | A |
 | RT-05 | Right weight | "Thanks!", shelf shown; copy free again at once | A U |
 | RT-06 | Weight off once | "Weight looks off", count the pieces, one more try | A U |
@@ -107,10 +107,11 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | CR-02 | Removed crew | Loses access within a minute (Crew tab is never cached) | U M |
 | CR-03 | Tiles | Crew checks, borrowed/returned today, out, overdue, on shelf; tap jumps | A |
 | CR-04 | Crew check | View photos, typed and expected grams; All good frees it; Pieces missing needs a second tap | A |
-| CR-05 | Out now / Recent rows | Tap opens that game in the Games tab | A |
-| CR-06 | Set shelf, weight, status | Saved to the Sheet; status change keeps a history (StatusEvents) | A S |
-| CR-07 | Found it | Missing copy back to Active | A |
-| CR-08 | Video ticks | Approve hook / how-to | A |
+| CR-05 | Out now / Recent rows | Tap opens that game's page (copies, who has it); Back returns to Today | A |
+| CR-06 | Set shelf, weight, status | On the game's page: shelf + weight save with one Save per copy; Mark missing / Take out of use need a reason; status change keeps a history (StatusEvents) | A S |
+| CR-06a | Games list | Search by title, sticker code or shelf; filter chips (Out, Missing, Not weighed, No shelf, Videos to check) with counts; Back from a game keeps search and scroll | A |
+| CR-07 | Found it, back on shelf | On the copy's card; Missing copy back to Active | A |
+| CR-08 | Video ticks | On the game's page: Watch, then Watched and OK, for hook / how-to | A |
 | CR-09 | Add a game | Creates game and boxes; shows QR stickers; new box opens for members | A |
 | CR-10 | Box photo | Upload replaces the cover | A M |
 | CR-11 | Lend to someone without Telegram | Name + CG; loan marked by crew | A |

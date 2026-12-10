@@ -15,7 +15,7 @@ import { T } from './copy.ts';
 import { useBackButton, useMainButton } from './hooks.ts';
 import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/BorrowScreens.tsx';
 import { CopyScreen } from './screens/CopyScreen.tsx';
-import { DashboardScreen } from './screens/DashboardScreen.tsx';
+import { DashboardScreen, type DashSub } from './screens/DashboardScreen.tsx';
 import { MomentPost, MomentsStrip, type MomentForm } from './screens/MomentScreens.tsx';
 import { BagStrip, DueSheet, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
@@ -63,7 +63,7 @@ export type View =
   | { name: 'returned'; result: ReturnResult }
   | { name: 'retry'; ret: Ret; triesLeft: number }
   | { name: 'crewcheck' }
-  | { name: 'dashboard' }
+  | { name: 'dashboard'; sub?: DashSub | null }
   | { name: 'moment'; code: string; title: string; form: MomentForm; requestId: string }
   | { name: 'momentDone'; title: string }
   | { name: 'lend'; copy: CopyView; from: From; person: string; cg: string; error: string; requestId: string }
@@ -588,18 +588,21 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     const { ret } = view;
     back = () => setView({ name: 'photo', ret });
   }
+  // Crew dashboard: Back from a game's page or the add-game form returns to the dashboard list.
+  if (view.name === 'dashboard' && view.sub) back = () => setView({ name: 'dashboard', sub: null });
   if (askDue) back = () => setAskDue(null);
   useBackButton(tg, back);
 
   // Lists keep their scroll position: going back to My games or a Find list lands where you were.
-  const scrollKey = view.name === 'find' ? `find|${view.mood ?? ''}|${view.q}` : view.name;
+  const scrollKey =
+    view.name === 'find' ? `find|${view.mood ?? ''}|${view.q}` : view.name === 'dashboard' && view.sub ? 'dashboard|sub' : view.name;
   const scrollMemo = useRef(new Map<string, number>());
   const scrollKeyRef = useRef(scrollKey);
   useLayoutEffect(() => {
     const el = document.querySelector<HTMLElement>('main.scroll');
     if (!el) return;
     scrollKeyRef.current = scrollKey;
-    const keep = scrollKey === 'home' || scrollKey.startsWith('find|');
+    const keep = scrollKey === 'home' || scrollKey === 'dashboard' || scrollKey.startsWith('find|');
     el.scrollTop = keep ? (scrollMemo.current.get(scrollKey) ?? 0) : 0;
   }, [scrollKey]);
   useEffect(() => {
@@ -698,7 +701,15 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           <MomentsStrip api={api} gameId={view.game.gameId} title={view.game.title} />
         </div>
       )}
-      {view.name === 'dashboard' && api && <DashboardScreen api={api} userId={tg.launch.userId} onOpenVideo={openVideo} />}
+      {view.name === 'dashboard' && api && (
+        <DashboardScreen
+          api={api}
+          userId={tg.launch.userId}
+          onOpenVideo={openVideo}
+          sub={view.sub ?? null}
+          onSub={(sub) => setView((v) => (v.name === 'dashboard' ? { name: 'dashboard', sub } : v))}
+        />
+      )}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} code={view.code} game={knownGame(view.code, browse)} />}
       {view.name === 'copy' && <CopyScreen copy={view.copy} onOpenVideo={openVideo} />}
       {view.name === 'copy' && (

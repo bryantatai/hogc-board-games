@@ -1,5 +1,6 @@
 // Crew dashboard: today at a glance, crew checks, what's out, recent activity, every game, every member.
-// Crew only (the server refuses members). Status always carries an icon and a word, never colour alone.
+// A game opens as its own page (DashGame.tsx). Crew only (the server refuses members). Status always carries an
+// icon and a word, never colour alone.
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { Dashboard } from '../../../shared/api.ts';
 import type { DashCheck, DashGame, DashLoan } from '../../../shared/dashboard.ts';
@@ -7,7 +8,8 @@ import { trackPhases, type Api } from '../api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Message } from '../components/Shell.tsx';
 import { MomentReview } from './MomentScreens.tsx';
-import { AddGameForm, BoxPhotoButtons } from './AddGame.tsx';
+import { AddGameForm } from './AddGame.tsx';
+import { GameDetail, availability, gameNeeds } from './DashGame.tsx';
 import { T } from '../copy.ts';
 
 type Tab = 'today' | 'games' | 'members';
@@ -128,7 +130,10 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
           {c.returnedBy && ` · ${T.returnedBy(c.returnedBy)}`}
         </span>
         <span class="dsub">
-          {T.expected}: {c.expectedG ?? '—'} g ± {c.toleranceG} · {T.typed}: {c.tries.map((t) => `${t.typedG ?? '—'} g`).join(', ') || '—'}
+          {T.expected}: {c.expectedG ?? '—'} g ± {c.toleranceG}
+        </span>
+        <span class="dsub">
+          {T.typed}: {c.tries.map((t) => `${t.typedG ?? '—'} g`).join(', ') || '—'}
         </span>
       </div>
       <span class="dwhen">{when(c.flaggedAt, today)}</span>
@@ -187,177 +192,72 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
   );
 }
 
-/** One copy: shelf code and status (with a reason), saved one at a time. */
-function CopyEditor({ c, api, onChanged }: { c: DashGame['copies'][number]; api: Api; onChanged: () => void }) {
-  const [shelf, setShelf] = useState(c.shelf === '?' ? '' : c.shelf);
-  const [weight, setWeight] = useState(c.weightG ? String(c.weightG) : '');
-  const [status, setStatus] = useState(c.status);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState<'' | 'shelf' | 'status' | 'weight'>('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const save = async (what: 'shelf' | 'status' | 'weight') => {
-    setBusy(what);
-    setMsg(null);
-    const r =
-      what === 'shelf'
-        ? await api.call('crew.shelf', { code: c.code, shelf })
-        : what === 'weight'
-          ? await api.call('crew.weight', { code: c.code, weightG: Number(weight) })
-          : await api.call('crew.status', { code: c.code, status: status as 'Active' | 'Inactive' | 'Missing', reason });
-    setBusy('');
-    if (r.kind === 'ok') {
-      setMsg({ ok: true, text: T.saved });
-      setReason('');
-      onChanged();
-    } else setMsg({ ok: false, text: r.message || T.unreachableHint });
-  };
-  const statusChanged = status !== c.status;
-  return (
-    <div class="ced">
-      <b class="mono">{c.code}</b>
-      {c.out && <span class="st sm">📤 {T.outNowShort}</span>}
-      <label class="ced-f">
-        <span>{T.shelfLabel}</span>
-        <input
-          value={shelf}
-          maxLength={6}
-          placeholder="?"
-          onInput={(e) => setShelf((e.currentTarget as HTMLInputElement).value.toUpperCase())}
-          onKeyDown={(e) => e.key === 'Enter' && void save('shelf')}
-        />
-        <button type="button" class="btn2 sm" disabled={busy !== '' || !shelf || shelf === c.shelf} onClick={() => void save('shelf')}>
-          {busy === 'shelf' ? <Spin /> : null} {T.save}
-        </button>
-      </label>
-      <label class="ced-f">
-        <span>{T.fWeight}</span>
-        <input
-          value={weight}
-          inputMode="numeric"
-          maxLength={5}
-          placeholder={c.weightG ? '' : '?'}
-          onInput={(e) => setWeight((e.currentTarget as HTMLInputElement).value.replace(/\D/g, ''))}
-          onKeyDown={(e) => e.key === 'Enter' && void save('weight')}
-        />
-        <button type="button" class="btn2 sm" disabled={busy !== '' || !Number(weight) || Number(weight) === c.weightG} onClick={() => void save('weight')}>
-          {busy === 'weight' ? <Spin /> : null} {T.save}
-        </button>
-      </label>
-      <label class="ced-f">
-        <span>{T.statusLabel}</span>
-        <select value={status} onChange={(e) => setStatus((e.currentTarget as HTMLSelectElement).value)}>
-          <option value="Active">Active</option>
-          <option value="Inactive">Inactive</option>
-          <option value="Missing">Missing</option>
-        </select>
-      </label>
-      {statusChanged && (
-        <label class="ced-f">
-          <span>{T.reasonLabel}</span>
-          <input value={reason} maxLength={120} placeholder={T.reasonPlaceholder} onInput={(e) => setReason((e.currentTarget as HTMLInputElement).value)} />
-          <button type="button" class="btn2 sm" disabled={busy !== ''} onClick={() => void save('status')}>
-            {busy === 'status' ? <Spin /> : null} {T.save}
-          </button>
-        </label>
-      )}
-      {!statusChanged && c.status !== 'Active' && c.reason && <span class="dsub">{c.reason}</span>}
-      {msg && (
-        <p class={msg.ok ? 'ced-ok' : 'form-err'} role="status">
-          {msg.ok ? '✅ ' : ''}
-          {msg.text}
-        </p>
-      )}
-    </div>
-  );
-}
+/** A page inside the dashboard: one game, or the add-game form. Telegram's Back closes it. */
+export type DashSub = { kind: 'game'; gameId: string } | { kind: 'add' };
 
-/** Found it buttons and the video ticks for one game (Games tab). */
-function GameActions({ g, api, onOpenVideo, onChanged }: { g: DashGame; api: Api; onOpenVideo: (url: string) => void; onChanged: () => void }) {
-  const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
-  const run = async (key: string, call: () => ReturnType<Api['call']>) => {
-    setBusy(key);
-    setError('');
-    const r = await call();
-    setBusy('');
-    if (r.kind === 'ok') onChanged();
-    else setError(r.message || T.unreachableHint);
-  };
-  const videos = [
-    { which: 'hook' as const, label: T.videoHook, url: g.hookUrl, title: g.hookTitle, ok: g.hookOk },
-    { which: 'howto' as const, label: T.videoHowto, url: g.howtoUrl, title: g.howtoTitle, ok: g.howtoOk },
-  ].filter((v) => v.url);
-  if (g.missingCodes.length === 0 && videos.length === 0) return null;
+type GameFilter = 'all' | 'shelf' | 'weight' | 'missing' | 'videos' | 'out';
+
+/** One game in the Games list: cover, title, shelf, how many are free, and a chip only when something needs crew. */
+function GameRow({ g, onOpen }: { g: DashGame; onOpen: () => void }) {
+  const a = availability(g);
+  const needs = gameNeeds(g);
+  const hasChips = g.missing > 0 || g.checking > 0 || needs.weight;
   return (
-    <div class="gacts">
-      {g.missingCodes.map((code) => (
-        <button
-          key={code}
-          type="button"
-          class="btn2 sm good"
-          disabled={busy !== ''}
-          onClick={() => void run(code, () => api.call('crew.restore', { code }))}
-        >
-          {busy === code ? <Spin /> : '🔎'} {busy === code ? T.saving : T.foundIt(code)}
-        </button>
-      ))}
-      {videos.map((v) => (
-        <span key={v.which} class="vrow">
-          <button type="button" class="linkbtn" title={v.title} onClick={() => onOpenVideo(v.url)}>
-            ▶ {v.label}
-          </button>
-          <label class="vok">
-            {busy === v.which ? (
-              <Spin />
-            ) : (
-              <input
-                type="checkbox"
-                checked={v.ok}
-                disabled={busy !== ''}
-                onChange={(e) => {
-                  const ok = (e.currentTarget as HTMLInputElement).checked;
-                  void run(v.which, () => api.call('crew.video', { gameId: g.gameId, which: v.which, ok }));
-                }}
-              />
-            )}
-            {T.watchedOk}
-          </label>
+    <li>
+      <button type="button" class="grow" onClick={onOpen}>
+        <Cover title={g.title} gameId={g.gameId} class="th" />
+        <span class="dmain">
+          <b>{g.title}</b>
+          <span class="dsub">{g.shelf && g.shelf !== '?' ? T.shelfIs(g.shelf) : T.noShelfYet}</span>
+          {hasChips && (
+            <span class="grow-chips">
+              {g.missing > 0 && <span class="st st-crit sm">🧩 {T.missingN(g.missing)}</span>}
+              {g.checking > 0 && <span class="st st-serious sm">🛎️ {T.chipToCheck(g.checking)}</span>}
+              {needs.weight && <span class="st st-warn sm">⚖️ {T.chipNotWeighed}</span>}
+            </span>
+          )}
         </span>
-      ))}
-      {error && (
-        <p class="form-err" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+        <span class={`st ${a.free ? 'st-ok' : 'st-none'}`}>{a.text}</span>
+        <span class="grow-go" aria-hidden="true">
+          ›
+        </span>
+      </button>
+    </li>
   );
 }
 
-export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId: string; onOpenVideo: (url: string) => void }) {
+export function DashboardScreen({
+  api,
+  userId,
+  onOpenVideo,
+  sub,
+  onSub,
+}: {
+  api: Api;
+  userId: string;
+  onOpenVideo: (url: string) => void;
+  sub: DashSub | null;
+  onSub: (sub: DashSub | null) => void;
+}) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [state, setState] = useState<'loading' | 'slow' | 'ok' | 'error' | 'forbidden'>('loading');
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<Tab>('today');
-  const [q, setQ] = useState('');
+  // Each tab keeps its own search, so a trip to Today and back doesn't lose it.
+  const [gameQ, setGameQ] = useState('');
+  const [memberQ, setMemberQ] = useState('');
+  const [filter, setFilter] = useState<GameFilter>('all');
   const [overdueOnly, setOverdueOnly] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  /** Out now / Recent → the Games tab with that game open (copies, shelf, weights). */
-  const openGame = (gameId: string) => {
-    setTab('games');
-    setQ('');
-    setOpen(gameId);
-    requestAnimationFrame(() => requestAnimationFrame(() => jump(`g-${gameId}`)));
-  };
+  const openGame = (gameId: string) => onSub({ kind: 'game', gameId });
   const go = (id: string, overdue = false) => {
     setOverdueOnly(overdue);
     requestAnimationFrame(() => jump(id));
   };
 
-  const load = useCallback(() => {
+  const load = useCallback((): Promise<void> => {
     setRefreshing(true);
     setState((s) => (s === 'ok' ? 'ok' : 'loading'));
-    void trackPhases(api.call('crew.dashboard', {}), (p) => p === 'slow' && setState((s) => (s === 'loading' ? 'slow' : s))).then((r) => {
+    return trackPhases(api.call('crew.dashboard', {}), (p) => p === 'slow' && setState((s) => (s === 'loading' ? 'slow' : s))).then((r) => {
       setRefreshing(false);
       if (r.kind === 'ok') {
         setData(r.data);
@@ -365,7 +265,8 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
       } else setState(r.kind === 'forbidden' ? 'forbidden' : 'error');
     });
   }, [api]);
-  useEffect(load, [load]);
+  const reload = () => void load();
+  useEffect(reload, [load]);
 
   if (state === 'forbidden')
     return (
@@ -387,31 +288,48 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
     );
   }
 
+  if (sub?.kind === 'add')
+    return (
+      <div class="pad dash" data-screen="dash-add">
+        <h1 class="h-anton">{T.addGame}</h1>
+        <AddGameForm api={api} onAdded={reload} onClose={() => onSub(null)} />
+      </div>
+    );
+  const opened = sub?.kind === 'game' ? data.games.find((g) => g.gameId === sub.gameId) : undefined;
+  if (opened) return <GameDetail g={opened} out={data.out} checks={data.checks} api={api} onOpenVideo={onOpenVideo} onChanged={load} />;
+
   const { counts, today } = data;
+  const q = tab === 'games' ? gameQ : memberQ;
   const needle = q.trim().toLowerCase();
-  const games = data.games.filter((g) => !needle || g.title.toLowerCase().includes(needle) || g.gameId.toLowerCase().includes(needle));
+  const found = data.games.filter(
+    (g) =>
+      !needle ||
+      g.title.toLowerCase().includes(needle) ||
+      g.gameId.toLowerCase().includes(needle) ||
+      g.copies.some((c) => c.code.toLowerCase().includes(needle) || c.shelf.toLowerCase() === needle),
+  );
+  const filters: { key: GameFilter; label: string; icon: string; n: number }[] = [
+    { key: 'all', label: T.fAll, icon: '', n: data.games.length },
+    { key: 'out', label: T.fOut, icon: '📤', n: data.games.filter((g) => gameNeeds(g).out).length },
+    { key: 'missing', label: T.fMissing, icon: '🧩', n: data.games.filter((g) => gameNeeds(g).missing).length },
+    { key: 'weight', label: T.fNotWeighed, icon: '⚖️', n: data.games.filter((g) => gameNeeds(g).weight).length },
+    { key: 'shelf', label: T.fNoShelf, icon: '📍', n: data.games.filter((g) => gameNeeds(g).shelf).length },
+    { key: 'videos', label: T.fVideos, icon: '🎬', n: data.games.filter((g) => gameNeeds(g).videos).length },
+  ];
+  const games = found.filter((g) => filter === 'all' || gameNeeds(g)[filter]);
   const members = data.members.filter((m) => !needle || m.name.toLowerCase().includes(needle) || m.cg.toLowerCase().includes(needle));
 
   return (
     <div class="pad dash" data-screen="dashboard">
       <div class="dhead">
         <h1 class="h-anton">{T.dashboard}</h1>
-        <button type="button" class="btn2 sm" onClick={load} disabled={refreshing} aria-busy={refreshing}>
+        <button type="button" class="btn2 sm" onClick={reload} disabled={refreshing} aria-busy={refreshing}>
           {refreshing ? <Spin /> : '↻'} {refreshing ? T.refreshing : T.refresh}
         </button>
       </div>
       <div class="seg" role="tablist" aria-label={T.dashboard}>
         {(['today', 'games', 'members'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => {
-              setTab(t);
-              setQ('');
-            }}
-          >
+          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
             {t === 'today' ? T.tabToday : t === 'games' ? T.tabGames(data.games.length) : T.tabMembers(counts.members)}
           </button>
         ))}
@@ -437,7 +355,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
             ) : (
               <ul class="dlist">
                 {data.checks.map((c) => (
-                  <CheckCard key={c.loanId} c={c} today={today} api={api} onDone={load} />
+                  <CheckCard key={c.loanId} c={c} today={today} api={api} onDone={reload} />
                 ))}
               </ul>
             )}
@@ -450,7 +368,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
               </h2>
               <ul class="dlist">
                 {data.moments.map((m) => (
-                  <MomentReview key={m.id} api={api} m={m} onDone={load} />
+                  <MomentReview key={m.id} api={api} m={m} onDone={reload} />
                 ))}
               </ul>
             </section>
@@ -517,73 +435,58 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
         </>
       )}
 
-      {tab === 'games' && (
-        <div class="check-acts">
-          <button type="button" class="btn2 sm" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-            {adding ? '✕' : '➕'} {T.addGame}
-          </button>
-        </div>
-      )}
-      {tab === 'games' && adding && <AddGameForm api={api} onAdded={load} />}
-
       {tab !== 'today' && (
-        <input
-          class="search"
-          type="search"
-          value={q}
-          placeholder={tab === 'games' ? T.searchGames : T.searchMembers}
-          aria-label={tab === 'games' ? T.searchGames : T.searchMembers}
-          onInput={(e) => setQ((e.currentTarget as HTMLInputElement).value)}
-        />
+        <div class="searchrow">
+          <input
+            class="search"
+            type="search"
+            value={q}
+            placeholder={tab === 'games' ? T.searchGames : T.searchMembers}
+            aria-label={tab === 'games' ? T.searchGames : T.searchMembers}
+            onInput={(e) => (tab === 'games' ? setGameQ : setMemberQ)((e.currentTarget as HTMLInputElement).value)}
+          />
+          {tab === 'games' && (
+            <button type="button" class="btn2 sm" aria-label={T.addGame} onClick={() => onSub({ kind: 'add' })}>
+              ➕ {T.addShort}
+            </button>
+          )}
+        </div>
       )}
 
       {tab === 'games' && (
-        <div class="dtable-wrap">
-          <table class="dtable">
-            <thead>
-              <tr>
-                <th scope="col">{T.colGame}</th>
-                <th scope="col">{T.colShelf}</th>
-                <th scope="col" class="num">
-                  {T.colFree}
-                </th>
-                <th scope="col" class="num">
-                  {T.colOut}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {games.flatMap((g) => [
-                <tr key={g.gameId} id={`g-${g.gameId}`}>
-                  <th scope="row">
-                    <button type="button" class="gname" aria-expanded={open === g.gameId} onClick={() => setOpen(open === g.gameId ? null : g.gameId)}>
-                      {open === g.gameId ? '▾' : '▸'} {g.title}
-                    </button>
-                    {g.checking > 0 && <span class="st st-serious sm">🛎️ {g.checking}</span>}
-                    {g.missing > 0 && <span class="st st-crit sm">🧩 {T.missingN(g.missing)}</span>}
-                    <GameActions g={g} api={api} onOpenVideo={onOpenVideo} onChanged={load} />
-                  </th>
-                  <td class="mono">{g.shelf || '?'}</td>
-                  <td class="num">
-                    {g.free}/{g.total}
-                  </td>
-                  <td class="num">{g.out || ''}</td>
-                </tr>,
-                open === g.gameId ? (
-                  <tr key={`${g.gameId}-copies`} class="ced-row">
-                    <td colSpan={4}>
-                      <BoxPhotoButtons api={api} gameId={g.gameId} onSaved={load} />
-                      <span class="dsub">{T.copiesOf(g.copies.length)}</span>
-                      {g.copies.map((c) => (
-                        <CopyEditor key={`${c.code}-${c.status}-${c.shelf}`} c={c} api={api} onChanged={load} />
-                      ))}
-                    </td>
-                  </tr>
-                ) : null,
-              ])}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div class="fchips" role="group" aria-label={T.filterGames}>
+            {filters
+              .filter((f) => f.key === 'all' || f.n > 0 || f.key === filter)
+              .map((f) => (
+                <button key={f.key} type="button" class="chipbtn" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+                  {f.icon && <span aria-hidden="true">{f.icon} </span>}
+                  {f.label} <span class="chipbtn-n">{f.n}</span>
+                </button>
+              ))}
+          </div>
+          {games.length === 0 ? (
+            <div class="dempty">
+              <p>{T.noGamesMatch}</p>
+              <button
+                type="button"
+                class="linkbtn"
+                onClick={() => {
+                  setGameQ('');
+                  setFilter('all');
+                }}
+              >
+                {T.clearSearch}
+              </button>
+            </div>
+          ) : (
+            <ul class="glist">
+              {games.map((g) => (
+                <GameRow key={g.gameId} g={g} onOpen={() => openGame(g.gameId)} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       {tab === 'members' && (
@@ -604,7 +507,7 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
                 <tr key={i}>
                   <th scope="row">
                     {m.name}
-                    {m.open > 0 && <span class="st sm">📤 {m.open}</span>}
+                    {m.open > 0 && <span class="st sm">📤 {T.outN(m.open)}</span>}
                   </th>
                   <td>{m.cg}</td>
                   <td class="num">{m.loans}</td>

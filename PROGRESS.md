@@ -122,6 +122,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 
 | 1 Dec | Speed: one `boot` call at start (session + browse + the sticker copy) instead of three; Games/Copies/Crew/Settings in the Apps Script cache for 60 s (writes through the app drop it; writes always read the Sheet); My games / Find from the last visit (localStorage, per user) then refreshed; API URL built into index.html (<meta name=hogc-api>); preconnect to Google | Measured ~2 s per Apps Script call; that was paid 3× at start plus a config.json round trip | No |
 | 10 Dec | Speed, round 2. Server: start-up reads (boot, browse, copy.get, session) also take Members, Crew and the live loans from the script cache, read in two cache calls; cache time 60 s → 2 min; a write through the app, a hand edit of a cell (new `onEdit` trigger) or a row added/deleted by hand (new `onSheetChange` trigger, installed by the every-minute job) drops the cached copy at once; the every-minute job keeps the cache filled. Crew actions and all writes still read the Sheet. App: index.html sends the boot call itself before the app code loads, shows the brand band and calls `ready()` early; a scanned game's cover, name and facts show at once (last visit, else the catalogue built into the app) while the shelf status loads; the crew chip is remembered; My games updates the moment a borrow or return succeeds; fonts preload | Measured 10 Dec: an Apps Script call costs ~1.1 s before it does anything, and opening the Sheet + one tab adds 1–2 s | Only changes no person typed (another script, an import) can take up to 2 min to show (`CACHE_SECONDS` in backend/src/db.ts) |
+| 10 Dec | Return photos come from the in-app camera only: no "Choose from gallery" and no file-picker fallback; if the camera is refused the screen says to allow it or ask the crew. Moments and crew box photos keep the gallery. The three return steps are a plain list (no cards) reading "Weigh the box at the returns counter", "Take a photo of the weight", "Type the weight in grams" | PO: a gallery photo lets people reuse an old picture; the step cards looked tappable | Replaces the 30 Nov "gallery as fallback" row. A phone whose camera won't start in Telegram can't return by itself |
 
 ## Blocked
 - Nothing.
@@ -148,3 +149,21 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 - Crew weigh new boxes in Crew dashboard → Games → copy → Weight. Until then a return of that copy goes to a crew check.
 - Settings tab now shows max_loan_days (7), max_games_per_borrow (3), featured.
 - CG box suggests CG codes from the history; Back keeps the list, search and scroll position.
+
+## 10 Dec 2026: crew dashboard Games tab redesigned (web only, not deployed)
+Why: PO found the Games list and per-copy settings clunky. A PM review and a UX walk-through (as crew, one-handed at the
+counter) agreed: video ticks filled the list rows, each copy had three Saves, a status change did not save until a second
+Save, and saving one field wiped the others.
+- Games list: cards instead of a table. Cover, title, shelf, "2 of 3 free" / "All out", and a chip only when something
+  needs crew (missing, to check, not weighed). Search also matches sticker codes (SPL-B) and a shelf. Filter chips with
+  counts: Out, Missing, Not weighed, No shelf, Videos to check. "Add" sits beside search.
+- A game opens as its own page (`web/src/screens/DashGame.tsx`); Telegram's Back returns to the list or to Today with
+  search, filter and scroll kept. Per copy: state chip (On shelf / Out · who / Being checked / Missing / Not in use),
+  shelf + weight with one Save, then Mark missing / Take out of use (reason required, quick picks) or Found it / Back in
+  use. Videos and box photo sit below the copies.
+- Add a game is its own page, says what is still needed, and offers Add another.
+- Today: tiles three across so crew checks start on the first screen. Members: "1 out" chip; each tab keeps its search.
+- No API or Sheet change. Not done (needs backend): which games still lack a box photo, one call to set a shelf for all
+  copies, editing a game's details after adding it.
+- Tests: crew e2e rewritten for the new screens (+3 new); the two crew-dashboard look baselines regenerated; axe clean on
+  the list, game page and add form, light and dark.

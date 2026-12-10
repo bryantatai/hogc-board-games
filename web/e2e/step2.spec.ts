@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 const SCREENS_DIR = 'docs/04-technical/screens-step2';
-const ORIGIN = 'http://localhost:5174';
+const ORIGIN = `http://localhost:${process.env.PW_PORT ?? 5174}`;
 
 async function shot(page: Page, name: string, info: TestInfo): Promise<void> {
   await page.evaluate(() => document.fonts.ready);

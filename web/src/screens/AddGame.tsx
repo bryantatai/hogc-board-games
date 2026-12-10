@@ -37,7 +37,7 @@ interface CopyDraft {
   weight: string;
 }
 
-export function AddGameForm({ api, onAdded }: { api: Api; onAdded: () => void }) {
+export function AddGameForm({ api, onAdded, onClose }: { api: Api; onAdded: () => void; onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [players, setPlayers] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -72,6 +72,26 @@ export function AddGameForm({ api, onAdded }: { api: Api; onAdded: () => void })
             <Sticker key={c} code={c} title={done.title} />
           ))}
         </div>
+        <div class="check-acts">
+          <button
+            type="button"
+            class="btn2 sm"
+            onClick={() => {
+              setTitle('');
+              setPlayers('');
+              setMinutes('');
+              setMood('');
+              setPitch('');
+              setCopies([{ shelf: '', weight: '' }]);
+              setDone(null);
+            }}
+          >
+            ➕ {T.addAnotherGame}
+          </button>
+          <button type="button" class="btn2 sm good" onClick={onClose}>
+            ✅ {T.done}
+          </button>
+        </div>
       </section>
     );
   }
@@ -79,7 +99,6 @@ export function AddGameForm({ api, onAdded }: { api: Api; onAdded: () => void })
   const setCopy = (i: number, patch: Partial<CopyDraft>) => setCopies((cs) => cs.map((c, j) => (j === i ? { ...c, ...patch } : c)));
   return (
     <section class="addgame" aria-label={T.addGame}>
-      <h2 class="dh2">➕ {T.addGame}</h2>
       <label class="af">
         <span>{T.fTitle}</span>
         <input value={title} maxLength={60} onInput={(e) => setTitle((e.currentTarget as HTMLInputElement).value)} />
@@ -137,6 +156,7 @@ export function AddGameForm({ api, onAdded }: { api: Api; onAdded: () => void })
           {busy ? <Spin /> : '✅'} {busy ? T.saving : T.save}
         </button>
       </div>
+      {!ready && <p class="hint left">{T.addGameNeeds}</p>}
       {error && (
         <p class="form-err" role="alert">
           {error}
@@ -159,9 +179,9 @@ export function BoxPhotoButtons({ api, gameId, onSaved }: { api: Api; gameId: st
   };
   return (
     <div class="boxph">
-      <span class="dsub">{T.boxPhoto}</span>
+      <span class="dsub">{T.boxPhotoHint}</span>
       <CameraButton label={T.takePhoto} className="btn2 sm" onPicked={(p) => void upload(p.base64)} />
-      <PhotoButton label={T.fromGallery} className="btn2 sm" camera={false} onPicked={(p) => void upload(p.base64)} />
+      <PhotoButton label={T.gallery} className="btn2 sm" camera={false} onPicked={(p) => void upload(p.base64)} />
       {state === 'saving' && (
         <span class="dsub" role="status">
           <Spin /> {T.saving}

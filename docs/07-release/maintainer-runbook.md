@@ -28,12 +28,14 @@ edits: Apps Script → run **tidySheet**. Box photos for `box_photo_file_id` mus
 Telegram ID). Add a row to the Crew tab: `tg_id`, `name`, `role` = `crew` (or `ic`), `active` = TRUE. They reopen the app.
 
 **A return says "Crew will check".** Crew dashboard → Crew checks → View photos → All good (back on the shelf) or Pieces
-missing (copy becomes Missing). When pieces turn up: dashboard → Games → the game → **Found …**.
+missing (copy becomes Missing). When pieces turn up: dashboard → Games → the game → that copy → **Found it, back on shelf**.
 
-**Record shelves.** Dashboard → Games → tap a game → type the shelf (e.g. B3) for each copy → Save. Members then see it
+**Record shelves and weights.** Dashboard → Games → tap a game → on each copy type the shelf (e.g. B3) and the weight →
+Save (one Save per copy). The **No shelf** and **Not weighed** chips above the list show what is left. Members see the shelf
 on "Where is it" and "Put it back on shelf".
 
-**Take a copy out of service.** Same place → Status → Inactive (hidden from members) or Missing → give a reason → Save.
+**Take a copy out of use.** Same place → **Take out of use** (hidden from members; Inactive in the Sheet) or **Mark
+missing** → pick or type a reason → confirm. **Back in use** / **Found it, back on shelf** reverses it.
 Every change is logged in StatusEvents.
 
 **Lend to someone without Telegram.** Open the copy (scan) as crew → "Lend to someone without Telegram" → name + CG.
@@ -48,7 +50,8 @@ people may pick a return day; default 7).
 **Featured games.** Settings tab: add a row `featured` with game ids, e.g. `CDN, TTB, AVL` (crew picks, in order).
 Leave it out to feature the most borrowed games.
 
-**Approve videos.** Dashboard → Games → ▶ Hook / ▶ How-to to watch → tick **Watched and OK**. Only ticked videos show.
+**Approve videos.** Dashboard → Games → **Videos to check** chip → tap a game → Videos → ▶ Watch → tick **Watched and
+OK**. Only ticked videos show.
 
 **Print stickers.** On the maintainer PC: `npm run stickers` (all copies) or `npm run stickers SPL-A SPL-B` →
 `docs/stickers/stickers.pdf`. Test kit for dry runs: `npm run test-kit` → `docs/test-kit/`.

@@ -967,56 +967,43 @@ button {
   border-radius: 6px;
   flex: none;
 }
+/* The three return steps are instructions to read, not things to tap: one flat list, thin dividers, no cards. */
 .steps {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 .step {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px 10px 10px;
-  border-radius: 20px;
-  background: var(--card);
-  box-shadow: var(--sh);
-  min-height: 104px;
+  gap: 12px;
+  padding: 10px 0;
+}
+.step + .step {
+  border-top: 1px solid var(--skeleton);
 }
 .step .n {
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: var(--skeleton);
+  border: 2px solid currentColor;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 15px;
   display: grid;
   place-items: center;
   flex: none;
 }
 .step .pic {
-  width: 84px;
-  height: 84px;
+  width: 60px;
+  height: 60px;
   flex: none;
-  border-radius: 18px;
+  border-radius: 14px;
   background: #f3f3f1;
 }
 .step b {
-  font-weight: 800;
-  font-size: 21px;
-  line-height: 1.15;
-}
-.step.on {
-  background: var(--yellow);
-  color: var(--ink);
-  box-shadow: 0 5px 0 var(--y-edge);
-}
-.step.on .n {
-  background: var(--ink);
-  color: var(--yellow);
-}
-.step.on .pic {
-  background: #fff;
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.25;
 }
 label.btn,
 label.btn2 {
@@ -1583,47 +1570,6 @@ section[id^='d-'] {
   color: var(--muted);
   margin-top: 4px;
 }
-.gname {
-  font-weight: 700;
-  text-align: left;
-  padding: 0;
-}
-.ced-row td {
-  background: var(--bg);
-  display: table-cell;
-}
-.ced {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-.ced-f {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--muted);
-}
-.ced-f input,
-.ced-f select {
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 10px;
-  border: 2px solid var(--line);
-  background: var(--card);
-  color: var(--text);
-  font: 700 15px var(--ui);
-}
-.ced-f input {
-  width: 9ch;
-}
-.ced-f input[placeholder^='Why'] {
-  width: 18ch;
-}
 .ced-ok {
   font-weight: 700;
   color: var(--green-ink);
@@ -1703,16 +1649,6 @@ section[id^='d-'] {
   display: flex;
   flex-direction: column;
   font-size: 13px;
-}
-.boxph {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0;
-}
-.boxph .btn2.sm {
-  width: auto;
 }
 .borrow-extras {
   padding-top: 0;
@@ -1830,36 +1766,6 @@ section[id^='d-'] {
 }
 .mycard .vbtn {
   align-self: flex-start;
-}
-.gacts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: 6px;
-  font-weight: 600;
-}
-.vrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-.vrow .linkbtn {
-  margin: 0;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.vok {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-}
-.vok input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--green);
 }
 .spin-sm {
   display: inline-block;
@@ -2815,9 +2721,6 @@ button.my-top:focus-visible {
   outline: 3px solid var(--focus, #3d7dd8);
   outline-offset: 2px;
 }
-tr[id^='g-'] {
-  scroll-margin-top: 12px;
-}
 
 /* YouTube Shorts play portrait (9:16), centred */
 .clip.portrait .clip-box {
@@ -2943,4 +2846,349 @@ button.frow {
 }
 .feed li:has(> button.frow) {
   display: block;
+}
+
+/* Crew dashboard: Today tiles fit three across on a phone, so the crew checks start on the first screen */
+@media (max-width: 480px) {
+  .tiles {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .tile {
+    padding: 10px 10px 10px 8px;
+    border-left-width: 4px;
+  }
+  .tile b {
+    font-size: 30px;
+  }
+  .tile span {
+    font-size: 12.5px;
+    line-height: 1.25;
+  }
+  .tile .tile-go {
+    right: 8px;
+    top: 6px;
+    font-size: 18px;
+  }
+  .sk-tileb {
+    height: 76px;
+  }
+}
+
+/* Crew dashboard: Games list (search, filter chips, one row per game) */
+.searchrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.searchrow .search {
+  flex: 1;
+  min-width: 0;
+}
+.searchrow .btn2.sm {
+  min-height: 46px;
+  flex: none;
+}
+.fchips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin: -4px -16px;
+  padding: 4px 16px;
+  scrollbar-width: none;
+}
+.fchips::-webkit-scrollbar {
+  display: none;
+}
+.chipbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 99px;
+  background: var(--card);
+  color: var(--text);
+  border: 2px solid var(--line);
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.chipbtn[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+:root[data-scheme='dark'] .chipbtn[aria-pressed='true'] {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #111;
+}
+.chipbtn-n {
+  font-weight: 700;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.chipbtn:focus-visible,
+.grow:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.glist {
+  list-style: none;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--sh);
+  overflow: hidden;
+}
+.glist li + li {
+  border-top: 1px solid var(--line);
+}
+.grow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 10px 8px 12px;
+  text-align: left;
+  color: var(--text);
+}
+.grow:active {
+  background: var(--skeleton);
+}
+.grow .th {
+  width: 39px;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  flex: none;
+}
+.grow .dmain b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grow-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 2px;
+}
+.grow-chips .st.sm {
+  margin-left: 0;
+}
+.grow-go {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--muted);
+  flex: none;
+}
+.st-ok {
+  background: var(--status-in-bg);
+  color: var(--status-in-text);
+}
+.st-none {
+  background: var(--status-out-bg);
+  color: var(--status-out-text);
+}
+.dempty .linkbtn {
+  display: inline-block;
+  margin: 6px 0 0;
+  min-height: 32px;
+}
+
+/* Crew dashboard: one game's page (copies, videos, box photo) */
+.gd-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gd-head .th {
+  width: 60px;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  flex: none;
+}
+.gd-head h1 {
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+.gd-head h1:focus {
+  outline: none;
+}
+.cc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--sh);
+}
+.cc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cc-head .st {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-code {
+  font: 800 19px ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.cc-note {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cc-note.warn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--y-soft);
+  color: #6b4f00;
+}
+:root[data-scheme='dark'] .cc-note.warn {
+  background: rgba(255, 199, 44, 0.18);
+  color: #ffe08a;
+}
+.cc-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.cf {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.cf input {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: 700 17px var(--ui);
+}
+.cf input::placeholder {
+  font-weight: 600;
+  color: var(--muted);
+  opacity: 0.75;
+}
+.cf input:focus {
+  outline: none;
+  border-color: var(--focus);
+}
+.cf.edited input {
+  border-color: var(--y-edge);
+  background: var(--y-soft);
+  color: #111;
+}
+.btn2.cc-save {
+  min-height: 46px;
+  min-width: 84px;
+  flex: none;
+}
+.btn2.go {
+  background: var(--yellow);
+  color: #111;
+  box-shadow:
+    0 3px 0 var(--y-edge),
+    var(--sh);
+}
+.cc-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cc-acts .btn2 {
+  flex: 1 1 auto;
+  max-width: none;
+  min-height: 44px;
+}
+.cc-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.cc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cc > .ced-ok:empty,
+.cc > .form-err:empty {
+  display: none;
+}
+:root[data-scheme='dark'] .ced-ok {
+  color: #7be0a0;
+}
+.vr {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--sh);
+}
+.vr-acts {
+  display: flex;
+  gap: 8px;
+}
+.vr-acts .btn2.sm {
+  min-height: 46px;
+  flex: none;
+}
+.vr-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  font-weight: 800;
+  font-size: 15px;
+}
+.vr-ok.on {
+  border-color: var(--green);
+  background: var(--status-in-bg);
+  color: var(--status-in-text);
+}
+.vr-ok input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+  flex: none;
+}
+.boxph {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 8px;
+}
+.boxph > .dsub:first-child {
+  flex-basis: 100%;
+}
+.boxph .btn2.sm {
+  flex: 1 1 0;
+  min-height: 46px;
+  max-width: none;
 }

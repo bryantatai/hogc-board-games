@@ -1,6 +1,8 @@
 // Step ③: return. Three picture steps → the camera → number pad in grams → verdict.
 // "Take photo" opens a camera inside the app (getUserMedia): Telegram on Android sends <input capture> to the photo
-// picker, so the file input alone never reaches the camera there. If the camera can't start, the gallery is offered.
+// picker, so the file input alone never reaches the camera there.
+// A return photo must be taken now, with the in-app camera: no gallery and no file picker, so an old photo of a
+// full box can't be reused (PO, 10 Dec 2026). Moments and crew box photos may still come from the gallery.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { CopyView, ReturnResult } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
@@ -91,14 +93,39 @@ function CameraOverlay({ onShot, onFail, onClose }: { onShot: (p: Shrunk) => voi
 
 const canUseCamera = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
-/** Take photo: in-app camera when the browser has one; otherwise (or if it fails) the file picker. */
-export function CameraButton({ label, className, onPicked }: { label: string; className: string; onPicked: (p: Shrunk) => void }) {
+/**
+ * Take photo: in-app camera when the browser has one; otherwise (or if it fails) the file picker.
+ * `cameraOnly` (returns): never the file picker. If the camera can't start, say how to allow it and offer to try again.
+ */
+export function CameraButton({ label, className, cameraOnly = false, onPicked }: { label: string; className: string; cameraOnly?: boolean; onPicked: (p: Shrunk) => void }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(!canUseCamera());
   const fail = useCallback(() => {
     setOpen(false);
     setFailed(true);
   }, []);
+  if (failed && cameraOnly) {
+    return (
+      <>
+        <p class="form-err" role="status">
+          {T.cameraNeeded}
+        </p>
+        {canUseCamera() && (
+          <button
+            type="button"
+            class={className}
+            onClick={() => {
+              setFailed(false);
+              setOpen(true);
+            }}
+          >
+            <Icon.camera />
+            {T.tryCamera}
+          </button>
+        )}
+      </>
+    );
+  }
   if (failed) {
     return (
       <>
@@ -226,8 +253,9 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
         </b>
         {forThem && copy.outWithInitials && <span class="chip">{T.outWith(copy.outWithInitials)}</span>}
       </div>
+      {/* Plain instructions, not buttons: no cards, no shadows, nothing highlighted. */}
       <ol class="steps" aria-label={T.threeSteps}>
-        <li class="step on" aria-current="step">
+        <li class="step">
           <span class="n">1</span>
           <Pics.box />
           <b>{T.step1}</b>
@@ -244,8 +272,7 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
         </li>
       </ol>
       <div class="photo-btns">
-        <CameraButton label={T.takePhoto} className="btn" onPicked={onPicked} />
-        <PhotoButton label={T.fromGallery} className="btn2" camera={false} onPicked={onPicked} />
+        <CameraButton label={T.takePhoto} className="btn" cameraOnly onPicked={onPicked} />
       </div>
     </div>
   );
@@ -259,8 +286,7 @@ export function PhotoCheck({ photo, onRetake }: { photo: Shrunk; onRetake: (p: S
       <p class="hint left">{T.checkPhotoHint}</p>
       <img class="shot" src={photo.dataUrl} alt={T.yourPhoto} />
       <div class="photo-btns">
-        <CameraButton label={T.retake} className="btn2" onPicked={onRetake} />
-        <PhotoButton label={T.fromGallery} className="btn2" camera={false} onPicked={onRetake} />
+        <CameraButton label={T.retake} className="btn2" cameraOnly onPicked={onRetake} />
       </div>
     </div>
   );

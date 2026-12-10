@@ -3,9 +3,10 @@
 // `npm run screens` also copies the screenshots to docs/04-technical/screens-step3/.
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { giveCamera, snap } from './fake-camera.ts';
 
 const SCREENS_DIR = 'docs/04-technical/screens-step3';
-const ORIGIN = 'http://localhost:5174';
+const ORIGIN = `http://localhost:${process.env.PW_PORT ?? 5174}`;
 
 /** The FAKE sample weight (data/weights.sample.csv), as the mock API uses in tests. */
 function sampleWeight(game: string): number {
@@ -27,33 +28,7 @@ async function shot(page: Page, name: string, info: TestInfo): Promise<void> {
 
 const mainButton = (page: Page) => page.locator('#tgm-main');
 
-/** A big camera-like JPEG drawn in the page: a box on a scale with a display. */
-async function cameraPhoto(page: Page): Promise<Buffer> {
-  const dataUrl = await page.evaluate(() => {
-    const c = document.createElement('canvas');
-    c.width = 3000;
-    c.height = 4000;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#d9d4c7';
-    g.fillRect(0, 0, c.width, c.height);
-    for (let i = 0; i < 4000; i++) {
-      g.fillStyle = `hsl(${i % 360} 40% ${30 + (i % 50)}%)`;
-      g.fillRect((i * 37) % 3000, (i * 91) % 4000, 40, 40);
-    }
-    g.fillStyle = '#c0392b';
-    g.fillRect(900, 900, 1200, 1400);
-    g.fillStyle = '#fff';
-    g.fillRect(700, 2400, 1600, 700);
-    g.fillStyle = '#1d2420';
-    g.fillRect(1000, 2550, 1000, 400);
-    return c.toDataURL('image/jpeg', 0.95);
-  });
-  return Buffer.from(dataUrl.split(',')[1]!, 'base64');
-}
-
-async function snap(page: Page): Promise<void> {
-  await page.locator('input[type="file"]:not([capture])').first().setInputFiles({ name: 'scale.jpg', mimeType: 'image/jpeg', buffer: await cameraPhoto(page) });
-}
+test.beforeEach(async ({ page }) => giveCamera(page));
 
 async function typeGrams(page: Page, grams: number): Promise<void> {
   for (const d of String(grams)) await page.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: d, exact: true }).click();
@@ -83,10 +58,13 @@ test.afterEach(() => {
 test('my own copy opens Return; the right weight closes it', async ({ page }, info) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
-  await expect(page.getByText('Box on scale')).toBeVisible();
+  await expect(page.getByText('Weigh the box at the returns counter')).toBeVisible();
+  await expect(page.getByText('Take a photo of the weight')).toBeVisible();
+  await expect(page.getByText('Type the weight in grams')).toBeVisible();
   await expect(page.getByText('Take photo')).toBeVisible();
-  await expect(page.getByText('Choose from gallery')).toBeVisible();
-  await expect(page.locator('input[type="file"]:not([capture])')).toHaveCount(1);
+  // No gallery and no file picker on a return: the photo must be taken now.
+  await expect(page.getByText('Choose from gallery')).toHaveCount(0);
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await expect(page.locator('#tgm-bar')).toBeHidden();
   await shot(page, 'return', info);
 
@@ -196,8 +174,8 @@ test('crew dashboard: today, checks, overdue, games and members', async ({ page 
   await shot(page, 'dashboard', info);
   await page.getByRole('tab', { name: /Games/ }).click();
   await page.getByRole('searchbox', { name: 'Search games' }).fill('splen');
-  await expect(page.getByRole('rowheader', { name: /Splendor/ })).toBeVisible();
-  await expect(page.getByRole('rowheader')).toHaveCount(1);
+  await expect(page.locator('.glist').getByRole('button', { name: /Splendor/ })).toBeVisible();
+  await expect(page.locator('.glist > li')).toHaveCount(1);
   await page.getByRole('tab', { name: /Members/ }).click();
   await expect(page.getByRole('rowheader', { name: /Jun Hao/ })).toBeVisible();
   await page.getByRole('button', { name: '‹ Back' }).click();
