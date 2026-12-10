@@ -144,7 +144,6 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     setAskDue(p);
   };
   const latest = useRef(0);
-  const asked = useRef(false);
   // My games and Find show the last visit's data at once (this phone, this person), then refresh.
   const [browse, setBrowseState] = useState<Browse | null>(() => readCachedBrowse(tg.launch.userId));
   const [browseLoading, setBrowseLoading] = useState(false);
@@ -248,18 +247,8 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     });
   }, [api, tg, view, load, loadBrowse, showCopy, setBrowse, preboot]);
 
-  /** After a borrow: ask once to let the bot send the reminder (SPEC US-BOR-03), and store the answer. */
-  const askForReminders = useCallback(
-    (current: WriteAccess) => {
-      if (!api || current !== 'unknown' || tg.launch.allowsWriteToPm || asked.current) return;
-      asked.current = true;
-      tg.requestWriteAccess((granted) => {
-        setWriteAccess(granted ? 'allowed' : 'denied');
-        void api.call('member.writeAccess', { allowed: granted });
-      });
-    },
-    [api, tg],
-  );
+  // Telegram's "Allow messaging" pop-up is never opened by itself: a tester did not know why it appeared (10 Dec 2026).
+  // It opens only when the person taps "Remind me on Telegram to return it" on the Have fun! screen.
 
   const borrow = useCallback(
     (pending: Pending) => {
@@ -296,7 +285,6 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           // My games is right the moment they go back to it; the server's list follows.
           if (browseRef.current) setBrowse(withBorrowed(browseRef.current, r.data.borrowed));
           setView({ name: 'borrowed', results: r.data.borrowed, failed: r.data.failed.map((f) => ({ ...f, title: titleOf(f.code) })) });
-          askForReminders(first.writeAccess);
         } else if (r.kind === 'conflict') {
           tg.haptic.notify('warning');
           setView({ name: 'taken', message: r.message, from });
@@ -316,7 +304,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         }
       });
     },
-    [api, tg, askForReminders, setBrowse],
+    [api, tg, setBrowse],
   );
   const borrowRef = useRef(borrow);
   borrowRef.current = borrow;
@@ -484,20 +472,20 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
 
   let main: MainButtonOptions | null = null;
   if (view.name === 'spot' && tg.canScan()) main = { text: T.scanToBorrow, onClick: scan };
+  let borrowTop: { text: string; busy: boolean; onClick: () => void } | undefined;
   // What one tap of Borrow takes: the bag plus the copy on screen (if it isn't in the bag already).
   const withBag = (copy: CopyView) => [...bag.filter((c) => c.code !== copy.code), copy];
   if (view.name === 'copy' && view.copy.status === 'free') {
     const { copy, from } = view;
     const n = withBag(copy).length;
-    main = saving
-      ? savingButton(n > 1 ? T.borrowN(n) : T.borrow)
-      : {
-          text: n > 1 ? T.borrowN(n) : T.borrow,
-          onClick: () => {
-            if (member === false) setView({ name: 'welcome', copy, from });
-            else openDue({ copies: withBag(copy), requestId: makeRequestId(), from });
-          },
-        };
+    const text = n > 1 ? T.borrowN(n) : T.borrow;
+    const onClick = () => {
+      if (member === false) setView({ name: 'welcome', copy, from });
+      else openDue({ copies: withBag(copy), requestId: makeRequestId(), from });
+    };
+    main = saving ? savingButton(text) : { text, onClick };
+    // The same action as a big button on the page (CopyScreen).
+    borrowTop = { text, busy: saving !== null, onClick };
   }
   if (view.name === 'welcome' && !form.rulesOpen) {
     const { copy, from } = view;
@@ -704,7 +692,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         />
       )}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} code={view.code} game={knownGame(view.code, browse)} />}
-      {view.name === 'copy' && <CopyScreen copy={view.copy} onOpenVideo={openVideo} />}
+      {view.name === 'copy' && <CopyScreen copy={view.copy} borrow={borrowTop} onOpenVideo={openVideo} />}
       {view.name === 'copy' && (
         <div class="pad borrow-extras">
           <BagStrip bag={bag.filter((c) => c.code !== view.copy.code)} onRemove={removeFromBag} onBorrowBag={view.copy.status === 'free' ? undefined : () => borrowBag(view.from)} />

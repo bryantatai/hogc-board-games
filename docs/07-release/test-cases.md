@@ -31,8 +31,8 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | FT-02 | CG suggestions | Typing shows known CG codes; any CG can still be typed | A |
 | FT-03 | Invalid CG (empty, symbols only) | Message; cannot borrow | U A |
 | FT-04 | Rules sheet | Opens, closes with ✕, Escape or tapping outside | A |
-| FT-05 | Allow reminders popup | Telegram asks once after the first borrow; "Reminder on Telegram" shows when allowed | A M |
-| FT-06 | Reminders declined | "Turn on Telegram reminders" button shows; tapping asks again; if refused, hint to press Start in the bot | A M |
+| FT-05 | Allow reminders popup | Telegram's "Allow messaging" opens only after tapping "Remind me on Telegram to return it" on Have fun!; "Reminder on Telegram" shows when allowed | A M |
+| FT-06 | Reminders declined | "Remind me on Telegram to return it" stays; if refused, hint to press Start in the bot | A M |
 | FT-07 | Only Telegram id, first name and CG stored | Members tab has no username or phone | S U |
 
 ## 3. Borrowing

@@ -1,4 +1,5 @@
-// (a) One copy, opened from its sticker: the prototype's `quick` screen. Borrow is Telegram's MainButton (app.tsx).
+// (a) One copy, opened from its sticker: the prototype's `quick` screen. Borrow is Telegram's MainButton (app.tsx),
+// and also a big button near the top of the page: a tester could not find the small-print bottom button (10 Dec 2026).
 import type { CopyView } from '../../../shared/api.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
@@ -32,7 +33,16 @@ function StatusPill({ copy }: { copy: CopyView }) {
   return <span class="status out">{text}</span>;
 }
 
-export function CopyScreen({ copy, onOpenVideo }: { copy: CopyView; onOpenVideo: (url: string) => void }) {
+export function CopyScreen({
+  copy,
+  borrow,
+  onOpenVideo,
+}: {
+  copy: CopyView;
+  /** The Borrow action while this copy is free: the same as the bottom button. */
+  borrow?: { text: string; busy: boolean; onClick: () => void };
+  onOpenVideo: (url: string) => void;
+}) {
   const mood = MOODS[copy.mood];
   const players = playersText(copy.players);
   const minutes = minutesText(copy.minutes);
@@ -68,6 +78,11 @@ export function CopyScreen({ copy, onOpenVideo }: { copy: CopyView; onOpenVideo:
       <div class="row">
         <StatusPill copy={copy} />
       </div>
+      {borrow && (
+        <button type="button" class="btn borrow-top" disabled={borrow.busy} aria-busy={borrow.busy} onClick={borrow.onClick}>
+          {borrow.text}
+        </button>
+      )}
       <div class="row">
         <span class="chip">
           <span class="pin">
