@@ -107,7 +107,7 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | CR-01 | Crew badge and dashboard button | Only for active rows in the Crew tab; members have none | A U |
 | CR-02 | Removed crew | Loses access within a minute (Crew tab is never cached) | U M |
 | CR-03 | Tiles | Crew checks, borrowed/returned today, out, overdue, on shelf; tap jumps | A |
-| CR-04 | Crew check | View photos, typed and expected grams; All good frees it; Pieces missing needs a second tap | A |
+| CR-04 | Crew check | View photos, typed and expected grams; "Count the pieces in the box, then choose": All pieces here frees it; Pieces missing needs a second tap and takes the copy out of use (not Missing) | A |
 | CR-05 | Out now / Recent rows | Tap opens that game's page (copies, who has it); Back returns to Today | A |
 | CR-06 | Set shelf, weight, status | On the game's page: shelf + weight save with one Save per copy; Mark missing / Take out of use need a reason; status change keeps a history (StatusEvents) | A S |
 | CR-06a | Games list | Search by title, sticker code or shelf; filter chips (Out, Missing, Not weighed, No shelf, Videos to check) with counts; Back from a game keeps search and scroll | A |

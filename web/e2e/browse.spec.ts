@@ -111,10 +111,10 @@ test('crew: view photos, then All good clears the check', async ({ page }, info)
   await check.getByRole('button', { name: /View photos/ }).click();
   await expect(check.getByText('Try 1 · Typed 901 g')).toBeVisible();
   await check.getByRole('button', { name: /Pieces missing/ }).click();
-  await expect(check.getByRole('button', { name: /Tap again to mark Missing/ })).toBeVisible();
+  await expect(check.getByRole('button', { name: /Tap again: pieces missing/ })).toBeVisible();
   await shot(page, 'crew-check', info);
-  await check.getByRole('button', { name: /All good/ }).click();
-  await expect(check.getByText('Back on the shelf')).toBeVisible();
+  await check.getByRole('button', { name: /All pieces here/ }).click();
+  await expect(check.getByText('All pieces here · back on the shelf')).toBeVisible();
   await expect(page.getByText('Nothing to check.')).toBeVisible();
 });
 
@@ -163,8 +163,8 @@ test('journey: return with the wrong weight twice, crew clears it, the game can 
   await check.getByRole('button', { name: /View photos/ }).click();
   await expect(check.getByRole('img', { name: `Try 2: ${avalon + 91} g` })).toBeVisible();
   await shot(page, 'journey-crew-check', info);
-  await check.getByRole('button', { name: /All good/ }).click();
-  await expect(check.getByText('Back on the shelf')).toBeVisible();
+  await check.getByRole('button', { name: /All pieces here/ }).click();
+  await expect(check.getByText('All pieces here · back on the shelf')).toBeVisible();
   await expect(page.locator('.dcard.check', { hasText: 'Avalon' })).toHaveCount(0);
 
   // Back as a member: the "Crew checking" card is gone; Avalon is available and can be borrowed again.
@@ -184,10 +184,10 @@ test('crew: photos and All good show loading states while waiting', async ({ pag
   await expect(check.getByRole('button', { name: /Loading photos/ })).toBeVisible();
   await expect(check.getByRole('status', { name: 'Loading photo' }).first()).toBeVisible();
   await expect(check.getByRole('button', { name: /Hide photos/ })).toBeVisible({ timeout: 5000 });
-  await check.getByRole('button', { name: /All good/ }).click();
+  await check.getByRole('button', { name: /All pieces here/ }).click();
   await expect(check.getByRole('button', { name: /Saving/ })).toBeVisible();
   await expect(check.getByRole('button', { name: /Pieces missing/ })).toBeDisabled();
-  await expect(check.getByText('Back on the shelf')).toBeVisible({ timeout: 5000 });
+  await expect(check.getByText('All pieces here · back on the shelf')).toBeVisible({ timeout: 5000 });
   await page.getByRole('button', { name: /Refresh/ }).click();
   await expect(page.getByRole('button', { name: /Refreshing/ })).toBeVisible();
 });

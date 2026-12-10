@@ -50,14 +50,15 @@ describe('resolveCheck', () => {
     expect(borrow(db, user('1'), 'r-aaaaaaaaaaaaaaaaaaaa', { code: 'SPL-A' }, NOW).ok).toBe(true);
   });
 
-  it('Pieces missing: the copy becomes Missing, with a StatusEvents row', () => {
+  it('Pieces missing: the copy goes out of use (not Missing), with a StatusEvents row', () => {
     const { t, db } = setup();
     expect(resolveCheck(db, user('9'), 'L-9', 'missing', NOW).ok).toBe(true);
-    expect(t.copies[0]).toMatchObject({ status: 'Missing', status_reason: 'Pieces missing (return check)' });
+    expect(t.copies[0]).toMatchObject({ status: 'Inactive', status_reason: 'Pieces missing (return check)' });
     expect(t.statusEvents).toEqual([
-      { at: '2026-11-30T21:05:00+08:00', code: 'SPL-A', from: 'Active', to: 'Missing', reason: 'Pieces missing (return check)', by: '9' },
+      { at: '2026-11-30T21:05:00+08:00', code: 'SPL-A', from: 'Active', to: 'Inactive', reason: 'Pieces missing (return check)', by: '9' },
     ]);
-    expect(copyView(db, '1', 'SPL-A')?.status).toBe('missing');
+    expect(copyView(db, '1', 'SPL-A')?.status).not.toBe('missing');
+    expect(copyView(db, '1', 'SPL-A')?.status).not.toBe('free');
   });
 
   it('a repeated tap answers the same; a different answer afterwards is refused', () => {
@@ -87,7 +88,8 @@ describe('crewPhoto', () => {
 describe('restoreCopy (Found it)', () => {
   it('Missing → Active with a StatusEvents row; crew only', () => {
     const { t, db } = setup();
-    resolveCheck(db, user('9'), 'L-9', 'missing', NOW);
+    resolveCheck(db, user('9'), 'L-9', 'ok', NOW);
+    Object.assign(t.copies[0]!, { status: 'Missing', status_reason: "Can't find it" });
     expect(restoreCopy(db, user('1'), 'SPL-A', NOW)).toMatchObject({ ok: false, code: 'forbidden' });
     expect(restoreCopy(db, user('9'), 'spl-a', NOW)).toEqual({ ok: true, data: { code: 'SPL-A' } });
     expect(t.copies[0]).toMatchObject({ status: 'Active', status_reason: 'Found (crew)' });

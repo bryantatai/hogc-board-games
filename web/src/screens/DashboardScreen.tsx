@@ -165,6 +165,8 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
           {done === 'ok' ? `✅ ${T.resolvedOk}` : `🧩 ${T.resolvedMissing}`}
         </p>
       ) : (
+        <>
+        <p class="check-how">{T.checkHow}</p>
         <div class="check-acts">
           <button type="button" class="btn2 sm" onClick={loadPhotos} aria-busy={photosLoading}>
             {photosLoading ? <Spin /> : '📷'} {photosLoading ? T.loadingPhotos : photos ? T.hidePhotos : T.viewPhotos}
@@ -182,6 +184,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
             {busy === 'missing' ? <Spin /> : '🧩'} {busy === 'missing' ? T.saving : confirm ? T.confirmMissing : T.piecesMissing}
           </button>
         </div>
+        </>
       )}
       {error && (
         <p class="form-err" role="alert">

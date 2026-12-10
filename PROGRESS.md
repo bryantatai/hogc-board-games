@@ -127,6 +127,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 10 Dec | Return opens on step 1 only: the button is "I've weighed the game"; Take photo appears after that. Steps now say "returns shelf" and "game" | A tester thought the first step was the photo | No |
 | 10 Dec | Return order swapped: weigh → type the weight → take the photo; "Use photo" sends it. Heading "Type the weight" | PO: typing first, the photo then proves the number | No |
 | 10 Dec | CG suggestions are our own buttons under the box, not the browser's datalist | On Android Telegram the datalist pop-up drew as a see-through sheet over the Lend screen | No |
+| 10 Dec | Crew check: a line says to count the pieces; buttons are "All pieces here" / "Pieces missing". Pieces missing now sets the copy to not in use (Inactive), not Missing | PO: Missing means the whole game can't be found; the buttons were not clear | No |
 
 ## Blocked
 - Nothing.

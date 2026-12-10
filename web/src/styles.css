@@ -1566,6 +1566,10 @@ section[id^='d-'] {
   align-items: center;
   gap: 12px;
 }
+.check-how {
+  font-weight: 700;
+  margin: 2px 0 8px;
+}
 .check-acts {
   display: flex;
   flex-wrap: wrap;

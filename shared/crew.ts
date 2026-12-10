@@ -57,8 +57,9 @@ export function resolveCheck(
   db.queueMessage(queued(loanId, outcome === 'ok' ? 'crew_ok' : 'crew_missing', now));
   if (outcome === 'missing') {
     const reason = 'Pieces missing (return check)';
-    db.updateCopy(loan.code, { status: 'Missing', status_reason: reason, updated_at: at });
-    db.addStatusEvent({ at, code: loan.code, from: before, to: 'Missing', reason, by: user.id });
+    // The box is here but incomplete: "not in use" (Inactive). "Missing" is only for a game that can't be found.
+    db.updateCopy(loan.code, { status: 'Inactive', status_reason: reason, updated_at: at });
+    db.addStatusEvent({ at, code: loan.code, from: before, to: 'Inactive', reason, by: user.id });
   }
   return { ok: true, data: { loanId, outcome } };
 }

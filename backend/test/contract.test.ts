@@ -404,15 +404,15 @@ describe('doPost: crew.resolve and crew.photo', () => {
     expect(call('crew.photo', { fileId }, CREW)).toEqual({ ok: true, data: { base64: PHOTO } });
   });
 
-  it('Pieces missing: Loans resolved, Copies row Missing, a StatusEvents row', () => {
+  it('Pieces missing: Loans resolved, Copies row out of use (Inactive), a StatusEvents row', () => {
     flagJnsA();
     expect(write('crew.resolve', { loanId: 'L-2', outcome: 'missing' }, { userId: CREW, requestId: 'r-kkkkkkkkkkkkkkkkkkkk' })).toEqual({
       ok: true,
       data: { loanId: 'L-2', outcome: 'missing' },
     });
     expect(rowsOf('Loans').find((l) => l.loan_id === 'L-2')).toMatchObject({ check_result: 'missing', resolved_by: String(CREW) });
-    expect(rowsOf('Copies').find((c) => c.code === 'JNS-A')).toMatchObject({ status: 'Missing', status_reason: 'Pieces missing (return check)' });
-    expect(rowsOf('StatusEvents')).toEqual([expect.objectContaining({ code: 'JNS-A', from: 'Active', to: 'Missing', by: String(CREW) })]);
+    expect(rowsOf('Copies').find((c) => c.code === 'JNS-A')).toMatchObject({ status: 'Inactive', status_reason: 'Pieces missing (return check)' });
+    expect(rowsOf('StatusEvents')).toEqual([expect.objectContaining({ code: 'JNS-A', from: 'Active', to: 'Inactive', by: String(CREW) })]);
   });
 });
 
@@ -465,15 +465,16 @@ describe('journey: borrow → wrong weight twice → crew resolves (built Code.g
     expect(rowsOf('StatusEvents')).toEqual([]);
   });
 
-  it('Pieces missing: the copy is Missing, logged, and nobody can borrow it', () => {
+  it('Pieces missing: the copy is out of use (not Missing), logged, and nobody can borrow it', () => {
     const loanId = borrowAndFlag();
     expect(crew('crew.resolve', { loanId, outcome: 'missing' })).toEqual({ ok: true, data: { loanId, outcome: 'missing' } });
-    expect(rowsOf('Copies').find((c) => c.code === 'SPL-A')).toMatchObject({ status: 'Missing' });
-    expect(rowsOf('StatusEvents')).toEqual([expect.objectContaining({ code: 'SPL-A', from: 'Active', to: 'Missing', by: String(CREW) })]);
-    expect(call('copy.get', { code: 'SPL-A' }, OTHER)).toMatchObject({ data: { status: 'missing' } });
-    expect(write('loan.borrow', { code: 'SPL-A' }, { userId: OTHER, requestId: rid() })).toMatchObject({ ok: false, code: 'conflict' });
+    expect(rowsOf('Copies').find((c) => c.code === 'SPL-A')).toMatchObject({ status: 'Inactive' });
+    expect(rowsOf('StatusEvents')).toEqual([expect.objectContaining({ code: 'SPL-A', from: 'Active', to: 'Inactive', by: String(CREW) })]);
+    // A copy that is out of use is not shown to members at all.
+    expect(call('copy.get', { code: 'SPL-A' }, OTHER)).toMatchObject({ ok: false, code: 'not_found' });
+    expect(write('loan.borrow', { code: 'SPL-A' }, { userId: OTHER, requestId: rid() })).toMatchObject({ ok: false, code: 'not_found' });
     const dash = call('crew.dashboard', {}, CREW) as { data: { counts: { checks: number; missing: number } } };
-    expect(dash.data.counts).toMatchObject({ checks: 0, missing: 1 });
+    expect(dash.data.counts).toMatchObject({ checks: 0, missing: 0 });
     // A second crew member tapping the other button afterwards is refused, not silently applied.
     expect(crew('crew.resolve', { loanId, outcome: 'ok' })).toMatchObject({ ok: false, code: 'conflict' });
   });
