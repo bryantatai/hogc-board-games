@@ -3247,3 +3247,17 @@ button.frow {
   margin: 6px 0 4px;
   font-size: 22px;
 }
+
+/* Have fun!: why Telegram's "Allow messaging" pop-up is about to open. Dark on the yellow, above the pop-up. */
+.ask-why {
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #111;
+  color: #fff;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.3;
+  text-align: left;
+}

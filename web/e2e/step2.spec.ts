@@ -99,10 +99,11 @@ test('first time: welcome, CG, rules, agree, then borrow and allow reminders', a
   await borrowTap(page);
 
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
-  // Telegram's pop-up never opens by itself: only after the person asks for the reminder.
+  // One line says why first; Telegram's pop-up opens a moment later.
+  await expect(page.getByText('Telegram will ask to message you. Tap Allow to get a reminder to return your game.')).toBeVisible();
   expect(await calls(page)).not.toContain('requestWriteAccess');
-  await page.getByRole('button', { name: 'Remind me on Telegram to return it' }).click();
   await expect.poll(() => calls(page)).toContain('requestWriteAccess');
+  await expect(page.getByText(/Telegram will ask to message you/)).toBeHidden();
   await expect(page.getByText('Reminder on Telegram')).toBeVisible();
 });
 
@@ -113,10 +114,10 @@ test('first time, reminders declined: no reminder chip', async ({ page }) => {
   await page.getByText('I agree to the').click();
   await borrowTap(page);
   await expect(page.getByRole('heading', { name: 'Have fun!' })).toBeVisible();
-  await page.getByRole('button', { name: 'Remind me on Telegram to return it' }).click();
   await expect.poll(() => calls(page)).toContain('requestWriteAccess');
   await expect(page.getByText('Reminder on Telegram')).toBeHidden();
-  await expect(page.getByText(/Telegram said no/)).toBeVisible();
+  // Declined: the button stays, to ask again later.
+  await expect(page.getByRole('button', { name: 'Remind me on Telegram to return it' })).toBeVisible();
 });
 
 test('Back on the welcome returns to the copy', async ({ page }) => {

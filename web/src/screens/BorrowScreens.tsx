@@ -161,6 +161,7 @@ export function BorrowedScreen({
   results,
   failed,
   reminder,
+  explainAsk = false,
   onTurnOnReminders,
   onDone,
   onOpenVideo,
@@ -169,6 +170,8 @@ export function BorrowedScreen({
   results: BorrowResult[];
   failed: { code: string; title: string; message: string }[];
   reminder: boolean;
+  /** Telegram's "Allow messaging" pop-up is about to open: say why, at the top where the pop-up doesn't cover it. */
+  explainAsk?: boolean;
   /** Reminders are off: ask Telegram again (resolves true when allowed). */
   onTurnOnReminders?: () => Promise<boolean>;
   onDone: () => void;
@@ -182,6 +185,11 @@ export function BorrowedScreen({
   return (
     <div class="win" data-screen="borrowed">
       <Confetti />
+      {explainAsk && (
+        <p class="ask-why" role="status">
+          {T.reminderWhy}
+        </p>
+      )}
       <div class="win-main">
         <div class="hero-cv">
           <span class="burst" aria-hidden="true" />
@@ -211,7 +219,7 @@ export function BorrowedScreen({
             {T.reminderOn}
           </span>
         ) : (
-          onTurnOnReminders && <TurnOnReminders onAsk={onTurnOnReminders} />
+          onTurnOnReminders && !explainAsk && <TurnOnReminders onAsk={onTurnOnReminders} />
         )}
         {result.howto && <VideoButton video={result.howto} label={T.howToPlay} onOpen={onOpenVideo} />}
         <button type="button" class="vbtn" onClick={onMoment}>

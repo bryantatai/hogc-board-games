@@ -129,7 +129,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 10 Dec | CG suggestions are our own buttons under the box, not the browser's datalist | On Android Telegram the datalist pop-up drew as a see-through sheet over the Lend screen | No |
 | 10 Dec | Crew check: a line says to count the pieces; buttons are "All pieces here" / "Pieces missing". Pieces missing now sets the copy to not in use (Inactive), not Missing | PO: Missing means the whole game can't be found; the buttons were not clear | No |
 | 10 Dec | A game's page has a big Borrow button under the title, as well as Telegram's bottom button | A tester could not find Borrow: the bottom button's text is small and can't be made bigger | No |
-| 10 Dec | Telegram's "Allow messaging" pop-up no longer opens by itself after a borrow; it opens when the person taps "Remind me on Telegram to return it" | A tester did not know why the pop-up appeared (its text is Telegram's and can't be changed) | No |
+| 10 Dec | After the first borrow, one line on Have fun! says Telegram will ask to message you and why; Telegram's "Allow messaging" pop-up opens 2.5 s later (PO chose this over button-only) | A tester did not know why the pop-up appeared (its text is Telegram's and can't be changed) | No |
 
 ## Blocked
 - Nothing.

@@ -37,6 +37,9 @@ interface Pending {
   dueOn: string;
 }
 
+/** How long the line about Telegram's pop-up shows before the pop-up opens: long enough to read it. */
+const EXPLAIN_MS = 2500;
+
 /** A return in progress: which copy, whose loan, the typed grams and then the photo. */
 interface Ret {
   copy: CopyView;
@@ -247,8 +250,25 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     });
   }, [api, tg, view, load, loadBrowse, showCopy, setBrowse, preboot]);
 
-  // Telegram's "Allow messaging" pop-up is never opened by itself: a tester did not know why it appeared (10 Dec 2026).
-  // It opens only when the person taps "Remind me on Telegram to return it" on the Have fun! screen.
+  // After the first borrow Telegram's "Allow messaging" pop-up opens once (SPEC US-BOR-03). Its text is Telegram's and
+  // says nothing about why, so the Have fun! screen first shows one line explaining it, and the pop-up follows
+  // (a tester did not know why it appeared, 10 Dec 2026).
+  const [explainAsk, setExplainAsk] = useState(false);
+  const asked = useRef(false);
+  const onBorrowed = view.name === 'borrowed';
+  useEffect(() => {
+    if (!explainAsk || !onBorrowed || !api) return;
+    const timer = setTimeout(() => {
+      asked.current = true;
+      const shown = tg.requestWriteAccess((granted) => {
+        setExplainAsk(false);
+        setWriteAccess(granted ? 'allowed' : 'denied');
+        void api.call('member.writeAccess', { allowed: granted });
+      });
+      if (!shown) setExplainAsk(false);
+    }, EXPLAIN_MS);
+    return () => clearTimeout(timer);
+  }, [explainAsk, onBorrowed, api, tg]);
 
   const borrow = useCallback(
     (pending: Pending) => {
@@ -285,6 +305,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           // My games is right the moment they go back to it; the server's list follows.
           if (browseRef.current) setBrowse(withBorrowed(browseRef.current, r.data.borrowed));
           setView({ name: 'borrowed', results: r.data.borrowed, failed: r.data.failed.map((f) => ({ ...f, title: titleOf(f.code) })) });
+          if (first.writeAccess === 'unknown' && !tg.launch.allowsWriteToPm && !asked.current) setExplainAsk(true);
         } else if (r.kind === 'conflict') {
           tg.haptic.notify('warning');
           setView({ name: 'taken', message: r.message, from });
@@ -773,6 +794,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           results={view.results}
           failed={view.failed}
           reminder={writeAccess === 'allowed'}
+          explainAsk={explainAsk}
           onTurnOnReminders={
             api
               ? () =>
