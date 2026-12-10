@@ -596,6 +596,22 @@ button {
   font: 800 18px var(--ui);
   text-transform: uppercase;
 }
+.cg-sug {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cg-opt {
+  min-height: 40px;
+  min-width: 56px;
+  padding: 0 14px;
+  border-radius: 99px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: 800 16px var(--ui);
+}
 .cg-in.cap-in {
   text-transform: none;
   font-weight: 700;

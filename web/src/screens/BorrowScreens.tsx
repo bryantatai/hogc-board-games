@@ -1,6 +1,7 @@
 // Step ②: first-time welcome (name from Telegram, CG typed once, "I agree to the rules") and the "Have fun!" screen.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { BorrowResult, CopyView } from '../../../shared/api.ts';
+import { CgSuggest } from '../components/CgSuggest.tsx';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { VideoButton } from '../components/VideoButton.tsx';
@@ -51,7 +52,6 @@ export function WelcomeScreen({
             value={form.cg}
             maxLength={20}
             placeholder={T.cgPlaceholder}
-            list="cg-codes"
             autoComplete="off"
             autoCapitalize="characters"
             enterKeyHint="done"
@@ -60,6 +60,7 @@ export function WelcomeScreen({
             onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
           />
         </label>
+        <CgSuggest typed={form.cg} onPick={(cg) => onChange({ cg, error: '' })} />
       </section>
       {form.error && (
         <p class="form-err" role="alert">

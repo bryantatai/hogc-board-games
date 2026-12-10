@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
 import { MSG, cleanCg } from '../../shared/borrow.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
-import { CG_CODES } from '../../shared/cg-codes.ts';
 import { basics } from 'virtual:hogc-covers';
 import type { BootData } from '../../shared/api.ts';
 import { makeRequestId, toResult, trackPhases, type Api, type ApiResult } from './api.ts';
@@ -21,6 +20,7 @@ import { BagStrip, DueSheet, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
 import { InfoRow, PhotoCheck, PhotoTake, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
+import { CgSuggest } from './components/CgSuggest.tsx';
 import { LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type KnownGame, type ProblemKind } from './screens/OtherScreens.tsx';
 import type { Launch, MainButtonOptions, Tg } from './tg.ts';
 
@@ -637,11 +637,6 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         }}
       />
     )}
-    <datalist id="cg-codes">
-      {CG_CODES.map((c) => (
-        <option key={c} value={c} />
-      ))}
-    </datalist>
     <Shell
       crew={role !== 'member'}
       band={view.name !== 'home' && view.name !== 'find'}
@@ -759,12 +754,12 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
                 value={view.cg}
                 maxLength={20}
                 placeholder={T.lendCg}
-                list="cg-codes"
                 autoComplete="off"
                 autoCapitalize="characters"
                 onInput={(e) => setView((v) => (v.name === 'lend' ? { ...v, cg: (e.currentTarget as HTMLInputElement).value, error: '' } : v))}
               />
             </label>
+            <CgSuggest typed={view.cg} onPick={(cg) => setView((v) => (v.name === 'lend' ? { ...v, cg, error: '' } : v))} />
           </section>
           {view.error && (
             <p class="form-err" role="alert">

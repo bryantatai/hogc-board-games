@@ -460,8 +460,19 @@ test('Back from a game returns to the same place in the list', async ({ page }) 
 test('CG box suggests the usual CG codes', async ({ page }) => {
   await page.goto('?mock=1&as=new#tgWebAppStartParam=c_CDN-B');
   await mainButton(page).click();
-  await expect(page.getByPlaceholder('Your CG, e.g. BE5')).toHaveAttribute('list', 'cg-codes');
-  expect(await page.locator('#cg-codes option').count()).toBeGreaterThan(150);
+  const box = page.getByPlaceholder('Your CG, e.g. BE5');
+  // Our own buttons, not the browser's datalist pop-up (it draws over the page inside Telegram on Android).
+  await expect(box).not.toHaveAttribute('list');
+  await expect(page.locator('datalist')).toHaveCount(0);
+  const options = page.getByRole('group', { name: 'CG suggestions' });
+  await expect(options).toHaveCount(0);
+  await box.fill('cd');
+  await expect(options.getByRole('button')).toHaveCount(8);
+  await options.getByRole('button', { name: 'CD6', exact: true }).click();
+  await expect(box).toHaveValue('CD6');
+  await expect(options).toHaveCount(1); // CD60 is still a choice
+  await box.fill('CD60');
+  await expect(options).toHaveCount(0);
 });
 
 test('crew: weigh a new box in the copy editor', async ({ page }) => {

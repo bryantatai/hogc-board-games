@@ -36,6 +36,7 @@ export const T = {
   yourName: 'Name',
   yourCg: 'Your CG',
   cgPlaceholder: 'Your CG, e.g. BE5',
+  cgSuggestions: 'CG suggestions',
   agree: 'I agree to the',
   rules: 'rules',
   closeRules: 'Close rules',

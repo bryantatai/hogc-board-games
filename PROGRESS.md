@@ -126,6 +126,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 10 Dec | Speed, round 3 (borrow and return). A member's write takes Games, Settings, Crew and Members from the script cache inside the lock; Loans, Copies and ReturnAttempts are still read from the Sheet. New rows are collected during the write and added once per tab just before the lock is released, reusing the read already made. Sheet reads per request: borrow 10 → 3, three games 20 → 3, return 7 → 3 (5 when it closes the loan). A write that fails half-way now adds nothing | PO: borrow and return felt slow; each Sheet read costs about half a second | Crew actions still read everything from the Sheet |
 | 10 Dec | Return opens on step 1 only: the button is "I've weighed the game"; Take photo appears after that. Steps now say "returns shelf" and "game" | A tester thought the first step was the photo | No |
 | 10 Dec | Return order swapped: weigh → type the weight → take the photo; "Use photo" sends it. Heading "Type the weight" | PO: typing first, the photo then proves the number | No |
+| 10 Dec | CG suggestions are our own buttons under the box, not the browser's datalist | On Android Telegram the datalist pop-up drew as a see-through sheet over the Lend screen | No |
 
 ## Blocked
 - Nothing.
