@@ -2,7 +2,7 @@
 // `npm run screens` also copies the screenshots to docs/04-technical/screens-browse/.
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { giveCamera, snap } from './fake-camera.ts';
+import { giveCamera, returnWith } from './fake-camera.ts';
 
 const SCREENS_DIR = 'docs/04-technical/screens-browse';
 
@@ -135,20 +135,13 @@ test('journey: return with the wrong weight twice, crew clears it, the game can 
   const avalon = Number(readFileSync('data/weights.sample.csv', 'utf8').split(/\r?\n/).find((l) => l.startsWith('Avalon,'))!.split(',').at(-1));
   // A return photo comes from the in-app camera only.
   await giveCamera(page);
-  const photo = () => snap(page);
-  const typeAndSubmit = async (g: number) => {
-    await mainButton(page).click(); // Use photo
-    for (const d of String(g)) await page.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: d, exact: true }).click();
-    await mainButton(page).click(); // Submit
-  };
+  const typeAndSubmit = (g: number) => returnWith(page, g);
 
   await page.goto('?mock=1&as=crew&scan=https://bryantatai.github.io/hogc-board-games/c/AVL-B');
   await page.locator('.mycard').getByRole('button', { name: 'Return' }).click();
-  await photo();
   await typeAndSubmit(avalon + 90);
   await expect(page.getByRole('heading', { name: 'Weight looks off' })).toBeVisible();
   await mainButton(page).click();
-  await photo();
   await typeAndSubmit(avalon + 91);
   await expect(page.getByRole('heading', { name: 'Crew will check' })).toBeVisible();
   await mainButton(page).click(); // Done

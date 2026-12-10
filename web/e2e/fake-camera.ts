@@ -33,18 +33,31 @@ export async function giveCamera(page: Page): Promise<void> {
   });
 }
 
-/** Step 1 on the Return screen: say the game has been weighed (the camera button only appears after that). */
+/** Step 1 on the Return screen: say the game has been weighed. The number pad comes next. */
 export async function weighed(page: Page): Promise<void> {
   await page.getByRole('button', { name: "I've weighed the game" }).click();
 }
 
-/** Take (or retake) the scale photo with the in-app camera (after the weighing step, when it is still showing). */
+/** Step 2: type the grams on the number pad. */
+export async function typeGrams(page: Page, grams: number): Promise<void> {
+  for (const d of String(grams)) await page.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: d, exact: true }).click();
+}
+
+/** Step 3: take (or retake) the scale photo. After "Take photo" on the number pad the viewfinder is already open. */
 export async function snap(page: Page): Promise<void> {
-  const weigh = page.getByRole('button', { name: "I've weighed the game" });
-  const camera = page.getByRole('button', { name: /^(Take photo|Retake)$/ });
-  // Wait for the screen first: straight after a page load neither button is there yet.
-  await weigh.or(camera).first().waitFor();
-  if (await weigh.isVisible()) await weigh.click();
-  await camera.click();
-  await page.getByRole('dialog', { name: 'Take photo' }).getByRole('button', { name: 'Take the photo' }).click();
+  const cam = page.getByRole('dialog', { name: 'Take photo' });
+  const button = page.locator('[data-screen]').getByRole('button', { name: /^(Take photo|Retake)$/ });
+  await cam.or(button).first().waitFor();
+  if (!(await cam.isVisible())) await button.click();
+  await cam.getByRole('button', { name: 'Take the photo' }).click();
+}
+
+/** A whole return from the steps screen: weighed → type → Take photo → shutter → Use photo. */
+export async function returnWith(page: Page, grams: number): Promise<void> {
+  const main = page.locator('#tgm-main');
+  await weighed(page);
+  await typeGrams(page, grams);
+  await main.click(); // Take photo
+  await snap(page);
+  await main.click(); // Use photo
 }

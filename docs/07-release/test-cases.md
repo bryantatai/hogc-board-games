@@ -75,7 +75,7 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | ID | Case | Expected | Cover |
 |---|---|---|---|
 | RT-01 | Return from My games | Asks to scan that box's sticker; wrong sticker says so | A M |
-| RT-01a | Return screen, step 1 | Only "I've weighed the game" is offered; Take photo appears after tapping it | A M |
+| RT-01a | Return screen, step 1 | Steps read weigh → type → photo. Only "I've weighed the game" is offered; it opens the number pad, and "Take photo" there opens the camera | A M |
 | RT-02 | Take photo (in-app camera) | Viewfinder opens on Android and iPhone; shutter gives a photo to check | A M |
 | RT-03 | Camera refused on a return | No gallery and no file picker: a message says to allow the camera or ask the crew, with "Try the camera again" | A M |
 | RT-04 | Number pad | No leading zero, at most 5 digits, delete works | A |
@@ -84,7 +84,7 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | RT-07 | Weight off twice | "Crew will check"; My games keeps it as "Crew checking" (no Return button) | A U |
 | RT-08 | Expected weight never shown to members | Not in any member screen or API answer | U |
 | RT-09 | Return for someone else | Scan their box, "Return it for them"; owner gets a Telegram message | A M |
-| RT-10 | Back through the return | Weight → photo → steps | A |
+| RT-10 | Back through the return | Photo → weight (number kept) → steps | A |
 | RT-11 | Box with no weight yet (new game) | Goes to a crew check | U |
 | RT-12 | Scale photo in Drive | Saved in the app's photo folder; deleted after 30 days | S M |
 | RT-13 | Returned message on Telegram | Bot message within ~1 minute | M |

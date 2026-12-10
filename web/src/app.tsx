@@ -19,7 +19,7 @@ import { DashboardScreen, type DashSub } from './screens/DashboardScreen.tsx';
 import { MomentPost, MomentsStrip, type MomentForm } from './screens/MomentScreens.tsx';
 import { BagStrip, DueSheet, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
-import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
+import { InfoRow, PhotoCheck, PhotoTake, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
 import { LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type KnownGame, type ProblemKind } from './screens/OtherScreens.tsx';
 import type { Launch, MainButtonOptions, Tg } from './tg.ts';
@@ -37,7 +37,7 @@ interface Pending {
   dueOn: string;
 }
 
-/** A return in progress: which copy, whose loan, the photo and the typed grams. */
+/** A return in progress: which copy, whose loan, the typed grams and then the photo. */
 interface Ret {
   copy: CopyView;
   from: From;
@@ -414,7 +414,6 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     else openDue({ copies: bag, requestId: makeRequestId(), from });
   };
 
-  const startReturn = (ret: Ret, photo: Shrunk) => setView({ name: 'photo', ret: { ...ret, photo } });
 
   const scanRef = useRef<() => void>(() => {});
   const scan = useCallback(() => {
@@ -519,15 +518,14 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     const { copy, from } = view;
     main = { text: T.returnItForThem, onClick: () => setView({ name: 'return', ret: { copy, from, forThem: true, photo: null, typed: '' } }) };
   }
-  if (view.name === 'photo') {
-    const { ret } = view;
-    main = { text: T.usePhoto, onClick: () => setView({ name: 'weight', ret }) };
-  }
+  // Return order: weigh → type the weight → take the photo → "Use photo" sends it.
   if (view.name === 'weight') {
     const { ret } = view;
-    main = saving
-      ? savingButton(T.submit)
-      : { text: T.submit, active: typedGrams(ret.typed) !== null, onClick: () => submitReturn(ret, makeRequestId()) };
+    main = { text: T.takePhoto, active: typedGrams(ret.typed) !== null, onClick: () => setView({ name: 'photo', ret: { ...ret, photo: null } }) };
+  }
+  if (view.name === 'photo' && view.ret.photo) {
+    const { ret } = view;
+    main = saving ? savingButton(T.usePhoto) : { text: T.usePhoto, onClick: () => submitReturn(ret, makeRequestId()) };
   }
   if (view.name === 'retry') {
     const { ret, triesLeft } = view;
@@ -580,13 +578,13 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     const { copy, from } = view.ret;
     back = () => setView({ name: 'copy', copy, from });
   }
-  if (view.name === 'photo') {
+  if (view.name === 'weight') {
     const { ret } = view;
-    back = () => setView({ name: 'return', ret: { ...ret, photo: null } });
+    back = () => setView({ name: 'return', ret });
   }
-  if (view.name === 'weight' && !saving) {
+  if (view.name === 'photo' && !saving) {
     const { ret } = view;
-    back = () => setView({ name: 'photo', ret });
+    back = () => setView({ name: 'weight', ret: { ...ret, photo: null } });
   }
   // Crew dashboard: Back from a game's page or the add-game form returns to the dashboard list.
   if (view.name === 'dashboard' && view.sub) back = () => setView({ name: 'dashboard', sub: null });
@@ -818,18 +816,26 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           <Message icon="🏃" title={T.takenTitle} hint={T.takenHint} />
         ))}
       {view.name === 'unconfirmed' && <Message icon="🤔" title={T.unconfirmedTitle} hint={T.unconfirmedHint} />}
-      {view.name === 'return' && <ReturnIntro copy={view.ret.copy} forThem={view.ret.forThem} onPicked={(p) => startReturn(view.ret, p)} />}
-      {view.name === 'photo' && view.ret.photo && (
-        <PhotoCheck photo={view.ret.photo} onRetake={(p) => setView({ name: 'photo', ret: { ...view.ret, photo: p } })} />
+      {view.name === 'return' && (
+        <ReturnIntro copy={view.ret.copy} forThem={view.ret.forThem} onWeighed={() => setView({ name: 'weight', ret: view.ret })} />
       )}
-      {view.name === 'weight' && view.ret.photo && (
+      {view.name === 'weight' && (
         <WeightPad
-          photo={view.ret.photo}
           typed={view.ret.typed}
-          checking={saving !== null}
-          onKey={(k) => !saving && setView((v) => (v.name === 'weight' ? { ...v, ret: { ...v.ret, typed: pressKey(v.ret.typed, k) } } : v))}
+          onKey={(k) => setView((v) => (v.name === 'weight' ? { ...v, ret: { ...v.ret, typed: pressKey(v.ret.typed, k) } } : v))}
         />
       )}
+      {view.name === 'photo' &&
+        (view.ret.photo ? (
+          <PhotoCheck
+            photo={view.ret.photo}
+            typed={view.ret.typed}
+            checking={saving !== null}
+            onRetake={(p) => !saving && setView({ name: 'photo', ret: { ...view.ret, photo: p } })}
+          />
+        ) : (
+          <PhotoTake typed={view.ret.typed} onPicked={(p) => setView({ name: 'photo', ret: { ...view.ret, photo: p } })} />
+        ))}
       {view.name === 'returned' && <ReturnedScreen result={view.result} onDone={goHome} />}
       {view.name === 'retry' && (
         <Message icon="🤔" title={T.offTitle}>

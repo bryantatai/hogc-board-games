@@ -1,4 +1,5 @@
-// Step ③: return. Three picture steps → the camera → number pad in grams → verdict.
+// Step ③: return. Three picture steps → number pad in grams → the camera → verdict.
+// The weight is typed before the photo (PO, 10 Dec 2026): the photo then proves the number just typed.
 // "Take photo" opens a camera inside the app (getUserMedia): Telegram on Android sends <input capture> to the photo
 // picker, so the file input alone never reaches the camera there.
 // A return photo must be taken now, with the in-app camera: no gallery and no file picker, so an old photo of a
@@ -97,8 +98,21 @@ const canUseCamera = () => typeof navigator !== 'undefined' && !!navigator.media
  * Take photo: in-app camera when the browser has one; otherwise (or if it fails) the file picker.
  * `cameraOnly` (returns): never the file picker. If the camera can't start, say how to allow it and offer to try again.
  */
-export function CameraButton({ label, className, cameraOnly = false, onPicked }: { label: string; className: string; cameraOnly?: boolean; onPicked: (p: Shrunk) => void }) {
-  const [open, setOpen] = useState(false);
+export function CameraButton({
+  label,
+  className,
+  cameraOnly = false,
+  autoOpen = false,
+  onPicked,
+}: {
+  label: string;
+  className: string;
+  cameraOnly?: boolean;
+  /** Open the viewfinder straight away (the person just tapped "Take photo" on the screen before). */
+  autoOpen?: boolean;
+  onPicked: (p: Shrunk) => void;
+}) {
+  const [open, setOpen] = useState(autoOpen && canUseCamera());
   const [failed, setFailed] = useState(!canUseCamera());
   const fail = useCallback(() => {
     setOpen(false);
@@ -241,10 +255,8 @@ const Pics = {
   ),
 };
 
-/** The three picture steps, then the camera. */
-export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forThem: boolean; onPicked: (p: Shrunk) => void }) {
-  /** Step 1 is done: the game is on the scale at the returns shelf. */
-  const [weighed, setWeighed] = useState(false);
+/** The three picture steps. The only button says the weighing is done; the number pad comes next. */
+export function ReturnIntro({ copy, forThem, onWeighed }: { copy: CopyView; forThem: boolean; onWeighed: () => void }) {
   return (
     <div class="pad" data-screen="return">
       <h1 class="h-anton">{forThem ? T.returnForThem : T.returnTitle}</h1>
@@ -256,57 +268,73 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
         {forThem && copy.outWithInitials && <span class="chip">{T.outWith(copy.outWithInitials)}</span>}
       </div>
       {/*
-        Plain instructions, not buttons (no cards, no shadows). One step is "now": first the weighing, and only after
-        the person says it is done does the camera button appear, so nobody starts with the photo (tester, 10 Dec).
+        Plain instructions, not buttons (no cards, no shadows). Step 1 is "now" and the button is about the weighing,
+        so nobody starts with the photo (tester, 10 Dec).
       */}
       <ol class="steps" aria-label={T.threeSteps}>
-        <li class={`step ${weighed ? 'done' : 'now'}`} aria-current={weighed ? undefined : 'step'}>
-          <span class="n">{weighed ? <Icon.check /> : 1}</span>
+        <li class="step now" aria-current="step">
+          <span class="n">1</span>
           <Pics.box />
           <b>{T.step1}</b>
         </li>
-        <li class={`step ${weighed ? 'now' : ''}`} aria-current={weighed ? 'step' : undefined}>
+        <li class="step">
           <span class="n">2</span>
-          <Pics.snap />
+          <Pics.type />
           <b>{T.step2}</b>
         </li>
         <li class="step">
           <span class="n">3</span>
-          <Pics.type />
+          <Pics.snap />
           <b>{T.step3}</b>
         </li>
       </ol>
       <div class="photo-btns">
-        {weighed ? (
-          <CameraButton label={T.takePhoto} className="btn" cameraOnly onPicked={onPicked} />
-        ) : (
-          <button type="button" class="btn" onClick={() => setWeighed(true)}>
-            {T.weighedIt}
-          </button>
-        )}
+        <button type="button" class="btn" onClick={onWeighed}>
+          {T.weighedIt}
+        </button>
       </div>
     </div>
   );
 }
 
-/** The photo just taken: retake it, or use it (MainButton). */
-export function PhotoCheck({ photo, onRetake }: { photo: Shrunk; onRetake: (p: Shrunk) => void }) {
+/** After the weight is typed: the camera (it opens by itself; this screen shows if it is closed or refused). */
+export function PhotoTake({ typed, onPicked }: { typed: string; onPicked: (p: Shrunk) => void }) {
+  return (
+    <div class="pad" data-screen="snap">
+      <h1 class="h-anton">{T.snapTitle}</h1>
+      <p class="hint left">{T.snapHint(typed)}</p>
+      <div class="photo-btns">
+        <CameraButton label={T.takePhoto} className="btn" cameraOnly autoOpen onPicked={onPicked} />
+      </div>
+    </div>
+  );
+}
+
+/** The photo just taken: retake it, or use it (MainButton), which sends the return. */
+export function PhotoCheck({ photo, typed, checking, onRetake }: { photo: Shrunk; typed: string; checking: boolean; onRetake: (p: Shrunk) => void }) {
   return (
     <div class="pad" data-screen="photo">
       <h1 class="h-anton">{T.checkPhoto}</h1>
-      <p class="hint left">{T.checkPhotoHint}</p>
+      <p class="hint left">{T.checkPhotoHint(typed)}</p>
       <img class="shot" src={photo.dataUrl} alt={T.yourPhoto} />
-      <div class="photo-btns">
-        <CameraButton label={T.retake} className="btn2" cameraOnly onPicked={onRetake} />
-      </div>
+      {checking ? (
+        <div class="wdisp checking" role="status">
+          <span class="spin" aria-hidden="true" />
+          <span class="ck-t">{T.checkingWeight}</span>
+        </div>
+      ) : (
+        <div class="photo-btns">
+          <CameraButton label={T.retake} className="btn2" cameraOnly onPicked={onRetake} />
+        </div>
+      )}
     </div>
   );
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 
-/** Number pad in grams. Submit is Telegram's MainButton. A hardware keyboard works too. */
-export function WeightPad({ photo, typed, checking, onKey }: { photo: Shrunk; typed: string; checking: boolean; onKey: (k: string) => void }) {
+/** Number pad in grams. "Take photo" is Telegram's MainButton. A hardware keyboard works too. */
+export function WeightPad({ typed, onKey }: { typed: string; onKey: (k: string) => void }) {
   const keyRef = useRef(onKey);
   keyRef.current = onKey;
   useEffect(() => {
@@ -320,20 +348,12 @@ export function WeightPad({ photo, typed, checking, onKey }: { photo: Shrunk; ty
   return (
     <div class="pad" data-screen="weight">
       <div class="wtop">
-        <img class="wthumb" src={photo.dataUrl} alt={T.yourPhoto} />
         <h1>{T.typeNumber}</h1>
       </div>
-      {checking ? (
-        <div class="wdisp checking" role="status">
-          <span class="spin" aria-hidden="true" />
-          <span class="ck-t">{T.checkingWeight}</span>
-        </div>
-      ) : (
-        <div class="wdisp" aria-live="polite" aria-label={typed ? T.grams(typed) : T.noNumberYet}>
-          <span class={`d${typed ? '' : ' ph'}`}>{typed || '0'}</span>
-          <span class="u">g</span>
-        </div>
-      )}
+      <div class="wdisp" aria-live="polite" aria-label={typed ? T.grams(typed) : T.noNumberYet}>
+        <span class={`d${typed ? '' : ' ph'}`}>{typed || '0'}</span>
+        <span class="u">g</span>
+      </div>
       <div class="pad-keys" role="group" aria-label={T.numberPad}>
         {KEYS.map((k, i) =>
           k === '' ? (

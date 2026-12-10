@@ -3,7 +3,7 @@
 // `npm run screens` also copies the screenshots to docs/04-technical/screens-step3/.
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { giveCamera, snap } from './fake-camera.ts';
+import { giveCamera, returnWith, snap, typeGrams, weighed } from './fake-camera.ts';
 
 const SCREENS_DIR = 'docs/04-technical/screens-step3';
 const ORIGIN = `http://localhost:${process.env.PW_PORT ?? 5174}`;
@@ -30,10 +30,6 @@ const mainButton = (page: Page) => page.locator('#tgm-main');
 
 test.beforeEach(async ({ page }) => giveCamera(page));
 
-async function typeGrams(page: Page, grams: number): Promise<void> {
-  for (const d of String(grams)) await page.getByRole('group', { name: 'Number pad' }).getByRole('button', { name: d, exact: true }).click();
-}
-
 let outside: string[];
 
 test.beforeEach(async ({ page }) => {
@@ -59,10 +55,8 @@ test('my own copy opens Return; the right weight closes it', async ({ page }, in
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
   await expect(page.getByText('Weigh the game at the returns shelf')).toBeVisible();
-  await expect(page.getByText('Take a photo of the weight')).toBeVisible();
-  await expect(page.getByText('Type the weight in grams')).toBeVisible();
-  // The camera button only appears after the weighing step is confirmed.
-  await expect(page.getByText('Take photo')).toHaveCount(0);
+  // Order: weigh, type, then the photo. The only button on this screen is about the weighing.
+  await expect(page.locator('.steps .step b')).toHaveText(['Weigh the game at the returns shelf', 'Type the weight in grams', 'Take a photo of the weight']);
   await expect(page.getByRole('button', { name: "I've weighed the game" })).toBeVisible();
   // No gallery and no file picker on a return: the photo must be taken now.
   await expect(page.getByText('Choose from gallery')).toHaveCount(0);
@@ -70,20 +64,25 @@ test('my own copy opens Return; the right weight closes it', async ({ page }, in
   await expect(page.locator('#tgm-bar')).toBeHidden();
   await shot(page, 'return', info);
 
+  await weighed(page);
+  await expect(page.getByRole('heading', { name: 'Type the weight' })).toBeVisible();
+  await expect(mainButton(page)).toHaveText('Take photo');
+  await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true');
+  const grams = sampleWeight('Avalon') + 3;
+  await typeGrams(page, grams);
+  await expect(mainButton(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await shot(page, 'weight', info);
+  await mainButton(page).click();
+
+  // The viewfinder opens by itself after "Take photo".
   await snap(page);
   await expect(page.getByRole('heading', { name: 'Can you read it?' })).toBeVisible();
+  await expect(page.getByText(`The scale should clearly show ${grams} g.`)).toBeVisible();
   await expect(page.getByRole('img', { name: 'Your scale photo' })).toBeVisible();
   await expect(mainButton(page)).toHaveText('Use photo');
   await shot(page, 'photo', info);
   const size = await page.getByRole('img', { name: 'Your scale photo' }).evaluate((img) => (img as HTMLImageElement).src.length * 0.75);
   expect(size).toBeLessThan(400_000);
-
-  await mainButton(page).click();
-  await expect(page.getByRole('heading', { name: 'Type the number' })).toBeVisible();
-  await expect(mainButton(page)).toHaveAttribute('aria-disabled', 'true');
-  await typeGrams(page, sampleWeight('Avalon') + 3);
-  await expect(mainButton(page)).not.toHaveAttribute('aria-disabled', 'true');
-  await shot(page, 'weight', info);
   await mainButton(page).click();
 
   await expect(page.getByRole('heading', { name: 'Thanks!' })).toBeVisible();
@@ -95,8 +94,7 @@ test('my own copy opens Return; the right weight closes it', async ({ page }, in
 
 test('the number pad: no leading zero, five digits at most, delete works', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
-  await snap(page);
-  await mainButton(page).click();
+  await weighed(page);
   const pad = page.getByRole('group', { name: 'Number pad' });
   const display = page.locator('.wdisp .d');
   await pad.getByRole('button', { name: '0', exact: true }).click();
@@ -114,22 +112,16 @@ test('the number pad: no leading zero, five digits at most, delete works', async
 test('off twice: "Weight looks off", then "Crew will check"', async ({ page }, info) => {
   const off = sampleWeight('Avalon') + 80;
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
-  await snap(page);
-  await mainButton(page).click();
-  await typeGrams(page, off);
-  await mainButton(page).click();
+  await returnWith(page, off);
 
   await expect(page.getByRole('heading', { name: 'Weight looks off' })).toBeVisible();
   await expect(page.getByText('Count the pieces')).toBeVisible();
-  await expect(mainButton(page)).toHaveText('Snap & type again · 1 try left');
+  await expect(mainButton(page)).toHaveText('Weigh & type again · 1 try left');
   await shot(page, 'retry', info);
 
   await mainButton(page).click();
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
-  await snap(page);
-  await mainButton(page).click();
-  await typeGrams(page, off);
-  await mainButton(page).click();
+  await returnWith(page, off);
 
   await expect(page.getByRole('heading', { name: 'Crew will check' })).toBeVisible();
   await expect(page.getByText('Leave it at the Helpdesk')).toBeVisible();
@@ -148,20 +140,20 @@ test('return it for someone else', async ({ page }, info) => {
   await page.getByRole('button', { name: '‹ Back' }).click();
   await expect(page.getByRole('heading', { name: 'Ticket to Ride' })).toBeVisible();
   await mainButton(page).click();
-  await snap(page);
-  await mainButton(page).click();
-  await typeGrams(page, sampleWeight('Ticket to Ride'));
-  await mainButton(page).click();
+  await returnWith(page, sampleWeight('Ticket to Ride'));
   await expect(page.getByRole('heading', { name: 'Thanks!' })).toBeVisible();
 });
 
-test('Back steps through the return: weight → photo → steps', async ({ page }) => {
+test('Back steps through the return: photo → weight → steps', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
-  await snap(page);
+  await weighed(page);
+  await typeGrams(page, 500);
   await mainButton(page).click();
-  await expect(page.getByRole('heading', { name: 'Type the number' })).toBeVisible();
-  await page.getByRole('button', { name: '‹ Back' }).click();
+  await snap(page);
   await expect(page.getByRole('heading', { name: 'Can you read it?' })).toBeVisible();
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Type the weight' })).toBeVisible();
+  await expect(page.locator('.wdisp .d')).toHaveText('500');
   await page.getByRole('button', { name: '‹ Back' }).click();
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
 });
