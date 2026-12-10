@@ -6,7 +6,7 @@ import { SERVICE_NAME } from '../../shared/constants.ts';
 import { TABS, toSettingRow, type TabName } from '../../shared/rows.ts';
 import { authenticate } from './auth.ts';
 import { readConfig } from './config.ts';
-import { CACHED_TABS, dropCached, sheetDb } from './db.ts';
+import { CACHED_TABS, dropCached, sheetDb, warmStartupCache } from './db.ts';
 import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
@@ -22,7 +22,7 @@ function describe(err: unknown): string {
 }
 
 /** Health check: open the /exec URL in a browser. Shows whether the Sheet and the token are set up. */
-export function doGet(_e?: GasWebEvent): GasTextOutput {
+export function doGet(e?: GasWebEvent): GasTextOutput {
   try {
     const t0 = Date.now();
     const cfg = readConfig();
@@ -33,6 +33,7 @@ export function doGet(_e?: GasWebEvent): GasTextOutput {
     const t3 = Date.now();
     const schema = Number(settings.find((s) => s.key === 'schema_version')?.value) || null;
     // ms: where the time goes inside the script (properties, opening the Sheet, reading one tab).
+    if (e?.parameter?.speed === '1') return json({ ok: true, service: SERVICE_NAME, speed: speedCheck(cfg.sheetId) });
     return json({ ok: true, service: SERVICE_NAME, schema, bot_token: cfg.botToken ? 'set' : 'missing', ms: { props: t1 - t0, open: t2 - t1, read: t3 - t2 } });
   } catch (err) {
     console.error(`doGet failed: ${describe(err)}`);
@@ -65,6 +66,24 @@ export function onEdit(e?: GasEditEvent): void {
 export function onSheetChange(e?: GasChangeEvent): void {
   if (e?.changeType === 'EDIT') return;
   dropCached(CACHED_TABS);
+}
+
+/**
+ * /exec?speed=1: times what a start-up read needs, both ways. Numbers only, no data.
+ *  - cacheMs: loading the six start-up tables the way boot does now (openedSheet says if the cache had to be filled)
+ *  - sheetMs: reading Members, Crew and Loans straight from the Sheet, as every start-up did before
+ */
+function speedCheck(sheetId: string): { cacheMs: number; openedSheet: boolean; sheetMs: number } {
+  let openedSheet = false;
+  const t0 = Date.now();
+  warmStartupCache(() => {
+    openedSheet = true;
+    return openBook(sheetId);
+  });
+  const t1 = Date.now();
+  const book = openBook(sheetId);
+  for (const tab of ['Members', 'Crew', 'Loans'] as const) readTable(book, tab);
+  return { cacheMs: t1 - t0, openedSheet, sheetMs: Date.now() - t1 };
 }
 
 /** The API: POST text/plain {action, initData, requestId, payload} → {ok, data} or {ok:false, code, message}. */

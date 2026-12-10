@@ -725,6 +725,12 @@ describe('speed: start-up reads without the Sheet', () => {
     expect(opens()).toBe(before);
   });
 
+  it('/exec?speed=1 times the cache path against the Sheet path and returns numbers only', () => {
+    const speed = () => (JSON.parse(app.doGet({ parameter: { speed: '1' } }).getContent()) as { speed: Record<string, unknown> }).speed;
+    expect(speed()).toEqual({ cacheMs: expect.any(Number), openedSheet: true, sheetMs: expect.any(Number) });
+    expect(speed()).toMatchObject({ openedSheet: false });
+  });
+
   it('a tab too big for one cache value is split and read back whole', () => {
     const members = world.book.getSheetByName('Members')!;
     for (let i = 0; i < 1500; i++) members.values.push([400000000 + i, `Person ${i} é`, '', 'BE5', '1', '2026-11-29T10:00:00+08:00', 'allowed', '2026-11-29T10:00:00+08:00']);
