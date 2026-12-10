@@ -33,8 +33,18 @@ export async function giveCamera(page: Page): Promise<void> {
   });
 }
 
-/** Take (or retake) the scale photo with the in-app camera. */
+/** Step 1 on the Return screen: say the game has been weighed (the camera button only appears after that). */
+export async function weighed(page: Page): Promise<void> {
+  await page.getByRole('button', { name: "I've weighed the game" }).click();
+}
+
+/** Take (or retake) the scale photo with the in-app camera (after the weighing step, when it is still showing). */
 export async function snap(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^(Take photo|Retake)$/ }).click();
+  const weigh = page.getByRole('button', { name: "I've weighed the game" });
+  const camera = page.getByRole('button', { name: /^(Take photo|Retake)$/ });
+  // Wait for the screen first: straight after a page load neither button is there yet.
+  await weigh.or(camera).first().waitFor();
+  if (await weigh.isVisible()) await weigh.click();
+  await camera.click();
   await page.getByRole('dialog', { name: 'Take photo' }).getByRole('button', { name: 'Take the photo' }).click();
 }

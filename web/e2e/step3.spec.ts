@@ -58,10 +58,12 @@ test.afterEach(() => {
 test('my own copy opens Return; the right weight closes it', async ({ page }, info) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();
-  await expect(page.getByText('Weigh the box at the returns counter')).toBeVisible();
+  await expect(page.getByText('Weigh the game at the returns shelf')).toBeVisible();
   await expect(page.getByText('Take a photo of the weight')).toBeVisible();
   await expect(page.getByText('Type the weight in grams')).toBeVisible();
-  await expect(page.getByText('Take photo')).toBeVisible();
+  // The camera button only appears after the weighing step is confirmed.
+  await expect(page.getByText('Take photo')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: "I've weighed the game" })).toBeVisible();
   // No gallery and no file picker on a return: the photo must be taken now.
   await expect(page.getByText('Choose from gallery')).toHaveCount(0);
   await expect(page.locator('input[type="file"]')).toHaveCount(0);

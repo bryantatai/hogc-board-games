@@ -75,6 +75,7 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | ID | Case | Expected | Cover |
 |---|---|---|---|
 | RT-01 | Return from My games | Asks to scan that box's sticker; wrong sticker says so | A M |
+| RT-01a | Return screen, step 1 | Only "I've weighed the game" is offered; Take photo appears after tapping it | A M |
 | RT-02 | Take photo (in-app camera) | Viewfinder opens on Android and iPhone; shutter gives a photo to check | A M |
 | RT-03 | Camera refused on a return | No gallery and no file picker: a message says to allow the camera or ask the crew, with "Try the camera again" | A M |
 | RT-04 | Number pad | No leading zero, at most 5 digits, delete works | A |

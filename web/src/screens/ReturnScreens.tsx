@@ -243,6 +243,8 @@ const Pics = {
 
 /** The three picture steps, then the camera. */
 export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forThem: boolean; onPicked: (p: Shrunk) => void }) {
+  /** Step 1 is done: the game is on the scale at the returns shelf. */
+  const [weighed, setWeighed] = useState(false);
   return (
     <div class="pad" data-screen="return">
       <h1 class="h-anton">{forThem ? T.returnForThem : T.returnTitle}</h1>
@@ -253,14 +255,17 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
         </b>
         {forThem && copy.outWithInitials && <span class="chip">{T.outWith(copy.outWithInitials)}</span>}
       </div>
-      {/* Plain instructions, not buttons: no cards, no shadows, nothing highlighted. */}
+      {/*
+        Plain instructions, not buttons (no cards, no shadows). One step is "now": first the weighing, and only after
+        the person says it is done does the camera button appear, so nobody starts with the photo (tester, 10 Dec).
+      */}
       <ol class="steps" aria-label={T.threeSteps}>
-        <li class="step">
-          <span class="n">1</span>
+        <li class={`step ${weighed ? 'done' : 'now'}`} aria-current={weighed ? undefined : 'step'}>
+          <span class="n">{weighed ? <Icon.check /> : 1}</span>
           <Pics.box />
           <b>{T.step1}</b>
         </li>
-        <li class="step">
+        <li class={`step ${weighed ? 'now' : ''}`} aria-current={weighed ? 'step' : undefined}>
           <span class="n">2</span>
           <Pics.snap />
           <b>{T.step2}</b>
@@ -272,7 +277,13 @@ export function ReturnIntro({ copy, forThem, onPicked }: { copy: CopyView; forTh
         </li>
       </ol>
       <div class="photo-btns">
-        <CameraButton label={T.takePhoto} className="btn" cameraOnly onPicked={onPicked} />
+        {weighed ? (
+          <CameraButton label={T.takePhoto} className="btn" cameraOnly onPicked={onPicked} />
+        ) : (
+          <button type="button" class="btn" onClick={() => setWeighed(true)}>
+            {T.weighedIt}
+          </button>
+        )}
       </div>
     </div>
   );

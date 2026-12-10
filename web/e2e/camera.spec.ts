@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Take photo opens a viewfinder; the shutter gives a photo to check', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
+  await page.getByRole('button', { name: "I've weighed the game" }).click();
   await page.getByRole('button', { name: 'Take photo' }).click();
   const cam = page.getByRole('dialog', { name: 'Take photo' });
   await expect(cam.getByText('Fit the box and the scale display in the frame')).toBeVisible();
@@ -22,6 +23,7 @@ test('Take photo opens a viewfinder; the shutter gives a photo to check', async 
 
 test('Close leaves the camera without a photo', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
+  await page.getByRole('button', { name: "I've weighed the game" }).click();
   await page.getByRole('button', { name: 'Take photo' }).click();
   await page.getByRole('dialog', { name: 'Take photo' }).getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('heading', { name: 'Return' })).toBeVisible();

@@ -1005,6 +1005,33 @@ button {
   font-size: 18px;
   line-height: 1.25;
 }
+/* The step to do now reads strongest; the ones after it wait; a finished one gets a tick. */
+/* Only the picture fades: faded words fail the contrast check. */
+.step:not(.now):not(.done) > svg {
+  opacity: 0.5;
+}
+.step.now b {
+  font-weight: 800;
+}
+.step.now .n {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--yellow);
+}
+:root[data-scheme='dark'] .step.now .n {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: var(--ink);
+}
+.step.done .n {
+  background: #1f8a4c;
+  border-color: #1f8a4c;
+  color: #fff;
+}
+.step.done .n svg {
+  width: 16px;
+  height: 16px;
+}
 label.btn,
 label.btn2 {
   cursor: pointer;
