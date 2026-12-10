@@ -2,7 +2,8 @@
 import { telegramStartLink } from '../../../shared/constants.ts';
 import { codeFromStartParam } from '../../../shared/codes.ts';
 import { Icon, Message } from '../components/Shell.tsx';
-import { T } from '../copy.ts';
+import { Cover } from '../components/Cover.tsx';
+import { MOODS, T, minutesText, playersText } from '../copy.ts';
 
 export function UnknownScreen({ shown }: { shown: string }) {
   return (
@@ -25,7 +26,64 @@ export function OutsideScreen({ startParam }: { startParam: string }) {
   );
 }
 
-export function LoadingScreen({ slow }: { slow: boolean }) {
+/** What can be shown of a game before the server answers. */
+export interface KnownGame {
+  gameId: string;
+  title: string;
+  players: string;
+  minutes: string;
+  mood: string;
+}
+
+/**
+ * While a sticker's copy is being looked up. When the game is already known (from the last visit or the built-in
+ * catalogue) its cover, name and facts show at once and only the live part (free or out, shelf) is still grey.
+ */
+export function LoadingScreen({ slow, code, game }: { slow: boolean; code?: string; game?: KnownGame | null }) {
+  if (game) {
+    const mood = MOODS[game.mood];
+    const players = playersText(game.players);
+    const minutes = minutesText(game.minutes);
+    return (
+      <div class="pad" aria-busy="true" data-screen="loading" data-known="1">
+        <div class="g-hero">
+          <Cover title={game.title} gameId={game.gameId} class="cv-big" />
+          <div class="ftiles">
+            {players && (
+              <span class="ft" aria-label={`${players} players`}>
+                <span class="fi" aria-hidden="true">👥</span>
+                {players}
+              </span>
+            )}
+            {minutes && (
+              <span class="ft">
+                <span class="fi" aria-hidden="true">⏱</span>
+                {minutes}
+              </span>
+            )}
+            {mood && (
+              <span class="ft">
+                <span class="fi" aria-hidden="true">{mood.emoji}</span>
+                {mood.label}
+              </span>
+            )}
+          </div>
+        </div>
+        <div class="g-head">
+          {code && <span class="g-code">{code}</span>}
+          <h1 class={`g-title${game.title.length > 11 ? ' long' : ''}`}>{game.title}</h1>
+        </div>
+        <div class="row">
+          <span class="status out" role="status">
+            <span class="spin-sm" aria-hidden="true" /> {slow ? T.stillLoading : T.checkingShelf}
+          </span>
+        </div>
+        <div class="row">
+          <span class="sk sk-chip" />
+        </div>
+      </div>
+    );
+  }
   return (
     <div class="pad" aria-busy="true" aria-label={T.loading} data-screen="loading">
       <div class="g-hero">

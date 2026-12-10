@@ -8,4 +8,6 @@ declare module 'virtual:hogc-weights' {
 // Provided by coversPlugin() in scripts/covers-file.ts: game_id → publisher cover URL (from data/games.csv).
 declare module 'virtual:hogc-covers' {
   export const covers: Record<string, string>;
+  /** game_id → title, players, minutes and mood as of the last build (shown while the server is still answering). */
+  export const basics: Record<string, { title: string; players: string; minutes: string; mood: string }>;
 }

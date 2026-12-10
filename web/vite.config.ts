@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
@@ -27,10 +28,6 @@ function stickerPages(): Plugin {
   };
 }
 
-/**
- * Production only: a Content Security Policy so the app can load nothing but its own files, the Telegram script
- * and the Apps Script API (Apps Script answers through a redirect to script.googleusercontent.com).
- */
 /** Puts the API URL from public/config.json into <meta name="hogc-api">, so start-up needs no extra request. */
 function apiUrlMeta(): Plugin {
   return {
@@ -44,25 +41,59 @@ function apiUrlMeta(): Plugin {
   };
 }
 
+/**
+ * Production only: a Content Security Policy so the app can load nothing but its own files, the Telegram script
+ * and the Apps Script API (Apps Script answers through a redirect to script.googleusercontent.com).
+ */
 function contentSecurityPolicy(): Plugin {
-  const policy = [
-    "default-src 'self'",
-    "script-src 'self' https://telegram.org",
-    "connect-src 'self' https://script.google.com https://script.googleusercontent.com",
-    // https: for publisher cover images (PO, 1 Dec 2026); scripts and API calls stay locked down.
-    "img-src 'self' data: blob: https:",
-    "font-src 'self' data:",
-    // "See it in action" clips play inline from YouTube's no-cookie player (PO, 1 Dec 2026).
-    "frame-src https://www.youtube-nocookie.com",
-    "style-src 'self' 'unsafe-inline'",
-    "base-uri 'none'",
-    "form-action 'none'",
-  ].join('; ');
   return {
     name: 'hogc-csp',
     apply: 'build',
-    transformIndexHtml: (html) =>
-      html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`),
+    transformIndexHtml: {
+      // After everything else, so the hashes match the inline scripts exactly as published.
+      order: 'post',
+      handler(html) {
+        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+          (m) => `'sha256-${createHash('sha256').update(m[1]!, 'utf8').digest('base64')}'`,
+        );
+        const policy = [
+          "default-src 'self'",
+          // The two small inline scripts in index.html (head start, ready) are allowed by hash; nothing else inline.
+          `script-src 'self' https://telegram.org ${inline.join(' ')}`.trim(),
+          "connect-src 'self' https://script.google.com https://script.googleusercontent.com",
+          // https: for publisher cover images (PO, 1 Dec 2026); scripts and API calls stay locked down.
+          "img-src 'self' data: blob: https:",
+          "font-src 'self' data:",
+          // "See it in action" clips play inline from YouTube's no-cookie player (PO, 1 Dec 2026).
+          'frame-src https://www.youtube-nocookie.com',
+          "style-src 'self' 'unsafe-inline'",
+          "base-uri 'none'",
+          "form-action 'none'",
+        ].join('; ');
+        return html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+      },
+    },
+  };
+}
+
+/** Fonts start downloading with the page instead of after the stylesheet has been read (one round trip sooner). */
+function preloadFonts(): Plugin {
+  return {
+    name: 'hogc-preload-fonts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        return Object.keys(ctx.bundle ?? {})
+          .filter((f) => f.endsWith('.woff2'))
+          .sort()
+          .map((f) => ({
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/hogc-board-games/${f}`, crossorigin: true },
+            injectTo: 'head' as const,
+          }));
+      },
+    },
   };
 }
 
@@ -85,5 +116,5 @@ export default defineConfig({
     fs: { allow: [repoRoot] },
   },
   // weightsPlugin feeds the dev-only mock API (private/weights.csv if present, else the sample).
-  plugins: [stickerPages(), contentSecurityPolicy(), weightsPlugin(), apiUrlMeta(), coversPlugin()],
+  plugins: [stickerPages(), preloadFonts(), contentSecurityPolicy(), weightsPlugin(), apiUrlMeta(), coversPlugin()],
 });

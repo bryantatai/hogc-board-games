@@ -102,6 +102,7 @@ declare const LockService: {
 
 interface GasProperties {
   getProperty(key: string): string | null;
+  getProperties(): Record<string, string>;
   setProperty(key: string, value: string): GasProperties;
 }
 
@@ -156,6 +157,7 @@ interface GasTrigger {
 
 interface GasTriggerBuilder {
   timeBased(): GasClockBuilder;
+  forSpreadsheet(book: GasSpreadsheet): { onChange(): { create(): GasTrigger } };
 }
 
 interface GasClockBuilder {
@@ -177,6 +179,18 @@ interface GasCache {
   get(key: string): string | null;
   put(key: string, value: string, seconds: number): void;
   remove(key: string): void;
+  getAll(keys: string[]): Record<string, string>;
+  putAll(values: Record<string, string>, seconds: number): void;
+}
+
+/** What Apps Script passes to an installed "on change" trigger. changeType: EDIT, INSERT_ROW, REMOVE_ROW, OTHER… */
+interface GasChangeEvent {
+  changeType?: string;
+}
+
+/** What Apps Script passes to the simple onEdit trigger. */
+interface GasEditEvent {
+  range?: { getSheet(): { getName(): string } };
 }
 
 declare const CacheService: {

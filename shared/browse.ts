@@ -123,7 +123,7 @@ export function pitchOf(pitch: string): string {
 
 export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
   const today = sgtDate(now);
-  const loans = db.loans().filter((l) => l.code !== '');
+  const loans = db.liveLoans().filter((l) => l.code !== '');
   const busy = new Set(loans.filter((l) => isOpenLoan(l) || isAwaitingCrew(l)).map((l) => l.code));
   const copies = db.copies().filter((c) => c.status === 'Active');
   const games = db

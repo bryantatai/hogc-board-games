@@ -115,7 +115,7 @@ describe('Code.gs as deployed', () => {
 describe('doGet', () => {
   it('answers a health check with the schema version from Settings', () => {
     const res = JSON.parse(app.doGet({}).getContent());
-    expect(res).toEqual({ ok: true, service: 'hogc-board-games', schema: 1, bot_token: 'set' });
+    expect(res).toEqual({ ok: true, service: 'hogc-board-games', schema: 1, bot_token: 'set', ms: { props: expect.any(Number), open: expect.any(Number), read: expect.any(Number) } });
   });
 
   it('says what is missing when the Sheet is not set up', () => {
@@ -143,6 +143,7 @@ describe('doPost: session', () => {
     call('session', {});
     expect(world.calls.getActive).toBe(1);
     world.props.SHEET_ID = 'sheet-123';
+    world.cache!.clear(); // else the second call is answered from the cache and opens nothing
     call('session', {});
     expect(world.calls.openById).toEqual(['sheet-123']);
   });
@@ -582,7 +583,11 @@ describe('daily housekeeping (03:00)', () => {
   it('the every-minute job installs any missing trigger by itself', () => {
     world.triggers = [{ handler: 'sendQueued', every: '1m' }];
     (app as unknown as Jobs).sendQueued();
-    expect(world.triggers.map((t) => t.handler).sort()).toEqual(['dailyHousekeeping', 'remindDueTonight', 'remindOverdue', 'sendQueued']);
+    expect(world.triggers.map((t) => t.handler).sort()).toEqual(['dailyHousekeeping', 'onSheetChange', 'remindDueTonight', 'remindOverdue', 'sendQueued']);
+    // The change trigger is tried once only (it is not re-created every minute if Google refused it).
+    world.triggers = world.triggers.filter((t) => t.handler !== 'onSheetChange');
+    (app as unknown as Jobs).sendQueued();
+    expect(world.triggers.map((t) => t.handler)).not.toContain('onSheetChange');
   });
 });
 
@@ -622,7 +627,7 @@ describe('speed: boot and the shared cache', () => {
 
   it('reads Games/Copies/Crew/Settings once, then serves them from the cache; writes drop the cached copy', () => {
     call('boot', {});
-    expect([...world.cache!.keys()].sort()).toEqual(['tab:v2:Copies:0', 'tab:v2:Games:0', 'tab:v2:Settings:0']);
+    expect([...world.cache!.keys()].sort()).toEqual(['Copies', 'Crew', 'Games', 'Loans:live', 'Members', 'Settings'].map((n) => `tab:v3:${n}:0:0`));
     // A hand edit in the Sheet is not seen while the cached copy lives…
     const copies = world.book.getSheetByName('Copies')!;
     const h = copies.values[0] as string[];
@@ -640,6 +645,95 @@ describe('speed: boot and the shared cache', () => {
     const h = copies.values[0] as string[];
     copies.values.find((r) => r[h.indexOf('code')] === 'CDN-B')![h.indexOf('status')] = 'Inactive';
     expect(write('loan.borrow', { code: 'CDN-B' })).toMatchObject({ ok: false, code: 'not_found' });
+  });
+});
+
+describe('speed: start-up reads without the Sheet', () => {
+  const opens = () => world.calls.getActive + world.calls.openById.length;
+  const loansTab = () => {
+    const sheet = world.book.getSheetByName('Loans')!;
+    const h = sheet.values[0] as string[];
+    return { sheet, col: (name: string) => h.indexOf(name) };
+  };
+
+  it('the second boot, browse, copy.get and session never open the Sheet', () => {
+    call('boot', { code: 'CDN-B' });
+    const before = opens();
+    expect(call('boot', { code: 'CDN-B' })).toMatchObject({ ok: true, data: { copy: { code: 'CDN-B', status: 'free' } } });
+    expect(call('browse', {})).toMatchObject({ ok: true, data: { mine: [{ code: 'JNS-A' }] } });
+    expect(call('copy.get', { code: 'TTR-A' })).toMatchObject({ data: { status: 'out', outWithInitials: 'J.H.' } });
+    expect(call('session', {}, CREW)).toMatchObject({ data: { role: 'crew' } });
+    expect(opens()).toBe(before);
+  });
+
+  it('a borrow or return through the app shows at once', () => {
+    call('boot', {});
+    expect(write('loan.borrow', { code: 'CDN-B' })).toMatchObject({ ok: true });
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { status: 'out', mine: true } });
+    expect(call('browse', {})).toMatchObject({ data: { mine: [{ code: 'JNS-A' }, { code: 'CDN-B' }] } });
+    // A brand-new member joining with their first borrow is a member on the next start-up read.
+    expect(call('session', {}, 300000003, 'New')).toMatchObject({ data: { member: false } });
+    expect(write('loan.borrow', { code: 'SPL-A', join: { cg: 'BE5' } }, { userId: 300000003, firstName: 'New', requestId: 'r-nnnnnnnnnnnnnnnnnnnn' })).toMatchObject({ ok: true });
+    expect(call('session', {}, 300000003, 'New')).toMatchObject({ data: { member: true } });
+  });
+
+  it('a hand edit of a loan shows as soon as onEdit fires (and within the cache time without it)', () => {
+    call('copy.get', { code: 'TTR-A' });
+    const { sheet, col } = loansTab();
+    sheet.values.find((r) => r[col('loan_id')] === 'L-1')![col('returned_at')] = '2026-11-29T20:00:00+08:00';
+    expect(call('copy.get', { code: 'TTR-A' })).toMatchObject({ data: { status: 'out' } });
+    (app as unknown as { onEdit(e: unknown): void }).onEdit({ range: { getSheet: () => ({ getName: () => 'Loans' }) } });
+    expect(call('copy.get', { code: 'TTR-A' })).toMatchObject({ data: { status: 'free' } });
+  });
+
+  it('a row deleted by hand shows as soon as the change trigger fires; a plain edit is left to onEdit', () => {
+    call('session', {}, CREW);
+    const crew = world.book.getSheetByName('Crew')!;
+    const h = crew.values[0] as string[];
+    crew.values.splice(crew.values.findIndex((r) => r[h.indexOf('tg_id')] === CREW), 1);
+    const change = (app as unknown as { onSheetChange(e: unknown): void }).onSheetChange;
+    change({ changeType: 'EDIT' });
+    expect(call('session', {}, CREW)).toMatchObject({ data: { role: 'crew' } });
+    change({ changeType: 'REMOVE_ROW' });
+    expect(call('session', {}, CREW)).toMatchObject({ data: { role: 'member' } });
+  });
+
+  it('a borrow never trusts the cached loans', () => {
+    call('copy.get', { code: 'CDN-B' });
+    const { sheet, col } = loansTab();
+    const row = sheet.values[0]!.map(() => '' as string | number | boolean | null);
+    row[col('loan_id')] = 'L-hand';
+    row[col('code')] = 'CDN-B';
+    row[col('tg_id')] = OTHER;
+    row[col('due_on')] = '2026-11-30';
+    sheet.values.push(row);
+    expect(write('loan.borrow', { code: 'CDN-B' })).toMatchObject({ ok: false, code: 'conflict' });
+  });
+
+  it('crew actions read Crew from the Sheet even after start-up reads cached it', () => {
+    expect(call('session', {}, CREW)).toMatchObject({ data: { role: 'crew' } });
+    const crew = world.book.getSheetByName('Crew')!;
+    const h = crew.values[0] as string[];
+    crew.values.find((r) => r[h.indexOf('tg_id')] === CREW)![h.indexOf('active')] = false;
+    expect(call('crew.dashboard', {}, CREW)).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+
+  it('the every-minute job fills the cache, so the first person in opens no Sheet', () => {
+    (app as unknown as { sendQueued(): number }).sendQueued();
+    const before = opens();
+    expect(call('boot', { code: 'CDN-B' })).toMatchObject({ ok: true, data: { session: { member: true }, copy: { code: 'CDN-B' } } });
+    expect(opens()).toBe(before);
+  });
+
+  it('a tab too big for one cache value is split and read back whole', () => {
+    const members = world.book.getSheetByName('Members')!;
+    for (let i = 0; i < 1500; i++) members.values.push([400000000 + i, `Person ${i} é`, '', 'BE5', '1', '2026-11-29T10:00:00+08:00', 'allowed', '2026-11-29T10:00:00+08:00']);
+    call('session', {});
+    expect([...world.cache!.keys()].filter((k) => k.startsWith('tab:v3:Members:0:')).length).toBeGreaterThan(1);
+    expect([...world.cache!.values()].every((v) => v.length <= 100_000)).toBe(true);
+    const before = opens();
+    expect(call('session', {}, 400001499, 'Person')).toMatchObject({ data: { member: true } });
+    expect(opens()).toBe(before);
   });
 });
 
@@ -749,7 +843,7 @@ describe('bug sweep fixes (server)', () => {
   it('a cached tab is never served after a write bumped its version', () => {
     call('browse', {});
     write('crew.shelf', { code: 'CDN-B', shelf: 'D4' }, { userId: CREW, requestId: 'r-wwwwwwwwwwwwwwwwwwww' });
-    const stale = [...world.cache!.keys()].filter((k) => k.startsWith('tab:v2:Copies:0'));
+    const stale = [...world.cache!.keys()].filter((k) => k.startsWith('tab:v3:Copies:0:'));
     expect(stale).toHaveLength(1); // the old entry may linger, but nothing reads version 0 any more
     expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { shelf: 'D4' } });
   });

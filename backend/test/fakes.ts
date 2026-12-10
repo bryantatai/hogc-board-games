@@ -278,6 +278,7 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       getScriptProperties: () => {
         const p = {
           getProperty: (k: string) => world.props[k] ?? null,
+          getProperties: () => ({ ...world.props }),
           setProperty: (k: string, v: string) => {
             world.props[k] = v;
             return p;
@@ -290,7 +291,15 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
     CacheService: {
       getScriptCache: () => {
         const c = (world.cache ??= new Map());
-        return { get: (k: string) => c.get(k) ?? null, put: (k: string, v: string) => void c.set(k, v), remove: (k: string) => void c.delete(k) };
+        return {
+          get: (k: string) => c.get(k) ?? null,
+          put: (k: string, v: string) => void c.set(k, v),
+          remove: (k: string) => void c.delete(k),
+          getAll: (keys: string[]) => Object.fromEntries(keys.filter((k) => c.has(k)).map((k) => [k, c.get(k)!])),
+          putAll: (values: Record<string, string>) => {
+            for (const [k, v] of Object.entries(values)) c.set(k, v);
+          },
+        };
       },
     },
     DriveApp: {
@@ -330,6 +339,8 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
         const t = { handler, every: '' };
         const b = {
           timeBased: () => b,
+          forSpreadsheet: () => ((t.every = 'change'), b),
+          onChange: () => b,
           everyMinutes: (n: number) => ((t.every = `${n}m`), b),
           everyDays: (n: number) => ((t.every = `${n}d`), b),
           atHour: (h: number) => ((t.every += `@${h}`), b),

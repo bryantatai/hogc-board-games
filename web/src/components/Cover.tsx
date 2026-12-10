@@ -26,7 +26,7 @@ function boxPhoto(api: Api, gameId: string): Promise<string | null> {
 }
 
 /** The picture over the generated cover: box photo first, then the publisher cover; nothing if both fail. */
-function Picture({ gameId }: { gameId: string }) {
+function Picture({ gameId, eager }: { gameId: string; eager: boolean }) {
   const { api, boxPhotos } = useContext(CoverContext);
   const hasBox = !!api && boxPhotos.has(gameId);
   const [box, setBox] = useState<string | null>(null);
@@ -47,7 +47,9 @@ function Picture({ gameId }: { gameId: string }) {
       class={`cv-img${loaded ? ' on' : ''}`}
       src={src}
       alt=""
-      loading="lazy"
+      // The one big cover at the top of a game's page is wanted now; covers in lists wait until they scroll into view.
+      loading={eager ? 'eager' : 'lazy'}
+      {...(eager ? { fetchpriority: 'high' } : {})}
       decoding="async"
       referrerpolicy="no-referrer"
       onLoad={() => setLoaded(true)}
@@ -119,7 +121,7 @@ export function Cover({ title, gameId, class: cls = '' }: { title: string; gameI
           );
         })}
       </svg>
-      <Picture gameId={gameId} />
+      <Picture gameId={gameId} eager={cls.split(' ').includes('cv-big')} />
     </span>
   );
 }

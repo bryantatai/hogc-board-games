@@ -7,9 +7,16 @@ import '@fontsource/plus-jakarta-sans/latin-800.css';
 import './styles.css';
 import { render } from 'preact';
 import { createApi, fetchTransport, type Transport } from './api.ts';
-import { App } from './app.tsx';
+import { App, type Preboot } from './app.tsx';
 import { loadApiUrl } from './config.ts';
 import { createTg } from './tg.ts';
+
+declare global {
+  interface Window {
+    /** Set by the head script in index.html: the boot call it sent, and for which sticker code ("" = none). */
+    __hogcBoot?: Preboot;
+  }
+}
 
 const snapshot = { hash: location.hash, search: location.search };
 
@@ -50,7 +57,11 @@ async function start(): Promise<void> {
   }
   const api = transport ? createApi(transport, tg.launch.initData) : null;
 
-  render(<App tg={tg} api={api} />, document.getElementById('app')!);
+  // The answer to the start-up call index.html already sent (see the head script there), if it sent one.
+  const preboot = transport && !mockMode ? (window.__hogcBoot ?? null) : null;
+  const root = document.getElementById('app')!;
+  root.textContent = ''; // the static brand band from index.html
+  render(<App tg={tg} api={api} preboot={preboot} />, root);
   tg.init();
 }
 

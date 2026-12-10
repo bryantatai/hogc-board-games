@@ -252,6 +252,7 @@ export const T = {
 
   homeTitle: 'Scan a sticker to borrow',
   checkingGames: 'Checking your games…',
+  checkingShelf: 'Checking the shelf…',
   homeHintCamera: 'Or point your phone camera at the sticker.',
   homeHintNoScanner: 'Point your phone camera at the sticker.',
   scan: 'Scan a sticker',

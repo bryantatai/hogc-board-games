@@ -11,9 +11,56 @@
     <!-- Start the TLS handshakes for the API while the app loads (Apps Script answers via googleusercontent). -->
     <link rel="preconnect" href="https://script.google.com" crossorigin />
     <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin />
+    <!--
+      Head start (speed): the server call that fills the first screen is the slowest part of opening the app, so it
+      is sent from here, before the app's own code has even downloaded. src/main.tsx picks the answer up from
+      window.__hogcBoot. Also sets light/dark before the first paint. Plain old JavaScript on purpose; the build
+      adds this script's hash to the Content-Security-Policy.
+    -->
+    <script>
+      (function () {
+        try {
+          var W = window.Telegram && window.Telegram.WebApp;
+          if (!W) return;
+          document.documentElement.setAttribute('data-scheme', W.colorScheme === 'dark' ? 'dark' : 'light');
+          var meta = document.querySelector('meta[name="hogc-api"]');
+          var url = (meta && meta.getAttribute('content')) || '';
+          if (url.indexOf('https://script.google.com/') !== 0 || !W.initData || !window.fetch) return;
+          var m = /^c_([A-Za-z0-9-]{2,12})$/.exec((W.initDataUnsafe && W.initDataUnsafe.start_param) || '');
+          var code = m ? m[1].toUpperCase() : '';
+          var body = JSON.stringify({ action: 'boot', initData: W.initData, requestId: '', payload: code ? { code: code } : {} });
+          window.__hogcBoot = {
+            code: code,
+            reply: fetch(url, { method: 'POST', body: body, redirect: 'follow' })
+              .then(function (r) {
+                return r.ok ? r.json() : null;
+              })
+              .catch(function () {
+                return null;
+              }),
+          };
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <!-- The brand band shows as soon as the page and its styles arrive; the app replaces it when its code is in. -->
+    <div id="app">
+      <header class="mhead">
+        <span class="logo" role="img" aria-label="Heart of God Church"></span>
+        <span class="mhead-name">Board Games</span>
+      </header>
+    </div>
+    <!-- Tell Telegram the page can be shown now (it keeps its own loading screen up until then). -->
+    <script>
+      try {
+        var W = window.Telegram && window.Telegram.WebApp;
+        if (W && W.initData) {
+          W.ready();
+          W.expand();
+        }
+      } catch (e) {}
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

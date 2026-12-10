@@ -5,7 +5,7 @@ import { toReminderRow, type RawRow } from '../../shared/rows.ts';
 import { DELETED, healthFor, hiddenMomentPhotos, photosToDelete, yesterday } from '../../shared/housekeeping.ts';
 import { setting } from '../../shared/views.ts';
 import { readConfig } from './config.ts';
-import { sheetDb } from './db.ts';
+import { sheetDb, warmStartupCache } from './db.ts';
 import { readPhoto, savePhoto } from './photos.ts';
 import { appendRows, openBook, readTable, updateWhere, withScriptLock } from './sheet.ts';
 import { runMigrations } from './migrations.ts';
@@ -29,6 +29,11 @@ export function sendQueued(now = new Date()): number {
   tidyIfNeeded();
   runMigrations();
   const book = openBook(cfg.sheetId);
+  try {
+    warmStartupCache(() => book);
+  } catch (err) {
+    console.warn(`cache warm-up failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
   return withScriptLock(() => {
     const sheet = book.getSheetByName('Reminders');
     if (!sheet) return 0;
@@ -141,8 +146,26 @@ export const JOBS = ['sendQueued', 'remindDueTonight', 'remindOverdue', 'dailyHo
 /** Adds any missing job trigger (so new jobs start without running authorize again). Cheap when all exist. */
 export function ensureTriggers(): void {
   const have = new Set(ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction()));
-  if (JOBS.every((j) => have.has(j))) return;
-  installTriggers();
+  if (!JOBS.every((j) => have.has(j))) installTriggers();
+  if (!have.has(CHANGE_HANDLER)) installChangeTrigger();
+}
+
+const CHANGE_HANDLER = 'onSheetChange';
+
+/**
+ * The Sheet's "on change" trigger, so rows added or deleted by hand reach the app at once (main.ts onSheetChange).
+ * Tried once: if Google refuses it, the cached copies still expire by themselves.
+ */
+function installChangeTrigger(): void {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('CHANGE_TRIGGER') === 'tried') return;
+  props.setProperty('CHANGE_TRIGGER', 'tried');
+  try {
+    ScriptApp.newTrigger(CHANGE_HANDLER).forSpreadsheet(openBook(readConfig().sheetId)).onChange().create();
+    console.info('onSheetChange trigger installed');
+  } catch (err) {
+    console.warn(`onSheetChange trigger not installed: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 /** (Re)creates this script's triggers. Hours come from Settings (reminder_due_hour 22, reminder_overdue_hour 9). */

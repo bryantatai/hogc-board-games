@@ -10,7 +10,8 @@ export interface Config {
 }
 
 export function readConfig(): Config {
-  const props = PropertiesService.getScriptProperties();
-  const get = (k: string) => (props.getProperty(k) ?? '').trim();
+  // One round trip for all three (each getProperty is its own call to Google).
+  const all = PropertiesService.getScriptProperties().getProperties();
+  const get = (k: string) => (all[k] ?? '').trim();
   return { botToken: get('BOT_TOKEN'), sheetId: get('SHEET_ID'), driveFolderId: get('DRIVE_FOLDER_ID') };
 }

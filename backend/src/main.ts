@@ -3,10 +3,10 @@
 // sees plain top-level functions.
 import { dispatch, fail } from '../../shared/actions.ts';
 import { SERVICE_NAME } from '../../shared/constants.ts';
-import { toSettingRow } from '../../shared/rows.ts';
+import { TABS, toSettingRow, type TabName } from '../../shared/rows.ts';
 import { authenticate } from './auth.ts';
 import { readConfig } from './config.ts';
-import { sheetDb } from './db.ts';
+import { CACHED_TABS, dropCached, sheetDb } from './db.ts';
 import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
@@ -24,10 +24,16 @@ function describe(err: unknown): string {
 /** Health check: open the /exec URL in a browser. Shows whether the Sheet and the token are set up. */
 export function doGet(_e?: GasWebEvent): GasTextOutput {
   try {
+    const t0 = Date.now();
     const cfg = readConfig();
-    const settings = readTable(openBook(cfg.sheetId), 'Settings').map(toSettingRow);
+    const t1 = Date.now();
+    const book = openBook(cfg.sheetId);
+    const t2 = Date.now();
+    const settings = readTable(book, 'Settings').map(toSettingRow);
+    const t3 = Date.now();
     const schema = Number(settings.find((s) => s.key === 'schema_version')?.value) || null;
-    return json({ ok: true, service: SERVICE_NAME, schema, bot_token: cfg.botToken ? 'set' : 'missing' });
+    // ms: where the time goes inside the script (properties, opening the Sheet, reading one tab).
+    return json({ ok: true, service: SERVICE_NAME, schema, bot_token: cfg.botToken ? 'set' : 'missing', ms: { props: t1 - t0, open: t2 - t1, read: t3 - t2 } });
   } catch (err) {
     console.error(`doGet failed: ${describe(err)}`);
     const message = err instanceof SetupError ? err.message : 'Something went wrong.';
@@ -35,8 +41,35 @@ export function doGet(_e?: GasWebEvent): GasTextOutput {
   }
 }
 
+/** Reads that put the first screens up. They may use cached Members, Crew and live loans (see db.ts). */
+const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session'];
+
+/**
+ * Simple trigger: someone edited a cell by hand in the Sheet. The cached copy of that tab is dropped, so the app
+ * shows the edit at once. (Runs only when the script is attached to the Sheet.)
+ */
+export function onEdit(e?: GasEditEvent): void {
+  try {
+    const name = e?.range?.getSheet().getName() ?? '';
+    if (Object.prototype.hasOwnProperty.call(TABS, name)) dropCached([name as TabName]);
+  } catch {
+    // The cached copies expire by themselves.
+  }
+}
+
+/**
+ * Installed "on change" trigger (the every-minute job installs it): a row was added or deleted by hand, or the
+ * Sheet changed in some other way a cell edit doesn't cover. Every cached tab is dropped. Plain cell edits are left
+ * to onEdit, which knows the tab.
+ */
+export function onSheetChange(e?: GasChangeEvent): void {
+  if (e?.changeType === 'EDIT') return;
+  dropCached(CACHED_TABS);
+}
+
 /** The API: POST text/plain {action, initData, requestId, payload} → {ok, data} or {ok:false, code, message}. */
 export function doPost(e?: GasWebEvent): GasTextOutput {
+  const began = Date.now();
   try {
     const cfg = readConfig();
     if (!cfg.botToken) throw new SetupError('BOT_TOKEN is not set in Script Properties.');
@@ -46,10 +79,18 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
     } catch {
       return json(fail('invalid', 'Bad request.'));
     }
+    const action = typeof body === 'object' && body !== null ? String((body as { action?: unknown }).action) : '';
+    let openedSheet = false;
+    const book = () => {
+      openedSheet = true;
+      return openBook(cfg.sheetId);
+    };
     const result = dispatch(body, {
-      db: sheetDb(() => openBook(cfg.sheetId), { savePhoto, readPhoto }),
+      db: sheetDb(book, { savePhoto, readPhoto }, { startup: STARTUP_ACTIONS.includes(action) }),
       authenticate: (initData, maxAgeSec) => authenticate(initData, maxAgeSec, cfg.botToken),
     });
+    // Timing for the Executions log: how long the script itself took, and whether it had to open the Sheet.
+    if (STARTUP_ACTIONS.includes(action)) console.info(`${action}: ${Date.now() - began} ms, ${openedSheet ? 'Sheet' : 'cache only'}`);
     return json(result);
   } catch (err) {
     console.error(`doPost failed: ${describe(err)}`);

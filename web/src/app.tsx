@@ -5,8 +5,10 @@ import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, R
 import { MSG, cleanCg } from '../../shared/borrow.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
 import { CG_CODES } from '../../shared/cg-codes.ts';
-import { makeRequestId, trackPhases, type Api, type ApiResult } from './api.ts';
-import { readCachedBrowse, writeCachedBrowse } from './browse-cache.ts';
+import { basics } from 'virtual:hogc-covers';
+import type { BootData } from '../../shared/api.ts';
+import { makeRequestId, toResult, trackPhases, type Api, type ApiResult } from './api.ts';
+import { readCachedBrowse, readCachedSession, writeCachedBrowse, writeCachedSession } from './browse-cache.ts';
 import { Message, Shell } from './components/Shell.tsx';
 import { CoverContext } from './components/Cover.tsx';
 import { T } from './copy.ts';
@@ -19,7 +21,7 @@ import { BagStrip, DueSheet, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
 import { InfoRow, PhotoCheck, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
 import type { Shrunk } from './photo.ts';
-import { LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type ProblemKind } from './screens/OtherScreens.tsx';
+import { LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type KnownGame, type ProblemKind } from './screens/OtherScreens.tsx';
 import type { Launch, MainButtonOptions, Tg } from './tg.ts';
 
 /** How the person got to a screen: straight from a sticker, or from the in-app scanner (then Back goes home). */
@@ -81,11 +83,54 @@ export function firstView(launch: Launch, hasApi: boolean): View {
 
 const EMPTY_FORM: WelcomeForm = { cg: '', agree: false, rulesOpen: false, error: '' };
 
-export function App({ tg, api }: { tg: Tg; api: Api | null }) {
+/**
+ * The start-up call that index.html sent before this code had loaded: for which sticker code ("" = none), and the
+ * server's JSON reply (null when it couldn't be fetched; the app then asks again itself).
+ */
+export interface Preboot {
+  code: string;
+  reply: Promise<unknown>;
+}
+
+/** The game behind a sticker code, if this phone already knows it: the last visit's list, else the built-in one. */
+export function knownGame(code: string, browse: Browse | null): KnownGame | null {
+  const gameId = code.split('-')[0] ?? '';
+  const seen = browse?.games.find((g) => g.gameId === gameId);
+  if (seen) return seen;
+  const built = basics[gameId];
+  return built ? { gameId, ...built } : null;
+}
+
+/** My games right after a borrow, before the server's fresh list arrives: the new loans are in, the shelf counts down. */
+export function withBorrowed(b: Browse, results: BorrowResult[]): Browse {
+  const fresh = results.filter((r) => !b.mine.some((l) => l.code === r.code));
+  if (fresh.length === 0) return b;
+  const taken = new Map<string, number>();
+  for (const r of fresh) taken.set(r.gameId, (taken.get(r.gameId) ?? 0) + 1);
+  return {
+    ...b,
+    mine: [...b.mine, ...fresh.map((r): MyLoan => ({ loanId: r.loanId, code: r.code, title: r.title, gameId: r.gameId, dueOn: r.dueOn, overdueDays: 0, ...(r.howto ? { howto: r.howto } : {}) }))],
+    games: b.games.map((g) => (taken.has(g.gameId) ? { ...g, free: Math.max(0, g.free - taken.get(g.gameId)!) } : g)),
+  };
+}
+
+/** My games right after a return that passed the check: that loan is gone and the copy is back on the shelf. */
+export function withReturned(b: Browse, code: string, gameId: string): Browse {
+  if (!b.mine.some((l) => l.code === code)) return b;
+  return {
+    ...b,
+    mine: b.mine.filter((l) => l.code !== code),
+    games: b.games.map((g) => (g.gameId === gameId ? { ...g, free: Math.min(g.total, g.free + 1) } : g)),
+  };
+}
+
+export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preboot?: Preboot | null }) {
   const [view, setView] = useState<View>(() => firstView(tg.launch, api !== null));
-  const [role, setRole] = useState<Role>('member');
+  // Who this was last time on this phone (crew chip, member or not) shows at once; the server's answer replaces it.
+  const lastSession = useMemo(() => readCachedSession(tg.launch.userId), [tg]);
+  const [role, setRole] = useState<Role>(lastSession?.role ?? 'member');
   /** null until the session call answers: Borrow then just tries, and the server says if the welcome is needed. */
-  const [member, setMember] = useState<boolean | null>(null);
+  const [member, setMember] = useState<boolean | null>(lastSession?.member ? true : null);
   const [writeAccess, setWriteAccess] = useState<WriteAccess>(tg.launch.allowsWriteToPm ? 'allowed' : 'unknown');
   const [form, setForm] = useState<WelcomeForm>(EMPTY_FORM);
   const [saving, setSaving] = useState<'busy' | 'slow' | null>(null);
@@ -103,6 +148,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
   // My games and Find show the last visit's data at once (this phone, this person), then refresh.
   const [browse, setBrowseState] = useState<Browse | null>(() => readCachedBrowse(tg.launch.userId));
   const [browseLoading, setBrowseLoading] = useState(false);
+  const browseRef = useRef(browse);
+  browseRef.current = browse;
   const setBrowse = useCallback(
     (b: Browse) => {
       setBrowseState(b);
@@ -166,7 +213,11 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     const ticket = ++latest.current;
     const current = () => latest.current === ticket;
     setBrowseLoading(true);
-    void trackPhases(api.call('boot', start ? { code: start.code } : {}), (phase) => {
+    // index.html may have sent this very call already, before this code had even downloaded: use its answer.
+    const sent = preboot && preboot.code === (start?.code ?? '') ? preboot.reply : null;
+    const ask = () => api.call('boot', start ? { code: start.code } : {});
+    const boot: Promise<ApiResult<BootData>> = sent ? sent.then((json) => (json === null ? ask() : toResult<BootData>(json))) : ask();
+    void trackPhases(boot, (phase) => {
       if (!start || !current()) return;
       if (phase === 'slow') setView((v) => (v.name === 'loading' ? { ...v, slow: true } : v));
       if (phase === 'stuck') setView({ name: 'problem', kind: 'unreachable', code: start.code, from: start.from });
@@ -180,6 +231,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           if (s.kind !== 'ok') return;
           setRole(s.data.role);
           setMember(s.data.member);
+          writeCachedSession(tg.launch.userId, s.data);
           if (!tg.launch.allowsWriteToPm) setWriteAccess(s.data.writeAccess);
         });
         return;
@@ -187,13 +239,14 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
       const { session, browse: b, copy } = r.data;
       setRole(session.role);
       setMember(session.member);
+      writeCachedSession(tg.launch.userId, session);
       if (!tg.launch.allowsWriteToPm) setWriteAccess(session.writeAccess);
       setBrowse(b);
       if (start && current()) {
         showCopy(copy ? { kind: 'ok', data: copy } : { kind: 'not_found', message: '' }, start.code, start.from);
       }
     });
-  }, [api, tg, view, load, loadBrowse, showCopy, setBrowse]);
+  }, [api, tg, view, load, loadBrowse, showCopy, setBrowse, preboot]);
 
   /** After a borrow: ask once to let the bot send the reminder (SPEC US-BOR-03), and store the answer. */
   const askForReminders = useCallback(
@@ -240,6 +293,8 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
           setBag([]);
           setDueOn(todaySgt());
           setWriteAccess(first.writeAccess);
+          // My games is right the moment they go back to it; the server's list follows.
+          if (browseRef.current) setBrowse(withBorrowed(browseRef.current, r.data.borrowed));
           setView({ name: 'borrowed', results: r.data.borrowed, failed: r.data.failed.map((f) => ({ ...f, title: titleOf(f.code) })) });
           askForReminders(first.writeAccess);
         } else if (r.kind === 'conflict') {
@@ -261,7 +316,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         }
       });
     },
-    [api, tg, askForReminders],
+    [api, tg, askForReminders, setBrowse],
   );
   const borrowRef = useRef(borrow);
   borrowRef.current = borrow;
@@ -288,6 +343,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         if (r.kind === 'ok') {
           const v = r.data.verdict;
           tg.haptic.notify(v === 'ok' ? 'success' : 'warning');
+          if (v === 'ok' && browseRef.current) setBrowse(withReturned(browseRef.current, r.data.code, r.data.gameId));
           if (v === 'ok') setView({ name: 'returned', result: r.data });
           else if (v === 'retry') setView({ name: 'retry', ret: { ...ret, photo: null, typed: '' }, triesLeft: r.data.triesLeft });
           else setView({ name: 'crewcheck' });
@@ -306,7 +362,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         }
       });
     },
-    [api, tg],
+    [api, tg, setBrowse],
   );
   const submitRef = useRef(submitReturn);
   submitRef.current = submitReturn;
@@ -424,8 +480,6 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
     [tg, load],
   );
   returnLoanRef.current = returnLoan;
-  const browseRef = useRef(browse);
-  browseRef.current = browse;
 
   const savingButton = (text: string): MainButtonOptions => ({ text: saving === 'slow' ? T.stillSaving : text, progress: true });
 
@@ -645,7 +699,7 @@ export function App({ tg, api }: { tg: Tg; api: Api | null }) {
         </div>
       )}
       {view.name === 'dashboard' && api && <DashboardScreen api={api} userId={tg.launch.userId} onOpenVideo={openVideo} />}
-      {view.name === 'loading' && <LoadingScreen slow={view.slow} />}
+      {view.name === 'loading' && <LoadingScreen slow={view.slow} code={view.code} game={knownGame(view.code, browse)} />}
       {view.name === 'copy' && <CopyScreen copy={view.copy} onOpenVideo={openVideo} />}
       {view.name === 'copy' && (
         <div class="pad borrow-extras">

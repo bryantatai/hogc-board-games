@@ -11,6 +11,8 @@ export interface ReadDb {
   games(): GameRow[];
   copies(): CopyRow[];
   loans(): LoanRow[];
+  /** Only the loans that are open or waiting for a crew check: all the start-up screens need (kept small and cacheable). */
+  liveLoans(): LoanRow[];
   members(): MemberRow[];
   crew(): CrewRow[];
   settings(): SettingRow[];
@@ -70,6 +72,7 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
     games: () => tables.games,
     copies: () => tables.copies,
     loans: () => tables.loans,
+    liveLoans: () => tables.loans.filter(isLiveLoan),
     members: () => tables.members,
     crew: () => tables.crew,
     settings: () => tables.settings,
@@ -147,6 +150,11 @@ export function isAwaitingCrew(l: LoanRow): boolean {
   return l.returned_at !== '' && l.check_result === 'crew' && l.resolved_at === '';
 }
 
+/** Open, or returned and waiting for a crew check: the loans that decide what is on the shelf right now. */
+export function isLiveLoan(l: LoanRow): boolean {
+  return isOpenLoan(l) || isAwaitingCrew(l);
+}
+
 export function sessionView(db: ReadDb, tgId: string): SessionData {
   const member = db.members().find((m) => m.tg_id === tgId);
   return {
@@ -171,7 +179,7 @@ export function copyView(db: ReadDb, tgId: string, rawCode: string): CopyView | 
 
   const openByCode = new Map<string, LoanRow>();
   const checking = new Set<string>();
-  for (const l of db.loans()) {
+  for (const l of db.liveLoans()) {
     if (isOpenLoan(l)) openByCode.set(l.code, l);
     else if (isAwaitingCrew(l)) checking.add(l.code);
   }

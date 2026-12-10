@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Launch } from './tg.ts';
-import { firstView } from './app.tsx';
+import type { Browse, BrowseGame, BorrowResult } from '../../shared/api.ts';
+import { firstView, knownGame, withBorrowed, withReturned } from './app.tsx';
+import { readCachedSession, writeCachedSession } from './browse-cache.ts';
 import { coverLayout, paletteFor } from './components/Cover.tsx';
 import { isApiUrl } from './config.ts';
 import { minutesText, playersText } from './copy.ts';
@@ -89,5 +91,53 @@ describe('speed helpers', () => {
     expect(metaApiUrl(doc(url))).toBe(url);
     expect(metaApiUrl(doc('https://evil.example/exec'))).toBeNull();
     expect(metaApiUrl(doc(null))).toBeNull();
+  });
+});
+
+describe('speed: what shows before the server answers', () => {
+  const game = (gameId: string, title: string, free: number, total: number): BrowseGame => ({
+    gameId, title, players: '2-4', minutes: '30', mood: 'party', rank: null, free, total, shelf: 'A1', pitch: '', boxPhoto: false,
+  });
+  const browse: Browse = {
+    games: [game('CDN', 'Codenames (renamed)', 2, 2), game('ZZQ', 'Added By Crew', 1, 1)],
+    mine: [{ loanId: 'L-1', code: 'ZZQ-A', title: 'Added By Crew', gameId: 'ZZQ', dueOn: '2026-12-10', overdueDays: 0 }],
+    featured: [],
+  };
+  const borrowed = (code: string, gameId: string): BorrowResult => ({ loanId: `L-${code}`, code, title: 'Codenames', gameId, dueOn: '2026-12-10', writeAccess: 'allowed' });
+
+  it('a scanned game is known from the last visit first, then from the built-in catalogue, else not at all', () => {
+    expect(knownGame('CDN-B', browse)?.title).toBe('Codenames (renamed)');
+    expect(knownGame('ZZQ-A', browse)?.title).toBe('Added By Crew');
+    expect(knownGame('CDN-B', null)).toMatchObject({ gameId: 'CDN', title: 'Codenames' });
+    expect(knownGame('QQQ-A', null)).toBeNull();
+  });
+
+  it('the built-in catalogue holds only public facts', () => {
+    expect(Object.keys(knownGame('CDN-B', null)!).sort()).toEqual(['gameId', 'minutes', 'mood', 'players', 'title']);
+  });
+
+  it('My games has a new loan at once, and the shelf count drops', () => {
+    const next = withBorrowed(browse, [borrowed('CDN-A', 'CDN'), borrowed('CDN-B', 'CDN')]);
+    expect(next.mine.map((l) => l.code)).toEqual(['ZZQ-A', 'CDN-A', 'CDN-B']);
+    expect(next.games[0]).toMatchObject({ free: 0, total: 2 });
+    // The same answer twice (Check again) adds nothing.
+    expect(withBorrowed(next, [borrowed('CDN-A', 'CDN')])).toBe(next);
+  });
+
+  it("a returned game leaves My games at once; returning someone else's changes nothing", () => {
+    const next = withReturned(browse, 'ZZQ-A', 'ZZQ');
+    expect(next.mine).toEqual([]);
+    expect(next.games[1]).toMatchObject({ free: 1, total: 1 });
+    expect(withReturned(browse, 'CDN-A', 'CDN')).toBe(browse);
+  });
+
+  it('remembers who this was (per person), and ignores anything malformed', () => {
+    const box = new Map<string, string>();
+    const store = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
+    writeCachedSession('100', { member: true, role: 'crew', writeAccess: 'allowed' }, store);
+    expect(readCachedSession('100', store)).toMatchObject({ member: true, role: 'crew' });
+    expect(readCachedSession('200', store)).toBeNull();
+    box.set('hogc.session.v1', '{"u":"100","d":{"member":"yes","role":"boss"}}');
+    expect(readCachedSession('100', store)).toBeNull();
   });
 });

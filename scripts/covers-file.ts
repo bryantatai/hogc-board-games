@@ -23,6 +23,20 @@ export function coverMap(gamesCsv = readFileSync(GAMES, 'utf8'), weightsCsv = re
   return out;
 }
 
+/** game_id → what a sticker page can show before the server answers (public catalogue facts only). */
+export function basicsMap(gamesCsv = readFileSync(GAMES, 'utf8'), weightsCsv = readFileSync(SAMPLE, 'utf8')): Record<string, GameBasics> {
+  const out: Record<string, GameBasics> = {};
+  for (const g of buildCatalogue(gamesCsv, weightsCsv, '').games) out[g.game_id] = { title: g.title, players: g.players, minutes: g.minutes, mood: g.mood };
+  return out;
+}
+
+export interface GameBasics {
+  title: string;
+  players: string;
+  minutes: string;
+  mood: string;
+}
+
 const VIRTUAL_ID = 'virtual:hogc-covers';
 
 /** `import { covers } from 'virtual:hogc-covers'` (app, dev, tests). */
@@ -33,7 +47,7 @@ export function coversPlugin(): Plugin {
     load(id) {
       if (id !== `\0${VIRTUAL_ID}`) return null;
       this.addWatchFile(GAMES);
-      return `export const covers = ${JSON.stringify(coverMap())};\n`;
+      return `export const covers = ${JSON.stringify(coverMap())};\nexport const basics = ${JSON.stringify(basicsMap())};\n`;
     },
   };
 }

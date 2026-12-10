@@ -3,6 +3,7 @@
 // set before). Runs once automatically per TIDY_VERSION (from sendQueued); also runnable from the editor: tidySheet.
 import { TABS, type TabName } from '../../shared/rows.ts';
 import { readConfig } from './config.ts';
+import { dropCached } from './db.ts';
 import { openBook, withScriptLock } from './sheet.ts';
 import { CLEAN, GUIDE_TAB, STYLE, TIDY_VERSION, columnLetter, helpersFor, highlightsFor } from './tidy-plan.ts';
 
@@ -139,6 +140,7 @@ export function tidySheet(): string {
     guideTab(book);
     for (const t of tabs) styleTab(book, t, all);
     PropertiesService.getScriptProperties().setProperty('TIDY_VERSION', TIDY_VERSION);
+    dropCached(tabs);
     const msg = `tidySheet v${TIDY_VERSION}: ${tabs.length} tabs styled, ${fixed} cell(s) cleaned (columns ${columnLetter(1)}…)`;
     console.info(msg);
     return msg;
