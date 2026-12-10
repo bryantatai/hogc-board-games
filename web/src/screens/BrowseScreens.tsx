@@ -115,7 +115,7 @@ export function MyGamesScreen({
       <div class="pad home-body">
         {mine.map((l) => (
           <article key={l.loanId} class="mycard">
-            <button type="button" class="my-top" onClick={() => onOpenGame?.(l.gameId)} disabled={!onOpenGame} aria-label={T.openGame(l.title)}>
+            <button type="button" class="my-top" onClick={() => onOpenGame?.(l.gameId)} disabled={!onOpenGame}>
               <Cover title={l.title} gameId={l.gameId} class="my-cv" />
               <div class="my-info">
                 <b>
@@ -135,6 +135,7 @@ export function MyGamesScreen({
                   ›
                 </span>
               )}
+              {onOpenGame && <span class="sr">{T.detailsSuffix}</span>}
             </button>
             {l.checking ? (
               <p class="hint left">{T.crewCheckingHint}</p>
@@ -224,7 +225,7 @@ function FeatureCard({ g, badge, onOpen }: { g: BrowseGame; badge: string; onOpe
   const mood = MOODS[g.mood];
   return (
     <li class={`feat m-${g.mood || 'none'}`}>
-      <button type="button" class="feat-b" onClick={() => onOpen(g)} aria-label={`${g.title}. ${g.pitch}`}>
+      <button type="button" class="feat-b" onClick={() => onOpen(g)}>
         <span class="feat-badge">{badge}</span>
         <span class="feat-cv">
           <Cover title={g.title} gameId={g.gameId} />

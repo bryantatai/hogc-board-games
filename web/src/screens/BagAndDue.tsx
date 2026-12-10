@@ -102,7 +102,7 @@ export function DueSheet({
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
   const opt = (on: boolean, icon: string, label: string, sub: string, pick?: () => void) => (
-    <button type="button" class="dopt" role="radio" aria-checked={on} onClick={pick}>
+    <button type="button" class={on ? 'dopt on' : 'dopt'} aria-pressed={on} onClick={pick}>
       <span class="dopt-i" aria-hidden="true">{icon}</span>
       <span class="dopt-t">
         <b>{label}</b>
@@ -117,10 +117,10 @@ export function DueSheet({
       <div class="bsheet due-sheet" role="dialog" aria-modal="true" aria-label={T.whenBack}>
         <span class="grab" aria-hidden="true" />
         <h2 class="due-h">{T.whenBack}</h2>
-        <div class="dopts" role="radiogroup" aria-label={T.whenBack}>
+        <div class="dopts" role="group" aria-label={T.whenBack}>
           {opt(value === today, '🌙', T.tonight, T.endOfDayDefault, () => onChange(today))}
           {opt(value === tomorrow, '☀️', T.tomorrow, dayLabel(tomorrow), () => onChange(tomorrow))}
-          <div class="dopt" role="radio" aria-checked={picked}>
+          <label class={picked ? 'dopt on' : 'dopt'}>
             <span class="dopt-i" aria-hidden="true">📅</span>
             <span class="dopt-t">
               <b>{picked ? dayLabel(value) : T.pickDay}</b>
@@ -139,7 +139,7 @@ export function DueSheet({
                 if (v) onChange(v);
               }}
             />
-          </div>
+          </label>
         </div>
         <button type="button" class="btn" ref={okRef} onClick={onConfirm}>
           {count > 1 ? T.borrowN(count) : T.borrow}

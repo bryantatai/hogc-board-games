@@ -470,7 +470,8 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
             ) : (
               <ul class="dlist">
                 {data.out.filter((l) => !overdueOnly || l.overdueDays > 0).map((l) => (
-                  <li key={l.loanId} class="dcard tap" role="button" tabIndex={0} aria-label={T.openGame(l.title)} onClick={() => openGame(l.gameId)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), openGame(l.gameId))}>
+                  <li key={l.loanId}>
+                   <button type="button" class="dcard tap" onClick={() => openGame(l.gameId)}>
                     <Cover title={l.title} gameId={l.gameId} class="th" />
                     <div class="dmain">
                       <b>
@@ -482,6 +483,8 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
                       </span>
                     </div>
                     <DueChip loan={l} />
+                    <span class="sr">{T.detailsSuffix}</span>
+                   </button>
                   </li>
                 ))}
               </ul>
@@ -495,7 +498,8 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
             ) : (
               <ol class="feed">
                 {data.recent.map((e, i) => (
-                  <li key={i} class="tap" role="button" tabIndex={0} aria-label={T.openGame(e.title)} onClick={() => openGame(e.gameId)} onKeyDown={(k) => (k.key === 'Enter' || k.key === ' ') && (k.preventDefault(), openGame(e.gameId))}>
+                  <li key={i}>
+                   <button type="button" class="frow tap" onClick={() => openGame(e.gameId)}>
                     <span class="fdot" aria-hidden="true">
                       {e.kind === 'borrowed' ? '📤' : e.kind === 'returned' ? '📥' : '🛎️'}
                     </span>
@@ -503,6 +507,8 @@ export function DashboardScreen({ api, userId, onOpenVideo }: { api: Api; userId
                       <b>{e.name}</b> {e.kind === 'borrowed' ? T.evBorrowed : e.kind === 'returned' ? T.evReturned : T.evFlagged} <b>{e.title}</b>
                     </span>
                     <span class="dwhen">{when(e.at, today)}</span>
+                    <span class="sr">{T.detailsSuffix}</span>
+                   </button>
                   </li>
                 ))}
               </ol>

@@ -452,7 +452,7 @@ test('See it in action: a clip poster on the game page', async ({ page }, info) 
 
 test('My games: tapping a borrowed game opens its page; Back goes home', async ({ page }) => {
   await page.goto('?mock=1');
-  await page.getByRole('button', { name: 'Avalon: details' }).click();
+  await page.getByRole('button', { name: /^Avalon.*, details$/ }).click();
   await expect(page.locator('[data-screen=spot]')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Avalon' })).toBeVisible();
   await page.getByRole('button', { name: '‹ Back' }).click();
@@ -462,7 +462,7 @@ test('My games: tapping a borrowed game opens its page; Back goes home', async (
 test('crew: tapping a game in Out now opens it in the Games tab', async ({ page }) => {
   await page.goto('?mock=1&as=crew');
   await page.getByRole('button', { name: /Crew dashboard/ }).click();
-  await page.locator('#d-out').getByRole('button', { name: /: details$/ }).first().click();
+  await page.locator('#d-out').getByRole('button', { name: /, details$/ }).first().click();
   await expect(page.getByRole('tab', { name: /Games/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('button.gname[aria-expanded=true]')).toBeVisible();
   await expect(page.locator('.ced').first()).toBeVisible();

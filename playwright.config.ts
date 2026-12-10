@@ -10,6 +10,9 @@ export default defineConfig({
   fullyParallel: true,
   retries: 0,
   reporter: [['list']],
+  // Screenshot baselines (quality.spec.ts): saved when missing, kept per OS under web/e2e/__screenshots__.
+  updateSnapshots: 'missing',
+  snapshotPathTemplate: 'web/e2e/__screenshots__/{arg}-{platform}{ext}',
   use: {
     baseURL: `http://localhost:${PORT}/hogc-board-games/`,
     trace: 'retain-on-failure',

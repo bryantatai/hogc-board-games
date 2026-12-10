@@ -2278,19 +2278,19 @@ section[id^='d-'] {
   --e: #b84a0d;
 }
 .m-brainy {
-  --c: #3d7dd8;
+  --c: #2f68c0;
   --t: #fff;
-  --e: #23549b;
+  --e: #1d4a8c;
 }
 .m-liars {
-  --c: #e2412e;
+  --c: #c9301c;
   --t: #fff;
-  --e: #a42617;
+  --e: #8f1f11;
 }
 .m-talk {
-  --c: #1f8a4c;
+  --c: #1a7a43;
   --t: #fff;
-  --e: #135c31;
+  --e: #10532c;
 }
 .m-mystery {
   --c: #7a5af0;
@@ -2883,7 +2883,7 @@ button.remind-off:disabled {
   text-align: left;
   cursor: pointer;
 }
-.dopt[aria-checked='true'] {
+.dopt.on {
   border-color: #111;
   background: #fff8dc;
   color: #111;
@@ -2912,7 +2912,7 @@ button.remind-off:disabled {
   border: 2px solid currentColor;
   opacity: 0.6;
 }
-.dopt[aria-checked='true'] .dopt-r {
+.dopt.on .dopt-r {
   opacity: 1;
   background: radial-gradient(circle, #111 0 5px, transparent 6px);
 }
@@ -2922,4 +2922,25 @@ button.remind-off:disabled {
   opacity: 0;
   width: 100%;
   cursor: pointer;
+}
+
+/* Dashboard rows are buttons inside list items */
+button.dcard,
+button.frow {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+button.frow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0;
+  background: none;
+}
+.feed li:has(> button.frow) {
+  display: block;
 }

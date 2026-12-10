@@ -162,8 +162,8 @@ test("borrow two games in one go, back on a chosen day", async ({ page }, info) 
   await shot(page, "bag", info);
   await mainButton(page).click();
   const sheet = page.getByRole("dialog", { name: "When will you bring it back?" });
-  await expect(sheet.getByRole("radio", { name: /Tonight/ })).toHaveAttribute("aria-checked", "true");
-  await sheet.getByRole("radio", { name: /^Tomorrow/ }).click();
+  await expect(sheet.getByRole("button", { name: /Tonight/ })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: /^Tomorrow/ }).click();
   await expect(sheet.getByRole("button", { name: "Borrow 2 games" })).toBeVisible();
   await shot(page, "due-popup", info);
   await sheet.getByRole("button", { name: /^Borrow/ }).click();

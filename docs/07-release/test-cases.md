@@ -134,8 +134,9 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | ID | Case | Expected | Cover |
 |---|---|---|---|
 | AX-01 | Large font / 200% text | Nothing cut off or overlapping | M |
-| AX-02 | Screen reader labels on buttons and covers | Read sensibly | M (add axe tests) |
-| AX-03 | Contrast in light and dark | Readable badges and chips | M (add axe tests) |
+| AX-02 | Screen reader labels on buttons and covers | Read sensibly | A (axe, 8 screens × light/dark) M |
+| AX-03 | Contrast in light and dark | At least 4.5:1 for text | A (axe) |
+| AX-04 | Screens look as designed | Screenshot comparison of 8 screens × light/dark | A |
 | PR-01 | No weights or tokens in the public repo | Weight scan before every push | U |
 | PR-02 | Privacy page linked from the bot | Opens | M |
 
@@ -150,7 +151,7 @@ Source: https://core.telegram.org/bots/webapps (Testing Mini Apps).
 ## Automation to add next (ranked)
 
 1. **Staging bot in Telegram's test environment** (separate test account and BotFather), so every **M** case can run without touching real members.
-2. **fast-check property tests** for sign-in checks, request parsing and due-date maths.
-3. **axe-core accessibility checks and screenshot comparisons** in the browser tests, light and dark.
+2. ~~fast-check property tests~~ **Done** (`shared/properties.test.ts`, 16 rules × ~100 random cases each): sign-in, tampering, expiry, request parsing, return day, CG, sticker codes.
+3. ~~axe-core and screenshot comparisons~~ **Done** (`web/e2e/quality.spec.ts`; `npm run e2e:quality`). After an intended design change run `npm run e2e:look:update` and commit the new baselines.
 4. **Eruda debug console** behind a `?debug` flag, for testers' phones.
 5. **Nightly `clasp run` smoke test** against a staging Sheet, plus a small k6 load burst on staging (never production).

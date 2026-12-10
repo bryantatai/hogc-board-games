@@ -104,6 +104,7 @@ export const T = {
   seeInAction: 'See it in action',
   howToPlay: 'How to play',
   openGame: (title: string) => `${title}: details`,
+  detailsSuffix: ', details',
   clipOpenYoutube: 'Not playing? Open in YouTube',
   yourTelegramId: (id: string) => `Your Telegram ID: ${id}`,
   foundIt: (code: string) => `Found ${code}`,
