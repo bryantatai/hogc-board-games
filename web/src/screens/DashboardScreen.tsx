@@ -133,7 +133,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
           {T.expected}: {c.expectedG ?? '—'} g ± {c.toleranceG}
         </span>
         <span class="dsub">
-          {c.tries.map((t) => `${T.weighedOn(t.source)} ${t.typedG ?? '—'} g`).join(', ') || `${T.typed}: —`}
+          {triesLine(c.tries)}
         </span>
       </div>
       <span class="dwhen">{when(c.flaggedAt, today)}</span>
@@ -523,4 +523,12 @@ export function DashboardScreen({
       )}
     </div>
   );
+}
+
+/** "Typed: 901 g, 902 g" when every try was weighed the same way; "Scale 100 g, Typed 104 g" when they differ. */
+function triesLine(tries: { typedG: number | null; source: 'typed' | 'scale' | 'scale-off' }[]): string {
+  if (tries.length === 0) return `${T.typed}: —`;
+  const grams = (g: number | null) => `${g ?? '—'} g`;
+  const one = tries.every((t) => t.source === tries[0]!.source);
+  return one ? `${T.weighedOn(tries[0]!.source)}: ${tries.map((t) => grams(t.typedG)).join(', ')}` : tries.map((t) => `${T.weighedOn(t.source)} ${grams(t.typedG)}`).join(', ');
 }
