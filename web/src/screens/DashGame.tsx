@@ -132,14 +132,15 @@ function CopyCard({ c, loan, checking, api, onChanged }: { c: Copy; loan?: DashL
         </label>
         <button
           type="button"
-          class="btn2 sm"
+          class="btn2 sm cc-scale"
           disabled={busy !== ''}
           onClick={() => {
             // Weigh this box on the connected scale: fills the weight in; Save still writes it.
             setMsg(null);
             void api.call('crew.scale', {}).then((r) => {
               if (r.kind === 'ok' && r.data.state === 'placed' && r.data.grams !== null && r.data.grams > 0) edit(setWeight, String(Math.round(r.data.grams)));
-              else setMsg({ ok: false, text: r.kind === 'ok' ? T.scaleNotOn : r.message || T.unreachableHint });
+              else if (r.kind !== 'ok') setMsg({ ok: false, text: r.message || T.unreachableHint });
+              else setMsg({ ok: false, text: r.data.state === 'off' ? T.scaleIsOff : r.data.state === 'tare' ? T.scaleNeedsZero : T.scaleIsEmpty });
             });
           }}
         >

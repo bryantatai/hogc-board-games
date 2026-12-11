@@ -3107,15 +3107,17 @@ button.frow {
 }
 .cc-fields {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
 }
+/* Shelf and weight keep room for their numbers; on a phone the buttons go to a second line. */
 .cf {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 110px;
+  min-width: 96px;
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
@@ -3148,6 +3150,10 @@ button.frow {
   min-height: 46px;
   min-width: 84px;
   flex: none;
+}
+.btn2.cc-scale {
+  min-height: 46px;
+  flex: 1 1 auto;
 }
 .btn2.go {
   background: var(--yellow);

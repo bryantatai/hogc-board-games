@@ -124,7 +124,8 @@ export interface WeighResult {
 /** Crew only: what is on the connected scale now. */
 export interface ScaleView {
   online: boolean;
-  state: 'placed' | 'empty' | 'off';
+  /** tare: on, but it reads below zero and needs zeroing (empty it, tap Zero on its page) before its weights count. */
+  state: 'placed' | 'empty' | 'off' | 'tare';
   grams: number | null;
   /** Seconds since the scale last reported (null: never). */
   seenSecondsAgo: number | null;

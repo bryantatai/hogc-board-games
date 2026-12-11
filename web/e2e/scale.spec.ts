@@ -76,7 +76,7 @@ test('scale off: says crew will check, and the return goes to crew', async ({ pa
   await page.goto('?mock=1&scale=off#tgWebAppStartParam=c_AVL-B');
   await page.getByRole('button', { name: 'Weigh now' }).click();
   // The camera opens over the photo step, which says the scale is off.
-  await expect(page.getByText('The scale is off. Crew will check your photo.')).toBeAttached();
+  await expect(page.getByText("The scale isn't ready. Crew will check your photo.")).toBeAttached();
   await snap(page);
   await mainButton(page).click();
   await expect(page.getByRole('heading', { name: 'Crew will check' })).toBeVisible();

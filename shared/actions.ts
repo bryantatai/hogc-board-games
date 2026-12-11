@@ -68,8 +68,8 @@ export const ACTIONS: ActionTable = {
       const online = isOnline(s, now);
       return {
         online,
-        state: !online ? 'off' : s.state,
-        grams: online && s.state === 'placed' ? s.grams : null,
+        state: !online ? 'off' : s.needsTare ? 'tare' : s.state,
+        grams: online && !s.needsTare && s.state === 'placed' ? s.grams : null,
         seenSecondsAgo: s ? Math.max(0, Math.round((now - s.seenAt) / 1000)) : null,
       };
     },

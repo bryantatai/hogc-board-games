@@ -86,6 +86,17 @@ describe('scale reports', () => {
     expect(plateNow(placed(100), T0 + ONLINE_MS + 1)).toEqual({ kind: 'offline' });
     expect(plateNow(null, T0)).toEqual({ kind: 'offline' });
   });
+
+  it('a scale that needs zeroing counts as off, so a low reading never decides a return', () => {
+    expect(parseScaleReport({ scaleId: 'hogc-scale', state: 'empty', grams: -51.4, placement: '', needsTare: true })).toEqual({
+      scaleId: 'hogc-scale', state: 'empty', grams: -51.4, placement: '', needsTare: true,
+    });
+    expect(parseScaleReport({ scaleId: 'hogc-scale', state: 'empty', grams: 0, placement: '', needsTare: 'yes' })).not.toHaveProperty('needsTare');
+    expect(plateNow({ ...placed(60), needsTare: true }, T0)).toEqual({ kind: 'offline' });
+    // Once zeroed, the next report has no flag and the plate counts again.
+    const zeroed = applyReport({ ...placed(60), needsTare: true }, { scaleId: 'hogc-scale', state: 'placed', grams: 100, placement: 'p-2' }, T0);
+    expect(plateNow(zeroed, T0)).toMatchObject({ kind: 'placed', grams: 100 });
+  });
 });
 
 describe('settings', () => {
@@ -253,6 +264,14 @@ describe('through the dispatcher', () => {
     expect(dispatch({ action: 'crew.scale', initData: 'x', payload: {} }, { db, scale, ...auth('100') })).toMatchObject({ ok: false, code: 'forbidden' });
     expect(dispatch({ action: 'crew.scale', initData: 'x', payload: {} }, { db, scale: null, ...auth('9') })).toEqual({
       ok: true, data: { online: false, state: 'off', grams: null, seenSecondsAgo: null },
+    });
+  });
+
+  it('crew.scale says when the scale needs zeroing, without a weight', () => {
+    const { db } = setup();
+    const scale = memoryScaleStore({ ...placed(60, 'p-1', T0 - 2000), needsTare: true }, () => T0);
+    expect(dispatch({ action: 'crew.scale', initData: 'x', payload: {} }, { db, scale, ...auth('9') })).toEqual({
+      ok: true, data: { online: true, state: 'tare', grams: null, seenSecondsAgo: 2 },
     });
   });
 });

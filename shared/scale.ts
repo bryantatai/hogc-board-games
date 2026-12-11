@@ -16,6 +16,11 @@ export interface ScaleReport {
   grams: number;
   /** Changes each time something is put on: tells two puttings-on apart. Blank when empty. */
   placement: string;
+  /**
+   * The scale reads below zero with nothing on it: its zero was taken with something on the plate, so every weight
+   * reads low. Until crew empty it and tap Zero, Weigh now treats the scale as off (a crew check), not as a reading.
+   */
+  needsTare?: boolean;
 }
 
 /** The newest report, kept by the backend (script cache). Times are epoch ms on the backend's clock. */
@@ -49,13 +54,15 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** The report in a scale's POST body, or null if it isn't one. */
 export function parseScaleReport(body: unknown): ScaleReport | null {
   if (!isObject(body)) return null;
-  const { scaleId, state, grams, placement } = body;
+  const { scaleId, state, grams, placement, needsTare } = body;
   if (typeof scaleId !== 'string' || !/^[\w-]{1,32}$/.test(scaleId)) return null;
   if (state !== 'placed' && state !== 'empty') return null;
   if (typeof grams !== 'number' || !Number.isFinite(grams) || grams < -1000 || grams > MAX_SCALE_G) return null;
   if (typeof placement !== 'string' || !/^[\w-]{0,24}$/.test(placement)) return null;
   if (state === 'placed' && placement === '') return null;
-  return { scaleId, state, grams: Math.round(grams * 10) / 10, placement: state === 'placed' ? placement : '' };
+  const r: ScaleReport = { scaleId, state, grams: Math.round(grams * 10) / 10, placement: state === 'placed' ? placement : '' };
+  if (needsTare === true) r.needsTare = true;
+  return r;
 }
 
 /** The scale's key, compared without stopping at the first difference. */
@@ -80,7 +87,7 @@ export function isOnline(s: ScaleState | null, now: number): s is ScaleState {
 export type PlateNow = { kind: 'placed'; grams: number; placement: string } | { kind: 'empty' } | { kind: 'offline' };
 
 export function plateNow(s: ScaleState | null, now: number): PlateNow {
-  if (!isOnline(s, now)) return { kind: 'offline' };
+  if (!isOnline(s, now) || s.needsTare) return { kind: 'offline' };
   if (s.state === 'placed' && s.grams > 0) return { kind: 'placed', grams: s.grams, placement: s.placement };
   return { kind: 'empty' };
 }
