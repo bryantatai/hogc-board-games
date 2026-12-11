@@ -406,7 +406,7 @@ describe('doPost: the connected scale', () => {
   it('report → Weigh now → return: the weight is checked at 3 g and members never see it', () => {
     world.props.SCALE_KEY = SCALE_KEY;
     const grams = expectedOf('JNS-A') + 2.5;
-    expect(report(grams, 'p-1')).toEqual({ ok: true });
+    expect(report(grams, 'p-1')).toEqual({ ok: true, zero: null });
     const weigh = call('loan.weigh', { code: 'JNS-A' });
     expect(weigh).toEqual({ ok: true, data: { weighId: 'W-aaaaaaaaaaaaaaaaaaaa', scale: 'ok' } });
     expect(JSON.stringify(weigh)).not.toContain(String(Math.floor(grams)));
@@ -432,6 +432,27 @@ describe('doPost: the connected scale', () => {
     report(123.4, 'p-1');
     expect(call('crew.scale', {}, CREW)).toMatchObject({ ok: true, data: { online: true, state: 'placed', grams: 123.4 } });
     expect(call('crew.scale', {})).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+
+  it('Zero the scale: crew ask, the scale is told on its next check-in, and says when it has done it', () => {
+    world.props.SCALE_KEY = SCALE_KEY;
+    report(0, '');
+    expect(call('crew.scaleZero', {})).toMatchObject({ ok: false, code: 'forbidden' });
+    const asked = call('crew.scaleZero', {}, CREW) as { ok: true; data: { id: string } };
+    expect(asked.data.id).toMatch(/^Z-/);
+    expect(call('crew.live', {}, CREW)).toMatchObject({ ok: true, data: { zero: { id: asked.data.id, state: 'waiting' } } });
+    expect(report(0, '')).toEqual({ ok: true, zero: asked.data.id });
+    const done = post({ action: 'scale.report', key: SCALE_KEY, scaleId: 'hogc-scale', state: 'empty', grams: 0, placement: '', zeroed: asked.data.id });
+    expect(done).toEqual({ ok: true, zero: null });
+    expect(call('crew.live', {}, CREW)).toMatchObject({ ok: true, data: { scale: { state: 'empty' }, zero: { state: 'done' } } });
+  });
+
+  it('crew.live: the stamp moves on after a write, so open dashboards reload', () => {
+    const before = (call('crew.live', {}, CREW) as { ok: true; data: { changed: string } }).data.changed;
+    expect(before).not.toBe('');
+    expect(call('crew.live', {})).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(write('loan.return', { code: 'JNS-A', typedG: 1, photo: PHOTO })).toMatchObject({ ok: true });
+    expect((call('crew.live', {}, CREW) as { ok: true; data: { changed: string } }).data.changed).not.toBe(before);
   });
 
   it('a Sheet without the weighed_by column yet still takes returns (before the migration runs)', () => {

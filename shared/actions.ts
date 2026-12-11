@@ -1,14 +1,14 @@
 // One dispatcher for every API action. The Apps Script backend and the Mini App's mock API both call it,
 // so the mock behaves like the real thing. Authentication is passed in: the backend checks the initData hash;
 // the mock reads the user without checking.
-import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode } from './api.ts';
+import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode, ScaleView } from './api.ts';
 import { borrow, borrowMany, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
 import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy, weighNow } from './returns.ts';
-import { isOnline, type ScaleStore } from './scale.ts';
+import { isOnline, zeroView, type ScaleStore } from './scale.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
 import { isRequestId } from './request-id.ts';
@@ -30,6 +30,13 @@ export interface ActionContext {
   now: Date;
   /** The connected scale's readings (null: no scale set up). */
   scale: ScaleStore | null;
+  changes: ChangeLog | null;
+}
+
+/** A stamp that moves on after every successful write, so an open crew dashboard knows to reload. */
+export interface ChangeLog {
+  stamp(): string;
+  bump(): void;
 }
 
 interface ActionDef<P, D> {
@@ -62,16 +69,28 @@ export const ACTIONS: ActionTable = {
     access: 'read',
     parse: () => ({}),
     run: ({ db, user, scale }) => {
-      if (roleOf(db.crew(), user.id) === 'member') throw new ActionError('forbidden', 'Crew only.');
-      const s = scale?.state() ?? null;
-      const now = scale?.now() ?? Date.now();
-      const online = isOnline(s, now);
-      return {
-        online,
-        state: !online ? 'off' : s.needsTare ? 'tare' : s.state,
-        grams: online && !s.needsTare && s.state === 'placed' ? s.grams : null,
-        seenSecondsAgo: s ? Math.max(0, Math.round((now - s.seenAt) / 1000)) : null,
-      };
+      crewOnly(db, user.id);
+      return scaleView(scale);
+    },
+  },
+  'crew.live': {
+    access: 'read',
+    parse: () => ({}),
+    run: ({ db, user, scale, changes }) => {
+      crewOnly(db, user.id);
+      return { scale: scaleView(scale), changed: changes?.stamp() ?? '', zero: scale ? zeroView(scale.command(), scale.now()) : null };
+    },
+  },
+  'crew.scaleZero': {
+    // Not a Sheet write: it leaves a note for the scale in the script cache (no lock needed).
+    access: 'read',
+    parse: () => ({}),
+    run: ({ db, user, scale }) => {
+      crewOnly(db, user.id);
+      if (!scale || !isOnline(scale.state(), scale.now())) throw new ActionError('conflict', 'The scale is off.');
+      const id = `Z-${Math.random().toString(36).slice(2, 12)}`;
+      scale.putCommand({ id, at: scale.now(), doneAt: null });
+      return { id };
     },
   },
   'copy.get': {
@@ -291,6 +310,23 @@ function unwrap<T>(out: { ok: true; data: T } | { ok: false; code: ErrorCode; me
   return out.data;
 }
 
+function crewOnly(db: WriteDb, userId: string): void {
+  if (roleOf(db.crew(), userId) === 'member') throw new ActionError('forbidden', 'Crew only.');
+}
+
+/** What crew see of the scale: the weight only when it's on, zeroed right, and something is on the plate. */
+function scaleView(scale: ScaleStore | null): ScaleView {
+  const s = scale?.state() ?? null;
+  const now = scale?.now() ?? Date.now();
+  const online = isOnline(s, now);
+  return {
+    online,
+    state: !online ? 'off' : s.needsTare ? 'tare' : s.state,
+    grams: online && !s.needsTare && s.state === 'placed' ? s.grams : null,
+    seenSecondsAgo: s ? Math.max(0, Math.round((now - s.seenAt) / 1000)) : null,
+  };
+}
+
 export function isActionName(s: unknown): s is ActionName {
   return typeof s === 'string' && Object.prototype.hasOwnProperty.call(ACTIONS, s);
 }
@@ -307,6 +343,7 @@ export interface DispatchDeps {
   db: WriteDb;
   /** The connected scale's readings, if one is set up. */
   scale?: ScaleStore | null;
+  changes?: ChangeLog | null;
   now?: () => Date;
   /** The signed-in user, or null when initData is missing, forged or too old. */
   authenticate(initData: unknown, maxAgeSec: number): TelegramUser | null;
@@ -324,7 +361,9 @@ export function dispatch(body: unknown, deps: DispatchDeps): ApiResponse<unknown
   const requestId = typeof body.requestId === 'string' ? body.requestId : '';
   if (ACTIONS[body.action].access === 'write' && !isRequestId(requestId)) return fail('invalid', 'Bad request.');
   const now = deps.now?.() ?? new Date();
-  return runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId, now, scale: deps.scale ?? null });
+  const res = runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId, now, scale: deps.scale ?? null, changes: deps.changes ?? null });
+  if (res.ok && ACTIONS[body.action].access === 'write') deps.changes?.bump();
+  return res;
 }
 
 function runAction<K extends ActionName>(name: K, rawPayload: unknown, ctx: ActionContext): ApiResponse<unknown> {

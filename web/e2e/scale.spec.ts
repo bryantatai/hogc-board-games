@@ -82,6 +82,27 @@ test('scale off: says crew will check, and the return goes to crew', async ({ pa
   await expect(page.getByRole('heading', { name: 'Crew will check' })).toBeVisible();
 });
 
+test('crew dashboard: the scale card, and Zero the scale takes two taps', async ({ page }, info) => {
+  await page.goto('?mock=1&as=crew&scale=on');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  const card = page.getByRole('region', { name: 'Scale' });
+  await expect(card).toContainText('0 g');
+  await expect(card).toContainText('Empty');
+  await shot(page, 'scale-card', info);
+  await card.getByRole('button', { name: 'Zero the scale' }).click();
+  await card.getByRole('button', { name: 'Plate empty? Tap again' }).click();
+  await expect(card.getByRole('button', { name: 'Zeroing…' })).toBeDisabled();
+  await expect(card.getByRole('status')).toHaveText('Zeroed ✓', { timeout: 10_000 });
+});
+
+test('crew dashboard without a scale shows no scale card', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.waitForTimeout(800);
+  await expect(page.getByRole('region', { name: 'Scale' })).toHaveCount(0);
+});
+
 test('without the scale setting, returns still use the number pad', async ({ page }) => {
   await page.goto('?mock=1#tgWebAppStartParam=c_AVL-B');
   await expect(page.getByRole('button', { name: "I've weighed the game" })).toBeVisible();

@@ -10,6 +10,7 @@ import { Message } from '../components/Shell.tsx';
 import { MomentReview } from './MomentScreens.tsx';
 import { AddGameForm } from './AddGame.tsx';
 import { GameDetail, availability, gameNeeds } from './DashGame.tsx';
+import { ScaleCard, useLive } from './LiveScale.tsx';
 import { T } from '../copy.ts';
 
 type Tab = 'today' | 'games' | 'members';
@@ -270,6 +271,8 @@ export function DashboardScreen({
   }, [api]);
   const reload = () => void load();
   useEffect(reload, [load]);
+  // Reloads by itself when something changes (see LiveScale.tsx), and keeps the scale card current.
+  const [live, kickLive] = useLive(api, reload, data !== null);
 
   if (state === 'forbidden')
     return (
@@ -340,6 +343,7 @@ export function DashboardScreen({
 
       {tab === 'today' && (
         <>
+          {live && <ScaleCard api={api} live={live} onAsked={kickLive} />}
           <div class="tiles">
             <Tile value={counts.out} label={T.outNow} onOpen={() => go('d-out')} />
             <Tile value={counts.overdue} label={T.overdue} tone="crit" icon="⚠️" onOpen={() => go('d-out', true)} />

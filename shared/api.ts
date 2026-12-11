@@ -121,6 +121,16 @@ export interface WeighResult {
   scale: 'ok' | 'offline';
 }
 
+/**
+ * Crew only, asked every few seconds while the dashboard is open: the scale, and a stamp that changes whenever
+ * anything is borrowed, returned or edited (the dashboard reloads when it changes).
+ */
+export interface LiveView {
+  scale: ScaleView;
+  changed: string;
+  zero: { id: string; state: 'waiting' | 'done' | 'failed' } | null;
+}
+
 /** Crew only: what is on the connected scale now. */
 export interface ScaleView {
   online: boolean;
@@ -165,6 +175,8 @@ export interface ActionMap {
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   'loan.weigh': { payload: { code: string }; data: WeighResult };
   'crew.scale': { payload: Record<string, never>; data: ScaleView };
+  'crew.live': { payload: Record<string, never>; data: LiveView };
+  'crew.scaleZero': { payload: Record<string, never>; data: { id: string } };
   browse: { payload: Record<string, never>; data: Browse };
   boot: { payload: { code?: string }; data: BootData };
   'game.photo': { payload: { gameId: string }; data: { base64: string } };

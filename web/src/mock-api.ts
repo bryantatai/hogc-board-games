@@ -99,6 +99,8 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
   const db = { ...memoryDb(tables), readPhoto: drawnScalePhoto };
   let raced = false;
   const scale = memoryScaleStore();
+  let changed = 1;
+  const changes = { stamp: () => String(changed), bump: () => void changed++ };
   let placement = 0;
   return async (body) => {
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
@@ -114,6 +116,14 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
           : { scaleId: 'mock', state: 'placed', grams: expected + (opts.scale === 'heavy' ? 20 : 0.4), placement: `m-${++placement}`, seenAt: now, placedAt: now },
       );
     }
+    // The pretend scale checks in whenever crew look at it, and does a zero two seconds after crew ask.
+    if (opts.scale && opts.scale !== 'off' && req.action?.startsWith('crew.')) {
+      const now = scale.now();
+      const s = scale.state();
+      scale.putState(s ? { ...s, seenAt: now } : { scaleId: 'mock', state: 'empty', grams: 0, placement: '', seenAt: now, placedAt: 0 });
+      const cmd = scale.command();
+      if (cmd && cmd.doneAt === null && now - cmd.at >= 2000) scale.putCommand({ ...cmd, doneAt: now });
+    }
     if (opts.raceCode && !raced && (req.action === 'loan.borrow' || req.action === 'loan.borrowMany') && asked.includes(opts.raceCode.toUpperCase())) {
       raced = true;
       const at = sgtIso();
@@ -125,6 +135,7 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
     const res = dispatch(req, {
       db,
       scale,
+      changes,
       authenticate: (initData) => (typeof initData === 'string' ? unsafeUser(initData) : null),
     });
     return JSON.parse(JSON.stringify(res)) as unknown;

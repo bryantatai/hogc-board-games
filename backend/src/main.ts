@@ -9,7 +9,7 @@ import { readConfig } from './config.ts';
 import { CACHED_TABS, dropCached, sheetDb, warmStartupCache } from './db.ts';
 import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
-import { cacheScaleStore, handleScaleReport } from './scale-store.ts';
+import { cacheChangeLog, cacheScaleStore, handleScaleReport } from './scale-store.ts';
 import { isOnline } from '../../shared/scale.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
 export { tidySheet } from './tidy.ts';
@@ -59,7 +59,8 @@ function scaleHealth(scaleKey: string): { key: 'set' | 'missing'; online: boolea
 }
 
 /** Reads that put the first screens up. They may use cached Members, Crew and live loans (see db.ts). */
-const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session', 'loan.weigh'];
+// crew.live runs every few seconds while a crew dashboard is open: it must only need the cached Crew tab.
+const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session', 'loan.weigh', 'crew.live', 'crew.scale', 'crew.scaleZero'];
 
 /** A member's own writes. Inside the lock they may take Games, Settings and Crew from the cache (see db.ts). */
 const MEMBER_WRITES: readonly string[] = ['loan.borrow', 'loan.borrowMany', 'loan.return', 'member.writeAccess', 'moment.post'];
@@ -72,6 +73,7 @@ export function onEdit(e?: GasEditEvent): void {
   try {
     const name = e?.range?.getSheet().getName() ?? '';
     if (Object.prototype.hasOwnProperty.call(TABS, name)) dropCached([name as TabName]);
+    cacheChangeLog().bump();
   } catch {
     // The cached copies expire by themselves.
   }
@@ -85,6 +87,7 @@ export function onEdit(e?: GasEditEvent): void {
 export function onSheetChange(e?: GasChangeEvent): void {
   if (e?.changeType === 'EDIT') return;
   dropCached(CACHED_TABS);
+  cacheChangeLog().bump();
 }
 
 /**
@@ -128,6 +131,7 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
     const result = dispatch(body, {
       db: sheetDb(book, { savePhoto, readPhoto }, { startup: STARTUP_ACTIONS.includes(action), memberWrite: MEMBER_WRITES.includes(action) }),
       scale: cacheScaleStore(),
+      changes: cacheChangeLog(),
       authenticate: (initData, maxAgeSec) => authenticate(initData, maxAgeSec, cfg.botToken),
     });
     // Timing for the Executions log: how long the script itself took, and whether it had to open the Sheet.

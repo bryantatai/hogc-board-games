@@ -16,7 +16,8 @@ export interface PhotoStore {
  * reads that only put a screen up skip the Sheet when they can:
  *  - Games, Copies and Settings are cached for every read outside a write.
  *  - Members, Crew and the live loans (open, or waiting for a crew check) are cached only for the start-up reads
- *    (`startup: true`: boot, browse, copy.get, session). Crew actions and the dashboard always read the Sheet, so
+ *    (`startup: true`: boot, browse, copy.get, session, and the crew dashboard's every-few-seconds crew.live and its
+ *    scale reads, which show no member data). Other crew actions and the dashboard always read the Sheet, so
  *    removing someone's crew access stops their crew actions at once.
  * A write through the app drops the cached tab at once; so does a hand edit of a cell (the onEdit trigger) and a
  * row added or deleted by hand (the onSheetChange trigger). Only changes no person typed (another script, an

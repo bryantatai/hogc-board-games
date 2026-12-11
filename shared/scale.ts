@@ -40,8 +40,27 @@ export interface WeighCapture {
   at: number;
 }
 
-/** The scale counts as on if it reported within this time (it sends a heartbeat every minute). */
+/**
+ * Crew tapped "Zero the scale" in the dashboard. The scale picks it up on its next check-in (every few seconds),
+ * zeroes, and says so in its next report (zeroed: id).
+ */
+export interface ScaleCommand {
+  id: string;
+  at: number;
+  doneAt: number | null;
+}
+/** Crew see how a zero went: waiting for the scale, done, or failed (the scale didn't answer in time). */
+export interface ZeroView {
+  id: string;
+  state: 'waiting' | 'done' | 'failed';
+}
+
+/** The scale counts as on if it reported within this time (it checks in every few seconds). */
 export const ONLINE_MS = 150_000;
+/** A zero the scale hasn't done by then is dropped (crew zero it on the scale's own page instead). */
+export const ZERO_WAIT_MS = 60_000;
+/** Crew see how their last zero went for this long. */
+const ZERO_SHOWN_MS = 5 * 60_000;
 /** How long the backend waits for a box to settle on the plate after Weigh now. */
 export const WEIGH_WAIT_MS = 8_000;
 /** A Weigh now stays usable for the photo step this long. */
@@ -109,12 +128,41 @@ export function scaleToleranceFor(db: SettingsDb, copyToleranceG: number | null)
   return raw !== '' && Number.isFinite(n) && n >= 0 ? n : DEFAULT_SCALE_TOLERANCE_G;
 }
 
+/** The id of a zero the scale should do now, if any. */
+export function pendingZero(c: ScaleCommand | null, now: number): string | null {
+  return c && c.doneAt === null && now - c.at <= ZERO_WAIT_MS ? c.id : null;
+}
+
+export function zeroView(c: ScaleCommand | null, now: number): ZeroView | null {
+  if (!c || now - c.at > ZERO_SHOWN_MS) return null;
+  return { id: c.id, state: c.doneAt !== null ? 'done' : now - c.at <= ZERO_WAIT_MS ? 'waiting' : 'failed' };
+}
+
+export const isZeroId = (v: unknown): v is string => typeof v === 'string' && /^Z-[\w-]{1,24}$/.test(v);
+
+/**
+ * A report from the scale (already key-checked): keep the state, mark a zero done if the scale says it did it,
+ * and answer with a zero to do now, if crew asked for one.
+ */
+export function takeReport(store: ScaleStore, body: Record<string, unknown>): { ok: true; zero: string | null } | null {
+  const report = parseScaleReport(body);
+  if (!report) return null;
+  const now = store.now();
+  store.putState(applyReport(store.state(), report, now));
+  const cmd = store.command();
+  if (cmd && cmd.doneAt === null && isZeroId(body.zeroed) && body.zeroed === cmd.id) store.putCommand({ ...cmd, doneAt: now });
+  return { ok: true, zero: pendingZero(store.command(), now) };
+}
+
 /** Where the backend keeps scale data (the script cache on Apps Script, memory in tests and the mock). */
 export interface ScaleStore {
   state(): ScaleState | null;
   putState(s: ScaleState): void;
   capture(weighId: string): WeighCapture | null;
   putCapture(c: WeighCapture): void;
+  /** Crew's last "Zero the scale". */
+  command(): ScaleCommand | null;
+  putCommand(c: ScaleCommand): void;
   /** Wait a moment (Apps Script: Utilities.sleep). */
   pause(ms: number): void;
   now(): number;
@@ -122,6 +170,7 @@ export interface ScaleStore {
 
 export function memoryScaleStore(start?: ScaleState | null, clock: () => number = () => Date.now()): ScaleStore & { captures: Map<string, WeighCapture> } {
   let state: ScaleState | null = start ?? null;
+  let command: ScaleCommand | null = null;
   const captures = new Map<string, WeighCapture>();
   let skew = 0;
   return {
@@ -130,6 +179,8 @@ export function memoryScaleStore(start?: ScaleState | null, clock: () => number 
     putState: (s) => void (state = s),
     capture: (id) => captures.get(id) ?? null,
     putCapture: (c) => void captures.set(c.weighId, c),
+    command: () => command,
+    putCommand: (c) => void (command = c),
     pause: (ms) => void (skew += ms),
     now: () => clock() + skew,
   };

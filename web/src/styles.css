@@ -1290,6 +1290,58 @@ label.btn2 {
   color: var(--text);
   box-shadow: var(--sh);
 }
+/* The scale at the Helpdesk, on the crew dashboard (LiveScale.tsx). */
+.scard {
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--sh);
+  border-left: 5px solid var(--green);
+}
+.scard.bad {
+  border-left-color: var(--red);
+}
+.scard-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.scard-t {
+  font-weight: 800;
+}
+.scard-st.ok {
+  background: var(--status-in-bg);
+  color: var(--status-in-text);
+}
+.scard-st.bad {
+  background: rgba(226, 65, 46, 0.12);
+  color: var(--red-ink);
+}
+.scard-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+.scard-w {
+  font-family: var(--display);
+  font-size: 40px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scard-row .btn2 {
+  min-height: 44px;
+}
+.scard-msg {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
