@@ -10,6 +10,7 @@ import { unsafeUser } from '../../shared/initdata.ts';
 import type { AttemptRow, LoanRow, MemberRow } from '../../shared/rows.ts';
 import { sgtIso } from '../../shared/time.ts';
 import { memoryDb, type Tables } from '../../shared/views.ts';
+import { memoryScaleStore } from '../../shared/scale.ts';
 import type { Transport } from './api.ts';
 import { MOCK_USER } from './tg-mock.ts';
 
@@ -22,6 +23,11 @@ export interface MockApiOptions {
   asNew?: boolean;
   /** Someone else borrows this copy just before the mock user's Borrow lands (shows "Just taken"). */
   raceCode?: string;
+  /**
+   * Returns use the connected scale (&scale=…): "on" the box weighs what it should, "heavy" 20 g too much,
+   * "empty" nothing on the plate, "off" the scale isn't reporting.
+   */
+  scale?: 'on' | 'heavy' | 'empty' | 'off';
 }
 
 /** Sample data on top of the catalogue: Ticket to Ride (TTR-A) is out with "Jun Hao" (J.H.); Avalon (AVL-B) is out
@@ -51,7 +57,7 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
       ],
       attempts: [1, 2].map((n) => ({
         attempt_id: `A-MOCK-${n}`, loan_id: 'L-MOCK-4', attempt: n, typed_g: 900 + n, photo_file_id: `mock-photo-${n}`, verdict: n === 1 ? 'retry' : 'crew',
-        at: now, request_id: '',
+        at: now, request_id: '', weighed_by: 'typed',
       })),
     };
   };
@@ -75,6 +81,7 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
       { key: 'schema_version', value: '1' },
       { key: 'consent_version', value: '1' },
       { key: 'tolerance_default_g', value: '10' },
+      ...(opts.scale ? [{ key: 'scale_returns', value: 'on' }] : []),
     ],
     attempts: extras.attempts,
     moments: [
@@ -91,10 +98,22 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
   // Crew "View photos" gets a drawn box-on-a-scale picture instead of a real Drive photo.
   const db = { ...memoryDb(tables), readPhoto: drawnScalePhoto };
   let raced = false;
+  const scale = memoryScaleStore();
+  let placement = 0;
   return async (body) => {
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
     const req = JSON.parse(body) as { action?: string; payload?: { code?: string; codes?: string[] } };
     const asked = [req.payload?.code, ...(req.payload?.codes ?? [])].filter(Boolean).map((c) => c!.toUpperCase());
+    // The pretend scale: on Weigh now, the box is on the plate (or not, or the scale is off).
+    if (req.action === 'loan.weigh' && opts.scale && opts.scale !== 'off') {
+      const expected = tables.copies.find((c) => c.code === asked[0])?.weight_g ?? 1;
+      const now = scale.now();
+      scale.putState(
+        opts.scale === 'empty'
+          ? { scaleId: 'mock', state: 'empty', grams: 0, placement: '', seenAt: now, placedAt: 0 }
+          : { scaleId: 'mock', state: 'placed', grams: expected + (opts.scale === 'heavy' ? 20 : 0.4), placement: `m-${++placement}`, seenAt: now, placedAt: now },
+      );
+    }
     if (opts.raceCode && !raced && (req.action === 'loan.borrow' || req.action === 'loan.borrowMany') && asked.includes(opts.raceCode.toUpperCase())) {
       raced = true;
       const at = sgtIso();
@@ -105,6 +124,7 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
     }
     const res = dispatch(req, {
       db,
+      scale,
       authenticate: (initData) => (typeof initData === 'string' ? unsafeUser(initData) : null),
     });
     return JSON.parse(JSON.stringify(res)) as unknown;

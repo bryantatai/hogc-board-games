@@ -28,7 +28,7 @@ function setup() {
     members: [{ tg_id: '1', first_name: 'A', username: '', cg: 'BE5', consent_version: '1', consent_at: '', write_access: '', created_at: '' }],
     crew: [{ tg_id: '9', name: 'Crew', role: 'crew', active: true }],
     settings: [],
-    attempts: [{ attempt_id: 'A1', loan_id: 'L-9', attempt: 1, typed_g: 450, photo_file_id: 'drive-1', verdict: 'retry', at: '', request_id: '' }],
+    attempts: [{ attempt_id: 'A1', loan_id: 'L-9', attempt: 1, typed_g: 450, photo_file_id: 'drive-1', verdict: 'retry', at: '', request_id: '', weighed_by: '' }],
     statusEvents: [] as StatusEventRow[],
   };
   return { t, db: memoryDb(t) };

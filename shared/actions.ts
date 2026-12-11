@@ -7,7 +7,8 @@ import { browseView } from './browse.ts';
 import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
-import { returnCopy } from './returns.ts';
+import { returnCopy, weighNow } from './returns.ts';
+import { isOnline, type ScaleStore } from './scale.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
 import { isRequestId } from './request-id.ts';
@@ -27,6 +28,8 @@ export interface ActionContext {
   user: TelegramUser;
   requestId: string;
   now: Date;
+  /** The connected scale's readings (null: no scale set up). */
+  scale: ScaleStore | null;
 }
 
 interface ActionDef<P, D> {
@@ -45,6 +48,31 @@ export const ACTIONS: ActionTable = {
     access: 'read',
     parse: () => ({}),
     run: ({ db, user }) => sessionView(db, user.id),
+  },
+  'loan.weigh': {
+    // A read: it waits a few seconds for the plate to settle and must not hold the script lock meanwhile.
+    access: 'read',
+    parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 ? { code: p.code } : null),
+    run: ({ db, scale, requestId }, { code }) => {
+      const weighId = `W-${(isRequestId(requestId) ? requestId.replace(/^r-/, '') : '') || Math.random().toString(36).slice(2, 14)}`;
+      return unwrap(weighNow(db, scale, code, weighId));
+    },
+  },
+  'crew.scale': {
+    access: 'read',
+    parse: () => ({}),
+    run: ({ db, user, scale }) => {
+      if (roleOf(db.crew(), user.id) === 'member') throw new ActionError('forbidden', 'Crew only.');
+      const s = scale?.state() ?? null;
+      const now = scale?.now() ?? Date.now();
+      const online = isOnline(s, now);
+      return {
+        online,
+        state: !online ? 'off' : s.state,
+        grams: online && s.state === 'placed' ? s.grams : null,
+        seenSecondsAgo: s ? Math.max(0, Math.round((now - s.seenAt) / 1000)) : null,
+      };
+    },
   },
   'copy.get': {
     access: 'read',
@@ -92,12 +120,13 @@ export const ACTIONS: ActionTable = {
   'loan.return': {
     access: 'write',
     parse: (p) => {
-      if (!isObject(p) || typeof p.code !== 'string' || p.code.length > 40) return null;
-      if (typeof p.typedG !== 'number' || typeof p.photo !== 'string') return null;
+      if (!isObject(p) || typeof p.code !== 'string' || p.code.length > 40 || typeof p.photo !== 'string') return null;
+      if (typeof p.weighId === 'string' && p.weighId.length <= 40) return { code: p.code, weighId: p.weighId, photo: p.photo };
+      if (typeof p.typedG !== 'number') return null;
       return { code: p.code, typedG: p.typedG, photo: p.photo };
     },
-    run: ({ db, user, requestId, now }, payload) => {
-      const out = returnCopy(db, user, requestId, payload, now);
+    run: ({ db, user, requestId, now, scale }, payload) => {
+      const out = returnCopy(db, user, requestId, payload, now, scale);
       if (!out.ok) throw new ActionError(out.code, out.message);
       return out.result;
     },
@@ -276,6 +305,8 @@ export function fail(code: ErrorCode, message: string): ApiErr {
 
 export interface DispatchDeps {
   db: WriteDb;
+  /** The connected scale's readings, if one is set up. */
+  scale?: ScaleStore | null;
   now?: () => Date;
   /** The signed-in user, or null when initData is missing, forged or too old. */
   authenticate(initData: unknown, maxAgeSec: number): TelegramUser | null;
@@ -293,7 +324,7 @@ export function dispatch(body: unknown, deps: DispatchDeps): ApiResponse<unknown
   const requestId = typeof body.requestId === 'string' ? body.requestId : '';
   if (ACTIONS[body.action].access === 'write' && !isRequestId(requestId)) return fail('invalid', 'Bad request.');
   const now = deps.now?.() ?? new Date();
-  return runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId, now });
+  return runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId, now, scale: deps.scale ?? null });
 }
 
 function runAction<K extends ActionName>(name: K, rawPayload: unknown, ctx: ActionContext): ApiResponse<unknown> {

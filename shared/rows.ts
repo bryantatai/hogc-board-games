@@ -14,7 +14,7 @@ export const TABS = {
     'loan_id', 'code', 'tg_id', 'borrowed_at', 'due_on', 'returned_at', 'returned_by', 'check_result', 'flagged_at',
     'resolved_by', 'resolved_at', 'by_crew', 'request_id',
   ],
-  ReturnAttempts: ['attempt_id', 'loan_id', 'attempt', 'typed_g', 'photo_file_id', 'verdict', 'at', 'request_id'],
+  ReturnAttempts: ['attempt_id', 'loan_id', 'attempt', 'typed_g', 'photo_file_id', 'verdict', 'at', 'request_id', 'weighed_by'],
   StatusEvents: ['at', 'code', 'from', 'to', 'reason', 'by'],
   Reminders: ['at', 'loan_id', 'kind', 'result'],
   Crew: ['tg_id', 'name', 'role', 'active'],
@@ -25,6 +25,14 @@ export const TABS = {
 
 export type TabName = keyof typeof TABS;
 export type Header<T extends TabName> = (typeof TABS)[T][number];
+
+/**
+ * Columns added after a Sheet was set up. A tab without one still works: reads see it blank and writes skip it,
+ * until the migration that adds its header has run.
+ */
+export const OPTIONAL_COLUMNS: Readonly<Partial<Record<TabName, readonly string[]>>> = {
+  ReturnAttempts: ['weighed_by'],
+};
 
 /** Columns that hold numbers. Every other column is stored as plain text (Sheets format "@"). */
 export const NUMBER_COLUMNS: Readonly<Partial<Record<TabName, readonly string[]>>> = {
@@ -112,6 +120,8 @@ export interface AttemptRow {
   verdict: string;
   at: string;
   request_id: string;
+  /** "typed" (kitchen scale, typed by the member) · "scale:<weighId>" (connected scale) · "scale-off:<weighId>" (scale was off). Blank on older rows = typed. */
+  weighed_by: string;
 }
 
 export interface StatusEventRow {
@@ -259,6 +269,7 @@ export function toAttemptRow(r: RawRow): AttemptRow {
     verdict: cellText(r.verdict).toLowerCase(),
     at: cellText(r.at),
     request_id: cellText(r.request_id),
+    weighed_by: cellText(r.weighed_by),
   };
 }
 

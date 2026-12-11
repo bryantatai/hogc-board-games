@@ -263,6 +263,7 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
       computeHmacSha256Signature: (value: number[] | string, key: number[] | string) =>
         toSigned(createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest()),
       getUuid: () => randomUUID(),
+      sleep: () => undefined,
     },
     LockService: {
       getScriptLock: () => ({

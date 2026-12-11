@@ -2,7 +2,7 @@
 // plain-text format on text columns, and the script lock for writes.
 import { ActionError } from '../../shared/actions.ts';
 import { guardText } from '../../shared/neutralise.ts';
-import { BOOLEAN_COLUMNS, NUMBER_COLUMNS, TABS, type RawRow, type TabName } from '../../shared/rows.ts';
+import { BOOLEAN_COLUMNS, NUMBER_COLUMNS, OPTIONAL_COLUMNS, TABS, type RawRow, type TabName } from '../../shared/rows.ts';
 
 /** The Sheet or the Script Properties are not set up as the runbook says. Logged; members see a short message. */
 export class SetupError extends Error {}
@@ -34,7 +34,8 @@ function headersOf(values: GasCell[][]): string[] {
 }
 
 function checkHeaders(tab: TabName, headers: string[]): void {
-  const missing = TABS[tab].filter((h) => !headers.includes(h));
+  const optional: readonly string[] = OPTIONAL_COLUMNS[tab] ?? [];
+  const missing = TABS[tab].filter((h) => !headers.includes(h) && !optional.includes(h));
   if (missing.length > 0) throw new SetupError(`The "${tab}" tab is missing column(s): ${missing.join(', ')}.`);
 }
 

@@ -9,6 +9,8 @@ import { readConfig } from './config.ts';
 import { CACHED_TABS, dropCached, sheetDb, warmStartupCache } from './db.ts';
 import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
+import { cacheScaleStore, handleScaleReport } from './scale-store.ts';
+import { isOnline } from '../../shared/scale.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
 export { tidySheet } from './tidy.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
@@ -34,7 +36,14 @@ export function doGet(e?: GasWebEvent): GasTextOutput {
     const schema = Number(settings.find((s) => s.key === 'schema_version')?.value) || null;
     // ms: where the time goes inside the script (properties, opening the Sheet, reading one tab).
     if (e?.parameter?.speed === '1') return json({ ok: true, service: SERVICE_NAME, speed: speedCheck(cfg.sheetId) });
-    return json({ ok: true, service: SERVICE_NAME, schema, bot_token: cfg.botToken ? 'set' : 'missing', ms: { props: t1 - t0, open: t2 - t1, read: t3 - t2 } });
+    return json({
+      ok: true,
+      service: SERVICE_NAME,
+      schema,
+      bot_token: cfg.botToken ? 'set' : 'missing',
+      scale: scaleHealth(cfg.scaleKey),
+      ms: { props: t1 - t0, open: t2 - t1, read: t3 - t2 },
+    });
   } catch (err) {
     console.error(`doGet failed: ${describe(err)}`);
     const message = err instanceof SetupError ? err.message : 'Something went wrong.';
@@ -42,8 +51,15 @@ export function doGet(e?: GasWebEvent): GasTextOutput {
   }
 }
 
+/** For the health check: is a scale set up and reporting? Never the weight (this page is public). */
+function scaleHealth(scaleKey: string): { key: 'set' | 'missing'; online: boolean; seenSecondsAgo: number | null } {
+  const s = cacheScaleStore().state();
+  const now = Date.now();
+  return { key: scaleKey ? 'set' : 'missing', online: isOnline(s, now), seenSecondsAgo: s ? Math.round((now - s.seenAt) / 1000) : null };
+}
+
 /** Reads that put the first screens up. They may use cached Members, Crew and live loans (see db.ts). */
-const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session'];
+const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session', 'loan.weigh'];
 
 /** A member's own writes. Inside the lock they may take Games, Settings and Crew from the cache (see db.ts). */
 const MEMBER_WRITES: readonly string[] = ['loan.borrow', 'loan.borrowMany', 'loan.return', 'member.writeAccess', 'moment.post'];
@@ -94,7 +110,6 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
   const began = Date.now();
   try {
     const cfg = readConfig();
-    if (!cfg.botToken) throw new SetupError('BOT_TOKEN is not set in Script Properties.');
     let body: unknown;
     try {
       body = JSON.parse(e?.postData?.contents ?? '');
@@ -102,6 +117,9 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
       return json(fail('invalid', 'Bad request.'));
     }
     const action = typeof body === 'object' && body !== null ? String((body as { action?: unknown }).action) : '';
+    // The connected scale: signed with its own key, not Telegram. No Sheet, no lock.
+    if (action === 'scale.report') return json(handleScaleReport(body as Record<string, unknown>, cfg.scaleKey, cacheScaleStore()));
+    if (!cfg.botToken) throw new SetupError('BOT_TOKEN is not set in Script Properties.');
     let openedSheet = false;
     const book = () => {
       openedSheet = true;
@@ -109,6 +127,7 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
     };
     const result = dispatch(body, {
       db: sheetDb(book, { savePhoto, readPhoto }, { startup: STARTUP_ACTIONS.includes(action), memberWrite: MEMBER_WRITES.includes(action) }),
+      scale: cacheScaleStore(),
       authenticate: (initData, maxAgeSec) => authenticate(initData, maxAgeSec, cfg.botToken),
     });
     // Timing for the Executions log: how long the script itself took, and whether it had to open the Sheet.

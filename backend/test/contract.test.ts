@@ -115,7 +115,7 @@ describe('Code.gs as deployed', () => {
 describe('doGet', () => {
   it('answers a health check with the schema version from Settings', () => {
     const res = JSON.parse(app.doGet({}).getContent());
-    expect(res).toEqual({ ok: true, service: 'hogc-board-games', schema: 1, bot_token: 'set', ms: { props: expect.any(Number), open: expect.any(Number), read: expect.any(Number) } });
+    expect(res).toEqual({ ok: true, service: 'hogc-board-games', schema: 1, bot_token: 'set', scale: { key: 'missing', online: false, seenSecondsAgo: null }, ms: { props: expect.any(Number), open: expect.any(Number), read: expect.any(Number) } });
   });
 
   it('says what is missing when the Sheet is not set up', () => {
@@ -127,16 +127,16 @@ describe('doGet', () => {
 
 describe('doPost: session', () => {
   it('a new member: no Members row, role member', () => {
-    expect(call('session', {}, 300000003, 'New')).toEqual({ ok: true, data: { member: false, role: 'member', writeAccess: 'unknown' } });
+    expect(call('session', {}, 300000003, 'New')).toEqual({ ok: true, data: { member: false, role: 'member', writeAccess: 'unknown', scaleReturns: false } });
   });
 
   it('a returning member', () => {
-    expect(call('session', {})).toEqual({ ok: true, data: { member: true, role: 'member', writeAccess: 'unknown' } });
+    expect(call('session', {})).toEqual({ ok: true, data: { member: true, role: 'member', writeAccess: 'unknown', scaleReturns: false } });
   });
 
   it('crew and IC come from the Crew tab', () => {
-    expect(call('session', {}, CREW)).toEqual({ ok: true, data: { member: false, role: 'crew', writeAccess: 'unknown' } });
-    expect(call('session', {}, IC)).toEqual({ ok: true, data: { member: false, role: 'ic', writeAccess: 'unknown' } });
+    expect(call('session', {}, CREW)).toEqual({ ok: true, data: { member: false, role: 'crew', writeAccess: 'unknown', scaleReturns: false } });
+    expect(call('session', {}, IC)).toEqual({ ok: true, data: { member: false, role: 'ic', writeAccess: 'unknown', scaleReturns: false } });
   });
 
   it('uses the attached Sheet when SHEET_ID is blank, and openById when it is set', () => {
@@ -389,6 +389,58 @@ describe('doPost: loan.return', () => {
   });
 });
 
+// ---- the connected scale ----
+
+describe('doPost: the connected scale', () => {
+  const SCALE_KEY = 's'.repeat(40);
+  const report = (grams: number, placement: string, key = SCALE_KEY) =>
+    post({ action: 'scale.report', key, scaleId: 'hogc-scale', state: grams > 0 ? 'placed' : 'empty', grams, placement, heartbeat: false });
+
+  it('refuses a report without the right key, and when no key is set up', () => {
+    expect(report(100, 'p-1')).toEqual({ ok: false, code: 'unauthorized' });
+    world.props.SCALE_KEY = SCALE_KEY;
+    expect(report(100, 'p-1', 'wrong'.repeat(8))).toEqual({ ok: false, code: 'unauthorized' });
+    expect(post({ action: 'scale.report', key: SCALE_KEY, scaleId: 'hogc-scale', state: 'placed', grams: 'x', placement: 'p' })).toEqual({ ok: false, code: 'invalid' });
+  });
+
+  it('report → Weigh now → return: the weight is checked at 3 g and members never see it', () => {
+    world.props.SCALE_KEY = SCALE_KEY;
+    const grams = expectedOf('JNS-A') + 2.5;
+    expect(report(grams, 'p-1')).toEqual({ ok: true });
+    const weigh = call('loan.weigh', { code: 'JNS-A' });
+    expect(weigh).toEqual({ ok: true, data: { weighId: 'W-aaaaaaaaaaaaaaaaaaaa', scale: 'ok' } });
+    expect(JSON.stringify(weigh)).not.toContain(String(Math.floor(grams)));
+    const res = write('loan.return', { code: 'JNS-A', weighId: 'W-aaaaaaaaaaaaaaaaaaaa', photo: PHOTO });
+    expect(res).toMatchObject({ ok: true, data: { verdict: 'ok' } });
+    expect(rowsOf('ReturnAttempts')[0]).toMatchObject({ typed_g: grams, weighed_by: 'scale:W-aaaaaaaaaaaaaaaaaaaa', verdict: 'ok' });
+  });
+
+  it('4 g off is a retry with the scale', () => {
+    world.props.SCALE_KEY = SCALE_KEY;
+    report(expectedOf('JNS-A') + 4, 'p-1');
+    call('loan.weigh', { code: 'JNS-A' });
+    expect(write('loan.return', { code: 'JNS-A', weighId: 'W-aaaaaaaaaaaaaaaaaaaa', photo: PHOTO })).toMatchObject({ ok: true, data: { verdict: 'retry' } });
+  });
+
+  it('no scale reporting: Weigh now says offline and the return goes to a crew check', () => {
+    expect(call('loan.weigh', { code: 'JNS-A' })).toEqual({ ok: true, data: { weighId: 'W-aaaaaaaaaaaaaaaaaaaa', scale: 'offline' } });
+    expect(write('loan.return', { code: 'JNS-A', weighId: 'W-aaaaaaaaaaaaaaaaaaaa', photo: PHOTO })).toMatchObject({ ok: true, data: { verdict: 'crew' } });
+  });
+
+  it('crew.scale is crew only', () => {
+    world.props.SCALE_KEY = SCALE_KEY;
+    report(123.4, 'p-1');
+    expect(call('crew.scale', {}, CREW)).toMatchObject({ ok: true, data: { online: true, state: 'placed', grams: 123.4 } });
+    expect(call('crew.scale', {})).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+
+  it('a Sheet without the weighed_by column yet still takes returns (before the migration runs)', () => {
+    const sheet = world.book.getSheetByName('ReturnAttempts')!;
+    sheet.values = sheet.values.map((r) => r.slice(0, -1));
+    expect(write('loan.return', { code: 'JNS-A', typedG: expectedOf('JNS-A'), photo: PHOTO })).toMatchObject({ ok: true });
+  });
+});
+
 describe('doPost: crew.resolve and crew.photo', () => {
   function flagJnsA(): string {
     const off = expectedOf('JNS-A') + 60;
@@ -619,7 +671,7 @@ describe('speed: boot and the shared cache', () => {
   it('boot answers session, browse and the sticker copy in one call', () => {
     const r = call('boot', { code: 'cdn-b' }) as { ok: true; data: { session: unknown; browse: { games: unknown[] }; copy: { code: string } } };
     expect(r.ok).toBe(true);
-    expect(r.data.session).toEqual({ member: true, role: 'member', writeAccess: 'unknown' });
+    expect(r.data.session).toEqual({ member: true, role: 'member', writeAccess: 'unknown', scaleReturns: false });
     expect(r.data.browse.games.length).toBeGreaterThan(50);
     expect(r.data.copy).toMatchObject({ code: 'CDN-B', status: 'free' });
     expect(call('boot', { code: 'ZZZ-9' })).toMatchObject({ ok: true, data: { copy: null } });
@@ -937,7 +989,7 @@ describe('one-off migrations', () => {
     expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
-    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01');
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01,scale-2026-12-11');
     expect(row('UGD')[h.indexOf('howto_url')]).toBe('https://www.youtube.com/watch?v=MqKAoTS4gy8');
     expect(row('UGD')[h.indexOf('howto_ok')]).toBe(true);
     expect(row('UNF')[h.indexOf('hook_url')]).toBe('https://www.youtube.com/shorts/mqGPynMqm2o');

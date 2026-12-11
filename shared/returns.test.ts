@@ -83,7 +83,7 @@ describe('returnCopy', () => {
     expect(t.attempts).toEqual([
       {
         attempt_id: 'A-aaaaaaaaaaaaaaaaaaaa', loan_id: 'L-1', attempt: 1, typed_g: 506, photo_file_id: 'memory-photo-1',
-        verdict: 'ok', at: '2026-11-30T21:05:00+08:00', request_id: RID,
+        verdict: 'ok', at: '2026-11-30T21:05:00+08:00', request_id: RID, weighed_by: 'typed',
       },
     ]);
     expect(copyView(db, '100', 'CDN-B')?.status).toBe('free');

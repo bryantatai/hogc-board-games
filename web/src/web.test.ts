@@ -134,7 +134,7 @@ describe('speed: what shows before the server answers', () => {
   it('remembers who this was (per person), and ignores anything malformed', () => {
     const box = new Map<string, string>();
     const store = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
-    writeCachedSession('100', { member: true, role: 'crew', writeAccess: 'allowed' }, store);
+    writeCachedSession('100', { member: true, role: 'crew', writeAccess: 'allowed', scaleReturns: false }, store);
     expect(readCachedSession('100', store)).toMatchObject({ member: true, role: 'crew' });
     expect(readCachedSession('200', store)).toBeNull();
     box.set('hogc.session.v1', '{"u":"100","d":{"member":"yes","role":"boss"}}');

@@ -24,6 +24,8 @@ export interface SessionData {
   member: boolean;
   role: Role;
   writeAccess: WriteAccess;
+  /** Returns use the connected scale ("Weigh now") instead of a typed weight (Settings scale_returns). */
+  scaleReturns: boolean;
 }
 
 /**
@@ -102,12 +104,30 @@ export interface BorrowResult {
 /** ok: closed · retry: weight looked off, one more try · crew: off twice (or no expected weight), crew will check. */
 export type ReturnVerdict = 'ok' | 'retry' | 'crew';
 
+/** One of typedG (kitchen scale) or weighId (connected scale) is given. */
 export interface ReturnPayload {
   code: string;
   /** What the member typed from the scale display, in grams. */
-  typedG: number;
+  typedG?: number;
+  /** The id "Weigh now" gave back: the backend looks up the weight it took. */
+  weighId?: string;
   /** The scale photo: base64 JPEG, without the "data:" prefix. */
   photo: string;
+}
+
+/** "Weigh now" for a return. Never contains the weight. offline: the scale wasn't on, so crew will check the photo. */
+export interface WeighResult {
+  weighId: string;
+  scale: 'ok' | 'offline';
+}
+
+/** Crew only: what is on the connected scale now. */
+export interface ScaleView {
+  online: boolean;
+  state: 'placed' | 'empty' | 'off';
+  grams: number | null;
+  /** Seconds since the scale last reported (null: never). */
+  seenSecondsAgo: number | null;
 }
 
 /** Never contains the expected weight, the difference or the tolerance. */
@@ -142,6 +162,8 @@ export interface ActionMap {
   'loan.borrow': { payload: BorrowPayload; data: BorrowResult };
   'loan.borrowMany': { payload: BorrowManyPayload; data: BorrowManyResult };
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
+  'loan.weigh': { payload: { code: string }; data: WeighResult };
+  'crew.scale': { payload: Record<string, never>; data: ScaleView };
   browse: { payload: Record<string, never>; data: Browse };
   boot: { payload: { code?: string }; data: BootData };
   'game.photo': { payload: { gameId: string }; data: { base64: string } };

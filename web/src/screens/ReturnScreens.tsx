@@ -1,4 +1,6 @@
 // Step ③: return. Three picture steps → number pad in grams → the camera → verdict.
+// With the connected scale (session.scaleReturns): three picture steps → "Weigh now" (the backend takes the weight;
+// no number is ever shown) → the camera → verdict.
 // The weight is typed before the photo (PO, 10 Dec 2026): the photo then proves the number just typed.
 // "Take photo" opens a camera inside the app (getUserMedia): Telegram on Android sends <input capture> to the photo
 // picker, so the file input alone never reaches the camera there.
@@ -255,8 +257,28 @@ const Pics = {
   ),
 };
 
-/** The three picture steps. The only button says the weighing is done; the number pad comes next. */
-export function ReturnIntro({ copy, forThem, onWeighed }: { copy: CopyView; forThem: boolean; onWeighed: () => void }) {
+/**
+ * The three picture steps. Kitchen scale: the only button says the weighing is done; the number pad comes next.
+ * Connected scale: the button is Weigh now; the camera comes next.
+ */
+export function ReturnIntro({
+  copy,
+  forThem,
+  onWeighed,
+  scale = false,
+  weighing = false,
+  note = '',
+}: {
+  copy: CopyView;
+  forThem: boolean;
+  onWeighed: () => void;
+  /** Weigh with the connected scale. */
+  scale?: boolean;
+  /** Weigh now was tapped and the backend is taking the weight. */
+  weighing?: boolean;
+  /** Why the last Weigh now didn't work (e.g. the plate was empty). */
+  note?: string;
+}) {
   return (
     <div class="pad" data-screen="return">
       <h1 class="h-anton">{forThem ? T.returnForThem : T.returnTitle}</h1>
@@ -275,34 +297,53 @@ export function ReturnIntro({ copy, forThem, onWeighed }: { copy: CopyView; forT
         <li class="step now" aria-current="step">
           <span class="n">1</span>
           <Pics.box />
-          <b>{T.step1}</b>
+          <b>{scale ? T.scaleStep1 : T.step1}</b>
         </li>
         <li class="step">
           <span class="n">2</span>
           <Pics.type />
-          <b>{T.step2}</b>
+          <b>{scale ? T.scaleStep2 : T.step2}</b>
         </li>
         <li class="step">
           <span class="n">3</span>
           <Pics.snap />
-          <b>{T.step3}</b>
+          <b>{scale ? T.scaleStep3 : T.step3}</b>
         </li>
       </ol>
+      {note && (
+        <p class="form-err" role="alert">
+          {note}
+        </p>
+      )}
       <div class="photo-btns">
-        <button type="button" class="btn" onClick={onWeighed}>
-          {T.weighedIt}
-        </button>
+        {scale ? (
+          <button type="button" class={`btn${weighing ? ' busy' : ''}`} aria-busy={weighing} disabled={weighing} onClick={onWeighed}>
+            {weighing ? T.weighing : T.weighNow}
+          </button>
+        ) : (
+          <button type="button" class="btn" onClick={onWeighed}>
+            {T.weighedIt}
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-/** After the weight is typed: the camera (it opens by itself; this screen shows if it is closed or refused). */
-export function PhotoTake({ typed, onPicked }: { typed: string; onPicked: (p: Shrunk) => void }) {
+/**
+ * After the weight is typed (or Weigh now): the camera (it opens by itself; this screen shows if it is closed or
+ * refused). `typed` is null with the connected scale: there is no number to show.
+ */
+export function PhotoTake({ typed, scaleOff = false, onPicked }: { typed: string | null; scaleOff?: boolean; onPicked: (p: Shrunk) => void }) {
   return (
     <div class="pad" data-screen="snap">
       <h1 class="h-anton">{T.snapTitle}</h1>
-      <p class="hint left">{T.snapHint(typed)}</p>
+      <p class="hint left">{typed === null ? T.snapHintScale : T.snapHint(typed)}</p>
+      {scaleOff && (
+        <p class="hint left" role="status">
+          {T.scaleOff}
+        </p>
+      )}
       <div class="photo-btns">
         <CameraButton label={T.takePhoto} className="btn" cameraOnly autoOpen onPicked={onPicked} />
       </div>
@@ -311,11 +352,22 @@ export function PhotoTake({ typed, onPicked }: { typed: string; onPicked: (p: Sh
 }
 
 /** The photo just taken: retake it, or use it (MainButton), which sends the return. */
-export function PhotoCheck({ photo, typed, checking, onRetake }: { photo: Shrunk; typed: string; checking: boolean; onRetake: (p: Shrunk) => void }) {
+export function PhotoCheck({
+  photo,
+  typed,
+  checking,
+  onRetake,
+}: {
+  photo: Shrunk;
+  /** null with the connected scale. */
+  typed: string | null;
+  checking: boolean;
+  onRetake: (p: Shrunk) => void;
+}) {
   return (
     <div class="pad" data-screen="photo">
-      <h1 class="h-anton">{T.checkPhoto}</h1>
-      <p class="hint left">{T.checkPhotoHint(typed)}</p>
+      <h1 class="h-anton">{typed === null ? T.checkPhotoScale : T.checkPhoto}</h1>
+      <p class="hint left">{typed === null ? T.checkPhotoHintScale : T.checkPhotoHint(typed)}</p>
       <img class="shot" src={photo.dataUrl} alt={T.yourPhoto} />
       {checking ? (
         <div class="wdisp checking" role="status">

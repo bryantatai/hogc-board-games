@@ -89,6 +89,7 @@ declare const Utilities: {
   /** HMAC-SHA256 of value with key. Bytes are Java bytes (-128…127). */
   computeHmacSha256Signature(value: number[], key: number[]): number[];
   getUuid(): string;
+  sleep(milliseconds: number): void;
 };
 
 interface GasLock {

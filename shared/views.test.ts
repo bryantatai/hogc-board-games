@@ -45,9 +45,9 @@ describe('roles and sessions', () => {
   });
 
   it('says whether a Members row exists', () => {
-    expect(sessionView(db, '100')).toEqual({ member: true, role: 'member', writeAccess: 'unknown' });
-    expect(sessionView(db, '555')).toEqual({ member: false, role: 'member', writeAccess: 'unknown' });
-    expect(sessionView(db, '901')).toEqual({ member: false, role: 'ic', writeAccess: 'unknown' });
+    expect(sessionView(db, '100')).toEqual({ member: true, role: 'member', writeAccess: 'unknown', scaleReturns: false });
+    expect(sessionView(db, '555')).toEqual({ member: false, role: 'member', writeAccess: 'unknown', scaleReturns: false });
+    expect(sessionView(db, '901')).toEqual({ member: false, role: 'ic', writeAccess: 'unknown', scaleReturns: false });
   });
 
   it('shortens names to initials', () => {

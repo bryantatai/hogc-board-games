@@ -2,6 +2,7 @@
 // loan, and the expected weight on a flagged return so they can check it (SPEC §4: weights are crew-only).
 import { pendingMoments, type PendingMoment } from './moments.ts';
 import { toleranceFor } from './returns.ts';
+import { scaleToleranceFor } from './scale.ts';
 import type { LoanRow } from './rows.ts';
 import { sgtDate } from './time.ts';
 import { isAwaitingCrew, isOpenLoan, type ReadDb } from './views.ts';
@@ -23,6 +24,8 @@ export interface DashTry {
   attempt: number;
   photoFileId: string;
   typedG: number | null;
+  /** How the weight was taken: typed from a kitchen scale, the connected scale, or the scale was off. */
+  source: 'typed' | 'scale' | 'scale-off';
   verdict: string;
   at: string;
 }
@@ -153,11 +156,12 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
         returnedBy: l.returned_by && l.returned_by !== l.tg_id ? nameOf(l.returned_by) : '',
         flaggedAt: l.flagged_at,
         expectedG: copy?.weight_g ?? null,
-        toleranceG: copy ? toleranceFor(db, copy) : 0,
+        // The tolerance this loan was judged with: the scale's when its last try was on the connected scale.
+        toleranceG: !copy ? 0 : attempts.some((a) => a.loan_id === l.loan_id && a.weighed_by.startsWith('scale')) ? scaleToleranceFor(db, copy.tolerance_g) : toleranceFor(db, copy),
         tries: attempts
           .filter((a) => a.loan_id === l.loan_id)
           .sort((a, b) => a.attempt - b.attempt)
-          .map((a) => ({ attempt: a.attempt, photoFileId: a.photo_file_id, typedG: a.typed_g, verdict: a.verdict, at: a.at })),
+          .map((a) => ({ attempt: a.attempt, photoFileId: a.photo_file_id, typedG: a.typed_g, source: sourceOf(a.weighed_by), verdict: a.verdict, at: a.at })),
       };
     })
     .sort((a, b) => a.flaggedAt.localeCompare(b.flaggedAt));
@@ -230,4 +234,10 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
     members: memberRows,
     moments: pendingMoments(db),
   };
+}
+
+function sourceOf(weighedBy: string): 'typed' | 'scale' | 'scale-off' {
+  if (weighedBy.startsWith('scale-off:')) return 'scale-off';
+  if (weighedBy.startsWith('scale:')) return 'scale';
+  return 'typed';
 }

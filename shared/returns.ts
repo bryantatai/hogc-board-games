@@ -1,11 +1,13 @@
-// Returning (SPEC US-RET-01…04). Runs inside the script lock. The member sends the scale photo and the grams they
-// read off the scale; the server compares with the copy's expected weight. Members never get the expected weight,
+// Returning (SPEC US-RET-01…04). Runs inside the script lock. The member sends the scale photo and either the grams
+// they read off a kitchen scale, or the id of a "Weigh now" on the connected scale (shared/scale.ts); the server
+// compares with the copy's expected weight. Members never get the expected weight,
 // the difference or the tolerance back: only ok / retry / crew.
-import type { ReturnPayload, ReturnResult, ReturnVerdict } from './api.ts';
+import type { ReturnPayload, ReturnResult, ReturnVerdict, WeighResult } from './api.ts';
 import { normaliseCode } from './codes.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { AttemptRow, CopyRow, LoanRow } from './rows.ts';
 import { queued } from './messages.ts';
+import { CAPTURE_MS, WEIGH_WAIT_MS, plateNow, scaleToleranceFor, type ScaleStore } from './scale.ts';
 import { sgtIso } from './time.ts';
 import { isOpenLoan, setting, type ReadDb, type WriteDb } from './views.ts';
 
@@ -20,6 +22,8 @@ export const RMSG = {
   notOut: 'This copy is already back.',
   badWeight: 'Type the number on the scale, in grams.',
   badPhoto: 'Please take the photo again.',
+  emptyScale: 'Put the game on the scale, then tap Weigh now.',
+  weighAgain: 'Please tap Weigh now again.',
 } as const;
 
 export type ReturnOutcome =
@@ -62,7 +66,54 @@ function resultFor(db: ReadDb, copy: CopyRow, verdict: ReturnVerdict, attempt: n
   };
 }
 
-export function returnCopy(db: WriteDb, user: TelegramUser, requestId: string, payload: ReturnPayload, now: Date): ReturnOutcome {
+export type WeighOutcome = { ok: true; data: WeighResult } | { ok: false; code: 'not_found' | 'conflict' | 'invalid'; message: string };
+
+/**
+ * "Weigh now": takes the steady weight on the connected scale for this return and keeps it under a new id. If the
+ * plate is still empty, waits a few seconds for the box to settle. The scale being off is not an error: the return
+ * then goes to a crew check with the photo. The weight is never sent back.
+ */
+export function weighNow(db: ReadDb, scale: ScaleStore | null, rawCode: string, weighId: string): WeighOutcome {
+  const code = normaliseCode(rawCode);
+  const copy = code ? db.copies().find((c) => c.code === code) : undefined;
+  if (!copy) return { ok: false, code: 'not_found', message: RMSG.unknown };
+  const loan = db.liveLoans().find((l) => isOpenLoan(l) && l.code === copy.code);
+  if (!loan) return { ok: false, code: 'conflict', message: RMSG.notOut };
+  if (!scale) return { ok: true, data: { weighId: '', scale: 'offline' } };
+  const start = scale.now();
+  let plate = plateNow(scale.state(), start);
+  while (plate.kind === 'empty' && scale.now() - start < WEIGH_WAIT_MS) {
+    scale.pause(1000);
+    plate = plateNow(scale.state(), scale.now());
+  }
+  if (plate.kind === 'empty') return { ok: false, code: 'invalid', message: RMSG.emptyScale };
+  scale.putCapture({
+    weighId,
+    code: copy.code,
+    loanId: loan.loan_id,
+    grams: plate.kind === 'placed' ? plate.grams : null,
+    placement: plate.kind === 'placed' ? plate.placement : '',
+    at: scale.now(),
+  });
+  return { ok: true, data: { weighId, scale: plate.kind === 'placed' ? 'ok' : 'offline' } };
+}
+
+/** The weight a return is judged on: typed by the member, or taken by Weigh now. */
+type Weighed = { grams: number | null; tolerance: number; by: string };
+
+function weighedFor(db: ReadDb, scale: ScaleStore | null, payload: ReturnPayload, copy: CopyRow, loan: LoanRow): Weighed | string {
+  if (payload.weighId !== undefined) {
+    const cap = scale?.capture(payload.weighId) ?? null;
+    if (!cap || cap.code !== copy.code || cap.loanId !== loan.loan_id || scale!.now() - cap.at > CAPTURE_MS) return RMSG.weighAgain;
+    const by = `${cap.grams === null ? 'scale-off' : 'scale'}:${cap.weighId}`;
+    if (db.attempts().some((a) => a.weighed_by === by)) return RMSG.weighAgain;
+    return { grams: cap.grams, tolerance: scaleToleranceFor(db, copy.tolerance_g), by };
+  }
+  if (!isTypedWeight(payload.typedG)) return RMSG.badWeight;
+  return { grams: payload.typedG, tolerance: toleranceFor(db, copy), by: 'typed' };
+}
+
+export function returnCopy(db: WriteDb, user: TelegramUser, requestId: string, payload: ReturnPayload, now: Date, scale: ScaleStore | null = null): ReturnOutcome {
   const me = user.id;
 
   const repeat = db.attempts().find((a) => a.request_id === requestId);
@@ -77,11 +128,13 @@ export function returnCopy(db: WriteDb, user: TelegramUser, requestId: string, p
   if (!copy) return { ok: false, code: 'not_found', message: RMSG.unknown };
   const loan = db.loans().find((l) => isOpenLoan(l) && l.code === copy.code);
   if (!loan) return { ok: false, code: 'conflict', message: RMSG.notOut };
-  if (!isTypedWeight(payload.typedG)) return { ok: false, code: 'invalid', message: RMSG.badWeight };
+  const weighed = weighedFor(db, scale, payload, copy, loan);
+  if (typeof weighed === 'string') return { ok: false, code: 'invalid', message: weighed };
   if (!isJpegBase64(payload.photo)) return { ok: false, code: 'invalid', message: RMSG.badPhoto };
 
   const attempt = db.attempts().filter((a) => a.loan_id === loan.loan_id).length + 1;
-  const verdict = verdictFor(payload.typedG, copy.weight_g, toleranceFor(db, copy), attempt);
+  // The scale was off: nothing to compare, so crew check the photo.
+  const verdict = weighed.grams === null ? 'crew' : verdictFor(weighed.grams, copy.weight_g, weighed.tolerance, attempt);
   const at = sgtIso(now);
   const photoId = db.savePhoto(payload.photo, `${loan.loan_id}-${attempt}.jpg`);
 
@@ -89,11 +142,12 @@ export function returnCopy(db: WriteDb, user: TelegramUser, requestId: string, p
     attempt_id: `A-${requestId.replace(/^r-/, '')}`,
     loan_id: loan.loan_id,
     attempt,
-    typed_g: payload.typedG,
+    typed_g: weighed.grams,
     photo_file_id: photoId,
     verdict,
     at,
     request_id: requestId,
+    weighed_by: weighed.by,
   };
   db.addAttempt(row);
   if (verdict === 'ok') {

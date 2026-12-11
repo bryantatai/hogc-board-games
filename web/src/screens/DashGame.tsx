@@ -130,6 +130,21 @@ function CopyCard({ c, loan, checking, api, onChanged }: { c: Copy; loan?: DashL
             onKeyDown={(e) => e.key === 'Enter' && void save()}
           />
         </label>
+        <button
+          type="button"
+          class="btn2 sm"
+          disabled={busy !== ''}
+          onClick={() => {
+            // Weigh this box on the connected scale: fills the weight in; Save still writes it.
+            setMsg(null);
+            void api.call('crew.scale', {}).then((r) => {
+              if (r.kind === 'ok' && r.data.state === 'placed' && r.data.grams !== null && r.data.grams > 0) edit(setWeight, String(Math.round(r.data.grams)));
+              else setMsg({ ok: false, text: r.kind === 'ok' ? T.scaleNotOn : r.message || T.unreachableHint });
+            });
+          }}
+        >
+          ⚖️ {T.readScale}
+        </button>
         <button type="button" class={`btn2 sm cc-save${dirty ? ' go' : ''}`} disabled={!dirty || busy !== ''} aria-busy={busy === 'save'} onClick={() => void save()}>
           {busy === 'save' ? <Spin /> : null} {busy === 'save' ? T.saving : T.save}
         </button>

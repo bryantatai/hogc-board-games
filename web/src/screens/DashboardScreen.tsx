@@ -133,7 +133,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
           {T.expected}: {c.expectedG ?? '—'} g ± {c.toleranceG}
         </span>
         <span class="dsub">
-          {T.typed}: {c.tries.map((t) => `${t.typedG ?? '—'} g`).join(', ') || '—'}
+          {c.tries.map((t) => `${T.weighedOn(t.source)} ${t.typedG ?? '—'} g`).join(', ') || `${T.typed}: —`}
         </span>
       </div>
       <span class="dwhen">{when(c.flaggedAt, today)}</span>
@@ -154,7 +154,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
                 return <span class="noshot">{T.noPhoto}</span>;
               })()}
               <figcaption>
-                {T.tryN(t.attempt)} · {T.typed} {t.typedG ?? '—'} g
+                {T.tryN(t.attempt)} · {T.weighedOn(t.source)} {t.typedG ?? '—'} g
               </figcaption>
             </figure>
           ))}

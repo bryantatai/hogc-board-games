@@ -2,6 +2,7 @@
 // can't leak to members by accident.
 import type { CopyView, Role, SessionData, WriteAccess } from './api.ts';
 import { normaliseCode } from './codes.ts';
+import { scaleReturnsFor } from './scale.ts';
 import type { ReminderRow } from './messages.ts';
 import type { MomentRow } from './moments.ts';
 import type { AttemptRow, CopyRow, CrewRow, GameRow, LoanRow, MemberRow, SettingRow, StatusEventRow } from './rows.ts';
@@ -157,10 +158,12 @@ export function isLiveLoan(l: LoanRow): boolean {
 
 export function sessionView(db: ReadDb, tgId: string): SessionData {
   const member = db.members().find((m) => m.tg_id === tgId);
+  const role = roleOf(db.crew(), tgId);
   return {
     member: !!member,
-    role: roleOf(db.crew(), tgId),
+    role,
     writeAccess: writeAccessOf(member),
+    scaleReturns: scaleReturnsFor(db, role),
   };
 }
 

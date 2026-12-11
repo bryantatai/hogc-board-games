@@ -131,6 +131,12 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 10 Dec | A game's page has a big Borrow button under the title, as well as Telegram's bottom button | A tester could not find Borrow: the bottom button's text is small and can't be made bigger | No |
 | 10 Dec | After the first borrow, one line on Have fun! says Telegram will ask to message you and why; Telegram's "Allow messaging" pop-up opens 2.5 s later (PO chose this over button-only) | A tester did not know why the pop-up appeared (its text is Telegram's and can't be changed) | No |
 
+| 11 Dec | Connected scale (PO, 11 Dec): returns weigh on an ESP32 + HX711 scale at the Helpdesk. The scale tells the backend when a box goes on or comes off (+ a heartbeat a minute); "Weigh now" in the app takes the steady weight at that moment for that return. Members never see a number; the photo stays (box on the scale). Typed returns still work | Ties each reading to one return without the scale polling all day; the stable app keeps working | No |
+| 11 Dec | Scale returns judged at 3 g (Settings `tolerance_scale_g`), typed returns stay at 10 g (`tolerance_default_g`) | PO asked for 3 g; the scale reads to ~0.1 g and re-zeroes itself when the plate is empty. Expected weights came from other scales, so crew re-weigh boxes on this scale ("Read the scale" on a box) | After a week of scale returns |
+| 11 Dec | Settings `scale_returns`: off (default) / crew / on | Switch it on for crew first, then everyone, without a release | No |
+| 11 Dec | Scale off or not reporting → Weigh now goes on and the return goes to a crew check with the photo | Members are never stuck, and never type a weight | No |
+| 11 Dec | Scale readings live in the script cache, not the Sheet; the scale signs its reports with `SCALE_KEY` (Script Properties) | They change every time a box moves and matter for minutes | No |
+
 ## Blocked
 - Nothing.
 

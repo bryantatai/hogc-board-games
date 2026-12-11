@@ -5,7 +5,7 @@ import { memoryDb } from './views.ts';
 
 const NOW = new Date('2026-12-31T19:00:00Z'); // 1 Jan 2027, 03:00 SGT
 const attempt = (id: string, loan: string, at: string, photo = 'f-' + id): AttemptRow => ({
-  attempt_id: id, loan_id: loan, attempt: 1, typed_g: 1, photo_file_id: photo, verdict: 'ok', at, request_id: '',
+  attempt_id: id, loan_id: loan, attempt: 1, typed_g: 1, photo_file_id: photo, verdict: 'ok', at, request_id: '', weighed_by: '',
 });
 const loan = (id: string, over: Partial<LoanRow> = {}): LoanRow => ({
   loan_id: id, code: 'X-A', tg_id: '1', borrowed_at: '', due_on: '', returned_at: 'x', returned_by: '', check_result: 'ok',

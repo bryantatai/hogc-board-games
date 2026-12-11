@@ -195,6 +195,36 @@ function useShorts(book: GasSpreadsheet): string {
   return `${n} video link(s) set`;
 }
 
+/**
+ * The connected scale (PO, 11 Dec 2026): a weighed_by column on ReturnAttempts, and two settings. scale_returns
+ * starts "off", so nothing changes for anyone until crew set it to "crew" (crew try it) or "on" (everyone).
+ */
+function addScaleSetup(book: GasSpreadsheet): string {
+  const done: string[] = [];
+  const sheet = book.getSheetByName('ReturnAttempts');
+  if (sheet) {
+    const width = sheet.getLastColumn();
+    const headers = sheet.getRange(1, 1, 1, Math.max(width, 1)).getValues()[0]!.map((h) => String(h ?? '').trim());
+    if (!headers.includes('weighed_by')) {
+      sheet.getRange(1, width + 1, 1, 1).setValues([['weighed_by']]);
+      done.push('weighed_by column');
+    }
+  }
+  const have = new Set(readTable(book, 'Settings').map((r) => String(r.key ?? '').trim()));
+  const rows = [
+    { key: 'scale_returns', value: 'off' },
+    { key: 'tolerance_scale_g', value: '3' },
+  ].filter((r) => !have.has(r.key));
+  appendRows(book, 'Settings', rows);
+  if (rows.length) done.push(`${rows.length} setting row(s)`);
+  try {
+    CacheService.getScriptCache().putAll({ 'ver:Settings': String(Date.now()), 'ver:ReturnAttempts': String(Date.now()) }, 21_600);
+  } catch {
+    // shows within a minute anyway
+  }
+  return done.join(', ') || 'already there';
+}
+
 const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'videos-2026-12-01', run: approveCheckedVideos },
   { id: 'titles-2026-12-01', run: cleanTitles },
@@ -206,6 +236,7 @@ const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'shorts-po2-2026-12-01', run: useShorts },
   { id: 'shorts-po3-2026-12-01', run: useShorts },
   { id: 'videos-po4-2026-12-01', run: useShorts },
+  { id: 'scale-2026-12-11', run: addScaleSetup },
 ];
 
 export function runMigrations(): void {

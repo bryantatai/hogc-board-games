@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
 import { MSG, cleanCg } from '../../shared/borrow.ts';
+import { RMSG } from '../../shared/returns.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
 import { basics } from 'virtual:hogc-covers';
 import type { BootData } from '../../shared/api.ts';
@@ -40,14 +41,22 @@ interface Pending {
 /** How long the line about Telegram's pop-up shows before the pop-up opens: long enough to read it. */
 const EXPLAIN_MS = 2500;
 
-/** A return in progress: which copy, whose loan, the typed grams and then the photo. */
+/** A return in progress: which copy, whose loan, the typed grams (or the Weigh now id) and then the photo. */
 interface Ret {
   copy: CopyView;
   from: From;
   forThem: boolean;
   photo: Shrunk | null;
   typed: string;
+  /** Connected scale: the id Weigh now gave back (null until weighed). */
+  weighId: string | null;
+  /** Connected scale: Weigh now found the scale off, so crew will check the photo. */
+  scaleOff: boolean;
+  /** Connected scale: why the last Weigh now didn't work. */
+  note: string;
 }
+
+const newRet = (copy: CopyView, from: From, forThem: boolean): Ret => ({ copy, from, forThem, photo: null, typed: '', weighId: null, scaleOff: false, note: '' });
 
 export type View =
   | { name: 'outside'; startParam: string }
@@ -132,6 +141,8 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   // Who this was last time on this phone (crew chip, member or not) shows at once; the server's answer replaces it.
   const lastSession = useMemo(() => readCachedSession(tg.launch.userId), [tg]);
   const [role, setRole] = useState<Role>(lastSession?.role ?? 'member');
+  /** Returns use the connected scale (Weigh now) instead of a typed weight. */
+  const [scaleReturns, setScaleReturns] = useState(lastSession?.scaleReturns === true);
   /** null until the session call answers: Borrow then just tries, and the server says if the welcome is needed. */
   const [member, setMember] = useState<boolean | null>(lastSession?.member ? true : null);
   const [writeAccess, setWriteAccess] = useState<WriteAccess>(tg.launch.allowsWriteToPm ? 'allowed' : 'unknown');
@@ -175,7 +186,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     (r: ApiResult<CopyView>, code: string, from: From) => {
         if (r.kind === 'ok' && r.data.status === 'out' && r.data.mine) {
           // My own copy: scanning it means I am bringing it back (SPEC 0a.2).
-          setView({ name: 'return', ret: { copy: r.data, from, forThem: false, photo: null, typed: '' } });
+          setView({ name: 'return', ret: newRet(r.data, from, false) });
         } else if (r.kind === 'ok') setView({ name: 'copy', copy: r.data, from });
         else if (r.kind === 'not_found') {
           tg.haptic.notify('warning');
@@ -232,6 +243,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         void api.call('session', {}).then((s) => {
           if (s.kind !== 'ok') return;
           setRole(s.data.role);
+          setScaleReturns(s.data.scaleReturns === true);
           setMember(s.data.member);
           writeCachedSession(tg.launch.userId, s.data);
           if (!tg.launch.allowsWriteToPm) setWriteAccess(s.data.writeAccess);
@@ -240,6 +252,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
       }
       const { session, browse: b, copy } = r.data;
       setRole(session.role);
+      setScaleReturns(session.scaleReturns === true);
       setMember(session.member);
       writeCachedSession(tg.launch.userId, session);
       if (!tg.launch.allowsWriteToPm) setWriteAccess(session.writeAccess);
@@ -330,16 +343,48 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   const borrowRef = useRef(borrow);
   borrowRef.current = borrow;
 
+  /** Weigh now: the backend takes the weight on the connected scale; only an id comes back. */
+  const weigh = useCallback(
+    (ret: Ret) => {
+      if (!api || saving) return;
+      const ticket = ++latest.current;
+      setSaving('busy');
+      void api.call('loan.weigh', { code: ret.copy.code }).then((r) => {
+        if (latest.current !== ticket) return;
+        setSaving(null);
+        if (r.kind === 'ok') {
+          tg.haptic.notify(r.data.scale === 'ok' ? 'success' : 'warning');
+          setView({ name: 'photo', ret: { ...ret, weighId: r.data.weighId, scaleOff: r.data.scale === 'offline', note: '', photo: null } });
+        } else if (r.kind === 'conflict') {
+          setView({ name: 'note', icon: '✅', title: T.alreadyBackTitle, hint: T.alreadyBackHint, from: ret.from });
+        } else if (r.kind === 'not_found') {
+          setView({ name: 'unknown', shown: ret.copy.code, from: ret.from });
+        } else if (r.kind === 'unauthorized') {
+          setView({ name: 'problem', kind: 'unauthorized', from: ret.from });
+        } else {
+          tg.haptic.notify('error');
+          const note = r.kind === 'error' && r.code === 'invalid' ? r.message : T.weighFailed;
+          setView({ name: 'return', ret: { ...ret, note } });
+        }
+      });
+    },
+    [api, tg, saving],
+  );
+
   const submitReturn = useCallback(
     (ret: Ret, requestId: string) => {
       const grams = typedGrams(ret.typed);
-      if (!api || !ret.photo || grams === null) return;
+      if (!api || !ret.photo || (ret.weighId === null && grams === null)) return;
       const ticket = ++latest.current;
       const current = () => latest.current === ticket;
       const { from } = ret;
       const again = () => submitRef.current(ret, requestId);
       setSaving('busy');
-      void trackPhases(api.call('loan.return', { code: ret.copy.code, typedG: grams, photo: ret.photo.base64 }, requestId), (phase) => {
+      const payload =
+        ret.weighId !== null
+          ? { code: ret.copy.code, weighId: ret.weighId, photo: ret.photo.base64 }
+          : { code: ret.copy.code, typedG: grams!, photo: ret.photo.base64 };
+      void trackPhases(api.call('loan.return', payload, requestId), (phase) => {
         if (!current()) return;
         if (phase === 'slow') setSaving('slow');
         if (phase === 'stuck') {
@@ -354,7 +399,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           tg.haptic.notify(v === 'ok' ? 'success' : 'warning');
           if (v === 'ok' && browseRef.current) setBrowse(withReturned(browseRef.current, r.data.code, r.data.gameId));
           if (v === 'ok') setView({ name: 'returned', result: r.data });
-          else if (v === 'retry') setView({ name: 'retry', ret: { ...ret, photo: null, typed: '' }, triesLeft: r.data.triesLeft });
+          else if (v === 'retry') setView({ name: 'retry', ret: { ...ret, photo: null, typed: '', weighId: null, scaleOff: false, note: '' }, triesLeft: r.data.triesLeft });
           else setView({ name: 'crewcheck' });
         } else if (r.kind === 'conflict') {
           setView({ name: 'note', icon: '✅', title: T.alreadyBackTitle, hint: T.alreadyBackHint, from });
@@ -362,6 +407,10 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           setView({ name: 'unknown', shown: ret.copy.code, from });
         } else if (r.kind === 'unauthorized') {
           setView({ name: 'problem', kind: 'unauthorized', from });
+        } else if (r.kind === 'error' && r.code === 'invalid' && ret.weighId !== null && r.message !== RMSG.badPhoto) {
+          // The Weigh now expired or was already used: weigh again.
+          tg.haptic.notify('error');
+          setView({ name: 'return', ret: { ...ret, photo: null, weighId: null, scaleOff: false, note: r.message } });
         } else if (r.kind === 'error' && r.code === 'invalid') {
           tg.haptic.notify('error');
           setView({ name: 'note', icon: '📷', title: T.photoFailed, hint: r.message, from });
@@ -525,7 +574,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   }
   if (view.name === 'copy' && view.copy.status === 'out' && !view.copy.mine) {
     const { copy, from } = view;
-    main = { text: T.returnItForThem, onClick: () => setView({ name: 'return', ret: { copy, from, forThem: true, photo: null, typed: '' } }) };
+    main = { text: T.returnItForThem, onClick: () => setView({ name: 'return', ret: newRet(copy, from, true) }) };
   }
   // Return order: weigh → type the weight → take the photo → "Use photo" sends it.
   if (view.name === 'weight') {
@@ -538,7 +587,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   }
   if (view.name === 'retry') {
     const { ret, triesLeft } = view;
-    main = { text: T.snapAgain(triesLeft), onClick: () => setView({ name: 'return', ret }) };
+    main = { text: scaleReturns ? T.weighAgain(triesLeft) : T.snapAgain(triesLeft), onClick: () => setView({ name: 'return', ret }) };
   }
   if (view.name === 'crewcheck') main = { text: T.done, onClick: goHome };
   if (view.name === 'lend') {
@@ -593,7 +642,8 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   }
   if (view.name === 'photo' && !saving) {
     const { ret } = view;
-    back = () => setView({ name: 'weight', ret: { ...ret, photo: null } });
+    // Connected scale: back to the steps (Weigh now again); kitchen scale: back to the number pad.
+    back = ret.weighId !== null ? () => setView({ name: 'return', ret: { ...ret, photo: null, weighId: null, scaleOff: false } }) : () => setView({ name: 'weight', ret: { ...ret, photo: null } });
   }
   // Crew dashboard: Back from a game's page or the add-game form returns to the dashboard list.
   if (view.name === 'dashboard' && view.sub) back = () => setView({ name: 'dashboard', sub: null });
@@ -822,7 +872,14 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         ))}
       {view.name === 'unconfirmed' && <Message icon="🤔" title={T.unconfirmedTitle} hint={T.unconfirmedHint} />}
       {view.name === 'return' && (
-        <ReturnIntro copy={view.ret.copy} forThem={view.ret.forThem} onWeighed={() => setView({ name: 'weight', ret: view.ret })} />
+        <ReturnIntro
+          copy={view.ret.copy}
+          forThem={view.ret.forThem}
+          scale={scaleReturns}
+          weighing={saving !== null}
+          note={view.ret.note}
+          onWeighed={() => (scaleReturns ? weigh(view.ret) : setView({ name: 'weight', ret: view.ret }))}
+        />
       )}
       {view.name === 'weight' && (
         <WeightPad
@@ -834,12 +891,16 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         (view.ret.photo ? (
           <PhotoCheck
             photo={view.ret.photo}
-            typed={view.ret.typed}
+            typed={view.ret.weighId !== null ? null : view.ret.typed}
             checking={saving !== null}
             onRetake={(p) => !saving && setView({ name: 'photo', ret: { ...view.ret, photo: p } })}
           />
         ) : (
-          <PhotoTake typed={view.ret.typed} onPicked={(p) => setView({ name: 'photo', ret: { ...view.ret, photo: p } })} />
+          <PhotoTake
+            typed={view.ret.weighId !== null ? null : view.ret.typed}
+            scaleOff={view.ret.scaleOff}
+            onPicked={(p) => setView({ name: 'photo', ret: { ...view.ret, photo: p } })}
+          />
         ))}
       {view.name === 'returned' && <ReturnedScreen result={view.result} onDone={goHome} />}
       {view.name === 'retry' && (

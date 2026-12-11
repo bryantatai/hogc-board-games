@@ -34,8 +34,8 @@ const db = memoryDb({
     loan('L-3', 'SPL-A', '1', { borrowed_at: '2026-11-29T15:00:00+08:00', returned_at: '2026-11-30T20:00:00+08:00', returned_by: '2', check_result: 'crew', flagged_at: '2026-11-30T20:00:00+08:00' }),
   ],
   attempts: [
-    { attempt_id: 'A1', loan_id: 'L-3', attempt: 2, typed_g: 451, photo_file_id: 'f', verdict: 'crew', at: '', request_id: '' },
-    { attempt_id: 'A0', loan_id: 'L-3', attempt: 1, typed_g: 450, photo_file_id: 'f', verdict: 'retry', at: '', request_id: '' },
+    { attempt_id: 'A1', loan_id: 'L-3', attempt: 2, typed_g: 451, photo_file_id: 'f', verdict: 'crew', at: '', request_id: '', weighed_by: '' },
+    { attempt_id: 'A0', loan_id: 'L-3', attempt: 1, typed_g: 450, photo_file_id: 'f', verdict: 'retry', at: '', request_id: '', weighed_by: '' },
   ],
   crew: [{ tg_id: '9', name: 'Crew', role: 'crew', active: true }],
   settings: [{ key: 'tolerance_default_g', value: '10' }],
