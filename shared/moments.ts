@@ -47,6 +47,7 @@ export const MOMSG = {
   tooMany: 'That is a lot of moments today. Try again tomorrow!',
   crewOnly: 'Crew only.',
   unknown: 'Moment not found.',
+  badRequest: 'Bad request.',
 } as const;
 
 type Out<T> = { ok: true; data: T } | { ok: false; code: 'forbidden' | 'invalid' | 'not_found' | 'conflict'; message: string };
@@ -67,6 +68,8 @@ export function postMoment(
 ): Out<{ id: string; status: string }> {
   const repeat = db.moments().find((m) => m.request_id === requestId && m.tg_id === user.id);
   if (repeat) return { ok: true, data: { id: repeat.moment_id, status: repeat.status } };
+  // The moment id comes from the request id, and moment ids are shown to everyone: never reuse someone else's.
+  if (db.moments().some((m) => m.request_id === requestId)) return { ok: false, code: 'invalid', message: MOMSG.badRequest };
   if (!db.members().some((m) => m.tg_id === user.id)) return { ok: false, code: 'forbidden', message: MOMSG.notMember };
   const code = payload.code.trim().toUpperCase();
   const copy = db.copies().find((c) => c.code === code);

@@ -73,3 +73,12 @@ describe('moments', () => {
     expect(t.moments).toHaveLength(5);
   });
 });
+
+describe('moments: request ids', () => {
+  it("someone else's request id is refused, so two moments never share an id (moment ids are public)", () => {
+    const { t, db } = setup([loan('1'), loan('2', { loan_id: 'L-2b' })]);
+    expect(post(db, '1').ok).toBe(true);
+    expect(post(db, '2')).toEqual({ ok: false, code: 'invalid', message: MOMSG.badRequest });
+    expect(t.moments).toHaveLength(1);
+  });
+});

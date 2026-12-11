@@ -21,6 +21,8 @@ export const MSG = {
   checking: 'Crew is checking this copy. Try another.',
   badDue: 'Pick a return day from today on.',
   tooMany: (n: number) => `Up to ${n} games at a time.`,
+  tooManyOut: (n: number) => `You have ${n} games out. Return one first, or ask the Helpdesk.`,
+  badRequest: 'Bad request.',
 } as const;
 
 /** "be 5" → "BE 5". Letters, digits, spaces and - / & only, 1–20 characters; anything else → null. */
@@ -45,6 +47,8 @@ function resultOf(db: WriteDb, loan: LoanRow, writeAccess: WriteAccess): BorrowR
 
 export const DEFAULT_MAX_LOAN_DAYS = 7;
 export const DEFAULT_MAX_GAMES = 3;
+/** Games one member may have out at once (crew are not limited). Stops one account emptying the shelves. */
+export const DEFAULT_MAX_OPEN_LOANS = 5;
 
 /** A whole-number Settings value, or the fallback. */
 function settingNumber(db: WriteDb, key: string, fallback: number, max: number): number {
@@ -54,6 +58,7 @@ function settingNumber(db: WriteDb, key: string, fallback: number, max: number):
 
 export const maxLoanDays = (db: WriteDb) => settingNumber(db, 'max_loan_days', DEFAULT_MAX_LOAN_DAYS, 60);
 export const maxGames = (db: WriteDb) => settingNumber(db, 'max_games_per_borrow', DEFAULT_MAX_GAMES, 10);
+export const maxOpenLoans = (db: WriteDb) => settingNumber(db, 'max_open_loans', DEFAULT_MAX_OPEN_LOANS, 50);
 
 /** The return day: blank = today; otherwise a real date from today to today + max days (Singapore). */
 export function dueDay(dueOn: string | undefined, today: string, maxDays: number): string | null {
@@ -74,6 +79,8 @@ export function borrow(db: WriteDb, user: TelegramUser, requestId: string, paylo
     const result = resultOf(db, repeat, writeAccessOf(member));
     if (result) return { ok: true, result };
   }
+  // The loan id comes from the request id the phone sends: someone else's id would give two loans the same id.
+  if (db.loans().some((l) => l.request_id === requestId)) return { ok: false, code: 'invalid', message: MSG.badRequest };
 
   const code = normaliseCode(payload.code);
   const copy = code ? db.copies().find((c) => c.code === code) : undefined;
@@ -119,6 +126,10 @@ export function borrow(db: WriteDb, user: TelegramUser, requestId: string, paylo
 
   // Already out with me (e.g. borrowed on another phone): nothing new to write.
   if (open) return { ok: true, result: resultOf(db, open, writeAccess)! };
+
+  const limit = maxOpenLoans(db);
+  const out = db.loans().filter((l) => l.tg_id === me && isOpenLoan(l)).length;
+  if (!isCrew && out >= limit) return { ok: false, code: 'conflict', message: MSG.tooManyOut(out) };
 
   const loan: LoanRow = {
     loan_id: loanIdFor(requestId),

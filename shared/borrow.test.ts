@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dispatch } from './actions.ts';
-import { MSG, borrow, borrowMany, cleanCg, dueDay, itemRequestId, loanIdFor, recordWriteAccess } from './borrow.ts';
+import { DEFAULT_MAX_OPEN_LOANS, MSG, borrow, borrowMany, cleanCg, dueDay, itemRequestId, loanIdFor, recordWriteAccess } from './borrow.ts';
 import { compose, dayLabel, queued } from './messages.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { CopyRow, GameRow, LoanRow, MemberRow } from './rows.ts';
@@ -256,5 +256,39 @@ describe('return day and borrowing several', () => {
     const out = borrowMany(db, user('300'), RID, { codes: ['CDN-B', 'JNS-A'], join: { cg: 'BE5' } }, NOW);
     expect(out).toMatchObject({ ok: true, many: { borrowed: [{ code: 'CDN-B' }, { code: 'JNS-A' }], failed: [] } });
     expect(t.members.filter((m) => m.tg_id === '300')).toHaveLength(1);
+  });
+});
+
+describe('abuse limits', () => {
+  const rid = (i: number) => 'r-' + 'abcdefghijklmnopqrstuvwxyz234567'[i]!.repeat(20);
+  const many = (n: number) => Array.from({ length: n }, (_, i) => copy(`MNY-${String.fromCharCode(65 + i)}`));
+
+  it('one member can have at most max_open_loans games out (default 5); crew are not limited', () => {
+    const { t, db } = setup({ games: [game('MNY', 'Many')], copies: many(8) });
+    for (let i = 0; i < DEFAULT_MAX_OPEN_LOANS; i++) expect(borrow(db, user('100'), rid(i), { code: `MNY-${String.fromCharCode(65 + i)}` }, NOW).ok).toBe(true);
+    expect(borrow(db, user('100'), rid(6), { code: 'MNY-G' }, NOW)).toEqual({ ok: false, code: 'conflict', message: MSG.tooManyOut(5) });
+    expect(t.loans).toHaveLength(5);
+    // Still out with me: asking again for one I already have is fine.
+    expect(borrow(db, user('100'), rid(7), { code: 'MNY-A' }, NOW).ok).toBe(true);
+    expect(borrow(db, user('900'), rid(8), { code: 'MNY-G', join: { cg: 'BE5' } }, NOW).ok).toBe(true);
+  });
+
+  it('the limit comes from Settings max_open_loans', () => {
+    const { db } = setup({ games: [game('MNY', 'Many')], copies: many(3), settings: [{ key: 'max_open_loans', value: '1' }] });
+    expect(borrow(db, user('100'), rid(0), { code: 'MNY-A' }, NOW).ok).toBe(true);
+    expect(borrow(db, user('100'), rid(1), { code: 'MNY-B' }, NOW)).toMatchObject({ ok: false, code: 'conflict' });
+  });
+
+  it("several at once stop at the limit; the rest are reported, not borrowed", () => {
+    const { db } = setup({ games: [game('MNY', 'Many')], copies: many(4), settings: [{ key: 'max_open_loans', value: '2' }] });
+    const out = borrowMany(db, user('100'), RID, { codes: ['MNY-A', 'MNY-B', 'MNY-C'] }, NOW);
+    expect(out).toMatchObject({ ok: true, many: { borrowed: [{ code: 'MNY-A' }, { code: 'MNY-B' }], failed: [{ code: 'MNY-C', message: MSG.tooManyOut(2) }] } });
+  });
+
+  it("someone else's request id is refused, so two loans never share an id", () => {
+    const { t, db } = setup();
+    expect(borrow(db, user('100'), RID, { code: 'CDN-B' }, NOW).ok).toBe(true);
+    expect(borrow(db, user('200'), RID, { code: 'JNS-A' }, NOW)).toEqual({ ok: false, code: 'invalid', message: MSG.badRequest });
+    expect(t.loans.map((l) => l.loan_id)).toEqual([loanIdFor(RID)]);
   });
 });
