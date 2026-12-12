@@ -112,25 +112,25 @@ export function ScaleCard({ api, live, onAsked }: { api: Api; live: LiveView; on
     });
   };
 
+  // One slim row; a line under it only when there is something to say (a zero, a problem).
+  const note = err || (zero?.state === 'done' ? T.zeroed : zero?.state === 'failed' ? T.zeroFailed : s.state === 'tare' ? T.scaleNeedsZero : '');
   return (
     <section class={`scard ${tone}`} aria-label={T.scaleTitle}>
-      <div class="scard-top">
+      <div class="scard-row">
         <span class="scard-t">⚖️ {T.scaleTitle}</span>
+        <span class="scard-w" aria-live="polite">
+          {grams}
+        </span>
         <span class={`chip scard-st ${tone}`}>
           {tone === 'bad' ? '⚠️ ' : ''}
           {label}
         </span>
-      </div>
-      <div class="scard-row">
-        <span class="scard-w" aria-live="polite">
-          {grams}
-        </span>
-        <button type="button" class={`btn2 sm${arm || s.state === 'tare' ? ' go' : ''}`} disabled={s.state === 'off' || zeroing} aria-busy={zeroing} onClick={onZero}>
-          {zeroing ? T.zeroing : arm ? T.zeroConfirm : T.zeroScale}
+        <button type="button" class={`btn2 sm scard-zero${arm || s.state === 'tare' ? ' go' : ''}`} disabled={s.state === 'off' || zeroing} aria-busy={zeroing} onClick={onZero}>
+          {zeroing ? T.zeroing : arm ? T.zeroConfirm : T.zeroShort}
         </button>
       </div>
       <p class="scard-msg" role="status">
-        {err || (zero?.state === 'done' ? T.zeroed : zero?.state === 'failed' ? T.zeroFailed : s.state === 'tare' ? T.scaleNeedsZero : T.scaleSeen(s.seenSecondsAgo))}
+        {note}
       </p>
     </section>
   );

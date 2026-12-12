@@ -173,7 +173,9 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
     add(l, l.borrowed_at, 'borrowed', l.tg_id);
     if (l.returned_at) add(l, l.returned_at, l.check_result === 'crew' ? 'flagged' : 'returned', l.returned_by || l.tg_id);
   }
-  const recent = events.sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENT_LIMIT);
+  // All of today (the Borrowed today / Returned today filters need every one), else the last RECENT_LIMIT.
+  const sorted = events.sort((a, b) => b.at.localeCompare(a.at));
+  const recent = sorted.slice(0, Math.max(RECENT_LIMIT, sorted.filter((e) => e.at.startsWith(today)).length));
 
   const gameRows: DashGame[] = [...games.values()]
     .filter((g) => g.active)

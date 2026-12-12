@@ -89,10 +89,31 @@ test('crew dashboard: the scale card, and Zero the scale takes two taps', async 
   await expect(card).toContainText('0 g');
   await expect(card).toContainText('Empty');
   await shot(page, 'scale-card', info);
-  await card.getByRole('button', { name: 'Zero the scale' }).click();
-  await card.getByRole('button', { name: 'Plate empty? Tap again' }).click();
+  await card.getByRole('button', { name: 'Zero', exact: true }).click();
+  await card.getByRole('button', { name: 'Empty? Tap again' }).click();
   await expect(card.getByRole('button', { name: 'Zeroing…' })).toBeDisabled();
   await expect(card.getByRole('status')).toHaveText('Zeroed ✓', { timeout: 10_000 });
+});
+
+test('crew dashboard: the Borrowed today tile opens Recent filtered to today\'s borrows', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  const tile = page.locator('.tiles').getByRole('button', { name: /Borrowed today/ });
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  const pills = page.getByRole('group', { name: 'Show' });
+  await expect(pills.getByRole('button', { name: /Borrowed/ })).toHaveAttribute('aria-pressed', 'true');
+  const feed = page.locator('#d-recent .feed li');
+  await expect(feed.first()).toContainText('borrowed');
+  for (const t of await feed.allTextContents()) expect(t).toContain('borrowed');
+  await pills.getByRole('button', { name: /Returned/ }).click();
+  for (const t of await feed.allTextContents()) expect(t).not.toMatch(/ borrowed /);
+  // Today shows only today; earlier days on request.
+  await pills.getByRole('button', { name: 'Today' }).click();
+  await expect(pills.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
+  const before = await feed.count();
+  await page.getByRole('button', { name: 'Show earlier days' }).click();
+  expect(await feed.count()).toBeGreaterThan(before);
 });
 
 test('crew dashboard without a scale shows no scale card', async ({ page }) => {

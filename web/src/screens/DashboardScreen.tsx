@@ -47,17 +47,20 @@ function Tile({
   label,
   tone,
   icon,
+  on,
   onOpen,
 }: {
   value: number;
   label: string;
   tone?: 'crit' | 'warn' | 'serious';
   icon?: string;
+  /** This tile's filter is on (Overdue, Borrowed today, Returned today): a second tap turns it off. */
+  on?: boolean;
   onOpen: () => void;
 }) {
   const alert = tone && value > 0;
   return (
-    <button type="button" class={`tile${alert ? ` tile-${tone}` : ''}`} onClick={onOpen}>
+    <button type="button" class={`tile${alert ? ` tile-${tone}` : ''}${on ? ' tile-on' : ''}`} aria-pressed={on === undefined ? undefined : on} onClick={onOpen}>
       <b>{value}</b>
       <span>
         {alert && icon && <span aria-hidden="true">{icon} </span>}
@@ -253,10 +256,18 @@ export function DashboardScreen({
   const [filter, setFilter] = useState<GameFilter>('all');
   const [overdueOnly, setOverdueOnly] = useState(false);
   const openGame = (gameId: string) => onSub({ kind: 'game', gameId });
+  const [recentKind, setRecentKind] = useState<'all' | 'borrowed' | 'returned'>('all');
   const go = (id: string, overdue = false) => {
     setOverdueOnly(overdue);
     requestAnimationFrame(() => jump(id));
   };
+  const showRecent = (kind: 'borrowed' | 'returned') => {
+    if (recentKind === kind) return setRecentKind('all');
+    setRecentKind(kind);
+    requestAnimationFrame(() => jump('d-recent'));
+  };
+  // Recent shows today first; earlier days only when asked.
+  const [earlier, setEarlier] = useState(false);
 
   const load = useCallback((): Promise<void> => {
     setRefreshing(true);
@@ -323,6 +334,15 @@ export function DashboardScreen({
     { key: 'videos', label: T.fVideos, icon: '🎬', n: data.games.filter((g) => gameNeeds(g).videos).length },
   ];
   const games = found.filter((g) => filter === 'all' || gameNeeds(g)[filter]);
+  // Recent: everything, or today's borrows / today's returns (a return crew must check counts as a return).
+  const todays = data.recent.filter((e) => e.at.startsWith(today));
+  const hasEarlier = todays.length < data.recent.length;
+  const recent =
+    recentKind === 'all'
+      ? earlier
+        ? data.recent
+        : todays
+      : todays.filter((e) => (recentKind === 'borrowed' ? e.kind === 'borrowed' : e.kind !== 'borrowed'));
   const members = data.members.filter((m) => !needle || m.name.toLowerCase().includes(needle) || m.cg.toLowerCase().includes(needle));
 
   return (
@@ -346,27 +366,30 @@ export function DashboardScreen({
           {live && <ScaleCard api={api} live={live} onAsked={kickLive} />}
           <div class="tiles">
             <Tile value={counts.out} label={T.outNow} onOpen={() => go('d-out')} />
-            <Tile value={counts.overdue} label={T.overdue} tone="crit" icon="⚠️" onOpen={() => go('d-out', true)} />
+            <Tile value={counts.overdue} label={T.overdue} tone="crit" icon="⚠️" on={overdueOnly} onOpen={() => (overdueOnly ? setOverdueOnly(false) : go('d-out', true))} />
             <Tile value={counts.checks} label={T.crewChecks} tone="serious" icon="🛎️" onOpen={() => go('d-checks')} />
-            <Tile value={counts.borrowedToday} label={T.borrowedToday} onOpen={() => go('d-recent')} />
-            <Tile value={counts.returnedToday} label={T.returnedToday} onOpen={() => go('d-recent')} />
+            <Tile value={counts.borrowedToday} label={T.borrowedToday} on={recentKind === 'borrowed'} onOpen={() => showRecent('borrowed')} />
+            <Tile value={counts.returnedToday} label={T.returnedToday} on={recentKind === 'returned'} onOpen={() => showRecent('returned')} />
             <Tile value={counts.free} label={T.onShelf(counts.copies)} onOpen={() => setTab('games')} />
           </div>
 
-          <section id="d-checks">
-            <h2 class="dh2">
-              {T.crewChecks} <span class="cnt">{counts.checks}</span>
-            </h2>
-            {data.checks.length === 0 ? (
-              <p class="dempty">✅ {T.noChecks}</p>
-            ) : (
+          {/* Nothing to check: one quiet line instead of a heading and an empty card. */}
+          {data.checks.length === 0 ? (
+            <p id="d-checks" class="dquiet">
+              ✅ {T.noChecks}
+            </p>
+          ) : (
+            <section id="d-checks">
+              <h2 class="dh2">
+                {T.crewChecks} <span class="cnt">{counts.checks}</span>
+              </h2>
               <ul class="dlist">
                 {data.checks.map((c) => (
                   <CheckCard key={c.loanId} c={c} today={today} api={api} onDone={reload} />
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
 
           {data.moments.length > 0 && (
             <section id="d-moments">
@@ -418,11 +441,25 @@ export function DashboardScreen({
 
           <section id="d-recent">
             <h2 class="dh2">{T.recent}</h2>
-            {data.recent.length === 0 ? (
-              <p class="dempty">{T.noActivity}</p>
+            <div class="fchips" role="group" aria-label={T.filterRecent}>
+              {(
+                [
+                  { key: 'all', label: T.recentAll, n: null },
+                  { key: 'borrowed', label: T.recentBorrowed, n: counts.borrowedToday },
+                  { key: 'returned', label: T.recentReturned, n: counts.returnedToday },
+                ] as const
+              ).map((f) => (
+                <button key={f.key} type="button" class="chipbtn" aria-pressed={recentKind === f.key} onClick={() => setRecentKind(f.key)}>
+                  {f.label}
+                  {f.n !== null && <span class="chipbtn-n"> {f.n}</span>}
+                </button>
+              ))}
+            </div>
+            {recent.length === 0 ? (
+              <p class="dempty">{recentKind === 'borrowed' ? T.noBorrowedToday : recentKind === 'returned' ? T.noReturnedToday : T.noActivityToday}</p>
             ) : (
               <ol class="feed">
-                {data.recent.map((e, i) => (
+                {recent.map((e, i) => (
                   <li key={i}>
                    <button type="button" class="frow tap" onClick={() => openGame(e.gameId)}>
                     <span class="fdot" aria-hidden="true">
@@ -437,6 +474,11 @@ export function DashboardScreen({
                   </li>
                 ))}
               </ol>
+            )}
+            {recentKind === 'all' && hasEarlier && (
+              <button type="button" class="linkbtn dmore" onClick={() => setEarlier((v) => !v)}>
+                {earlier ? T.todayOnly : T.showEarlier}
+              </button>
             )}
           </section>
         </>

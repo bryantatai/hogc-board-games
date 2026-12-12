@@ -1293,23 +1293,19 @@ label.btn2 {
 /* The scale at the Helpdesk, on the crew dashboard (LiveScale.tsx). */
 .scard {
   margin-bottom: 10px;
-  padding: 12px 14px;
+  padding: 8px 10px 8px 14px;
   border-radius: 16px;
   background: var(--card);
   box-shadow: var(--sh);
-  border-left: 5px solid var(--green);
 }
 .scard.bad {
-  border-left-color: var(--red);
-}
-.scard-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+  box-shadow:
+    inset 0 0 0 2px var(--red),
+    var(--sh);
 }
 .scard-t {
   font-weight: 800;
+  margin-right: auto;
 }
 .scard-st.ok {
   background: var(--status-in-bg);
@@ -1323,13 +1319,11 @@ label.btn2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-top: 6px;
 }
 .scard-w {
   font-family: var(--display);
-  font-size: 40px;
+  font-size: 26px;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1338,9 +1332,28 @@ label.btn2 {
   min-height: 44px;
 }
 .scard-msg {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 13px;
   color: var(--muted);
+}
+.scard-msg:not(:empty) {
+  margin-top: 6px;
+}
+/* A tile whose filter is on (Overdue, Borrowed today, Returned today). */
+.tile.tile-on {
+  outline: 3px solid var(--text);
+  outline-offset: -3px;
+}
+/* Nothing for crew to check: one quiet line, no empty card. */
+.dquiet {
+  margin: 14px 2px 0;
+  font-weight: 700;
+  color: var(--status-in-text);
+}
+.linkbtn.dmore {
+  display: block;
+  margin: 10px auto 0;
+  min-height: 44px;
 }
 .tiles {
   display: grid;
