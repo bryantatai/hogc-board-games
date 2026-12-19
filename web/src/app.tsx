@@ -54,6 +54,8 @@ interface Ret {
   scaleOff: boolean;
   /** Connected scale: why the last Weigh now didn't work. */
   note: string;
+  /** Started from the crew dashboard: the page to go back to (Back, and Done once it is returned). */
+  dash?: DashSub;
 }
 
 const newRet = (copy: CopyView, from: From, forThem: boolean): Ret => ({ copy, from, forThem, photo: null, typed: '', weighId: null, scaleOff: false, note: '' });
@@ -72,9 +74,9 @@ export type View =
   | { name: 'return'; ret: Ret }
   | { name: 'photo'; ret: Ret }
   | { name: 'weight'; ret: Ret }
-  | { name: 'returned'; result: ReturnResult }
+  | { name: 'returned'; result: ReturnResult; dash?: DashSub }
   | { name: 'retry'; ret: Ret; triesLeft: number }
-  | { name: 'crewcheck' }
+  | { name: 'crewcheck'; dash?: boolean }
   | { name: 'dashboard'; sub?: DashSub | null }
   | { name: 'moment'; code: string; title: string; form: MomentForm; requestId: string }
   | { name: 'momentDone'; title: string }
@@ -213,6 +215,28 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         if (phase === 'slow') setView((v) => (v.name === 'loading' ? { ...v, slow: true } : v));
         if (phase === 'stuck') setView({ name: 'problem', kind: 'unreachable', code, from });
       }).then((r) => current() && showCopy(r, code, from));
+    },
+    [api, showCopy],
+  );
+
+  /** Crew dashboard → Return for a member: straight to the return steps for that copy (no sticker scan needed). */
+  const returnFromDash = useCallback(
+    (code: string, dash: DashSub | null) => {
+      if (!api) return;
+      const ticket = ++latest.current;
+      const current = () => latest.current === ticket;
+      setSaving(null);
+      setView({ name: 'loading', code, slow: false, from: 'scan' });
+      void trackPhases(api.call('copy.get', { code }), (phase) => {
+        if (!current()) return;
+        if (phase === 'slow') setView((v) => (v.name === 'loading' ? { ...v, slow: true } : v));
+        if (phase === 'stuck') setView({ name: 'problem', kind: 'unreachable', code, from: 'scan' });
+      }).then((r) => {
+        if (!current()) return;
+        if (r.kind === 'ok' && r.data.status === 'out') setView({ name: 'return', ret: { ...newRet(r.data, 'scan', !r.data.mine), ...(dash ? { dash } : {}) } });
+        else if (r.kind === 'ok') setView({ name: 'note', icon: '✅', title: T.alreadyBackTitle, hint: T.alreadyBackHint, from: 'scan' });
+        else showCopy(r, code, 'scan');
+      });
     },
     [api, showCopy],
   );
@@ -398,9 +422,9 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           const v = r.data.verdict;
           tg.haptic.notify(v === 'ok' ? 'success' : 'warning');
           if (v === 'ok' && browseRef.current) setBrowse(withReturned(browseRef.current, r.data.code, r.data.gameId));
-          if (v === 'ok') setView({ name: 'returned', result: r.data });
+          if (v === 'ok') setView({ name: 'returned', result: r.data, ...(ret.dash ? { dash: ret.dash } : {}) });
           else if (v === 'retry') setView({ name: 'retry', ret: { ...ret, photo: null, typed: '', weighId: null, scaleOff: false, note: '' }, triesLeft: r.data.triesLeft });
-          else setView({ name: 'crewcheck' });
+          else setView({ name: 'crewcheck', ...(ret.dash ? { dash: true } : {}) });
         } else if (r.kind === 'conflict') {
           setView({ name: 'note', icon: '✅', title: T.alreadyBackTitle, hint: T.alreadyBackHint, from });
         } else if (r.kind === 'not_found') {
@@ -589,7 +613,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     const { ret, triesLeft } = view;
     main = { text: scaleReturns ? T.weighAgain(triesLeft) : T.snapAgain(triesLeft), onClick: () => setView({ name: 'return', ret }) };
   }
-  if (view.name === 'crewcheck') main = { text: T.done, onClick: goHome };
+  if (view.name === 'crewcheck') main = { text: T.done, onClick: view.dash ? () => setView({ name: 'dashboard' }) : goHome };
   if (view.name === 'lend') {
     const v = view;
     const ready = v.person.trim() !== '' && cleanCg(v.cg) !== null;
@@ -635,6 +659,11 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   if (view.name === 'return' && view.ret.forThem) {
     const { copy, from } = view.ret;
     back = () => setView({ name: 'copy', copy, from });
+  }
+  if (view.name === 'return' && view.ret.dash) {
+    // Started from the crew dashboard: back to that game's page.
+    const { dash } = view.ret;
+    back = () => setView({ name: 'dashboard', sub: dash });
   }
   if (view.name === 'weight') {
     const { ret } = view;
@@ -760,6 +789,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           onOpenVideo={openVideo}
           sub={view.sub ?? null}
           onSub={(sub) => setView((v) => (v.name === 'dashboard' ? { name: 'dashboard', sub } : v))}
+          onReturn={(code) => returnFromDash(code, view.name === 'dashboard' ? (view.sub ?? null) : null)}
         />
       )}
       {view.name === 'loading' && <LoadingScreen slow={view.slow} code={view.code} game={knownGame(view.code, browse)} />}
@@ -902,7 +932,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
             onPicked={(p) => setView({ name: 'photo', ret: { ...view.ret, photo: p } })}
           />
         ))}
-      {view.name === 'returned' && <ReturnedScreen result={view.result} onDone={goHome} />}
+      {view.name === 'returned' && <ReturnedScreen result={view.result} onDone={view.dash ? () => view.name === 'returned' && setView({ name: 'dashboard', sub: view.dash ?? null }) : goHome} />}
       {view.name === 'retry' && (
         <Message icon="🤔" title={T.offTitle}>
           <InfoRow icon="🧩" text={T.countPieces} />

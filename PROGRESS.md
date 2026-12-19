@@ -180,3 +180,11 @@ Save, and saving one field wiped the others.
   copies, editing a game's details after adding it.
 - Tests: crew e2e rewritten for the new screens (+3 new); the two crew-dashboard look baselines regenerated; axe clean on
   the list, game page and add form, light and dark.
+
+## 19 Dec 2026: crew can return a game for a member from the dashboard (web only)
+- A copy that is out now shows "Return for <name>" on its card in the game's page (`DashGame.tsx`). It opens the same
+  weigh-and-photo return as scanning the sticker (`loan.return`, returned_by = the crew member), so no sticker scan is
+  needed. Back goes to the game's page; Done after "Thanks!" does too; a flagged return goes back to Today.
+- No API, backend or Sheet change. Test: one new crew e2e in `web/e2e/browse.spec.ts`.
+- Seen while testing: "Back from a game returns to the same place in the list" (browse.spec.ts) fails about half the
+  time on this laptop, with and without this change. Not fixed here.

@@ -239,12 +239,15 @@ export function DashboardScreen({
   onOpenVideo,
   sub,
   onSub,
+  onReturn,
 }: {
   api: Api;
   userId: string;
   onOpenVideo: (url: string) => void;
   sub: DashSub | null;
   onSub: (sub: DashSub | null) => void;
+  /** Crew return an out copy for its borrower. */
+  onReturn: (code: string) => void;
 }) {
   const [data, setData] = useState<Dashboard | null>(null);
   const [state, setState] = useState<'loading' | 'slow' | 'ok' | 'error' | 'forbidden'>('loading');
@@ -313,7 +316,7 @@ export function DashboardScreen({
       </div>
     );
   const opened = sub?.kind === 'game' ? data.games.find((g) => g.gameId === sub.gameId) : undefined;
-  if (opened) return <GameDetail g={opened} out={data.out} checks={data.checks} api={api} onOpenVideo={onOpenVideo} onChanged={load} />;
+  if (opened) return <GameDetail g={opened} out={data.out} checks={data.checks} api={api} onOpenVideo={onOpenVideo} onChanged={load} onReturn={onReturn} />;
 
   const { counts, today } = data;
   const q = tab === 'games' ? gameQ : memberQ;

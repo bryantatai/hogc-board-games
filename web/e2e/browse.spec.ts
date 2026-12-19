@@ -520,6 +520,33 @@ test("crew: tapping a game in Out now opens the game's page; Back returns to Tod
   await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
 });
 
+test('crew: return a game for a member from the dashboard; Done comes back to the game page', async ({ page }) => {
+  // Ticket to Ride (TTR-A) is out with Jun Hao. Crew return it without scanning the sticker.
+  const ttr = Number(readFileSync('data/weights.sample.csv', 'utf8').split(/\r?\n/).find((l) => l.startsWith('Ticket to Ride,'))!.split(',').at(-1));
+  await giveCamera(page);
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.locator('#d-out').getByRole('button', { name: /^Ticket to Ride.*, details$/ }).click();
+  const card = page.locator('.cc[data-copy=TTR-A]');
+  await expect(card.getByText(/^📤 Out · Jun Hao/)).toBeVisible();
+  await card.getByRole('button', { name: 'Return for Jun Hao' }).click();
+  await expect(page.getByRole('heading', { name: 'Return for them' })).toBeVisible();
+
+  // Back leads to the game's page on the dashboard, not home.
+  await page.getByRole('button', { name: '‹ Back' }).click();
+  await expect(page.locator('[data-screen=dash-game]').getByRole('heading', { name: 'Ticket to Ride' })).toBeVisible();
+
+  await card.getByRole('button', { name: 'Return for Jun Hao' }).click();
+  await returnWith(page, ttr);
+  await expect(page.getByRole('heading', { name: 'Thanks!' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // Back on the game's page: the copy is on the shelf again and the Return button is gone.
+  await expect(page.locator('[data-screen=dash-game]')).toBeVisible();
+  await expect(card.getByText('On shelf')).toBeVisible();
+  await expect(card.getByRole('button', { name: /Return for/ })).toHaveCount(0);
+});
+
 test('a YouTube Short plays portrait on the game page', async ({ page }, info) => {
   await page.goto('?mock=1');
   await page.getByRole('button', { name: 'Find' }).click();

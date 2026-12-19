@@ -40,7 +40,21 @@ function CopyState({ c, loan, checking }: { c: Copy; loan?: DashLoan; checking: 
 }
 
 /** One box: shelf and weight share one Save; status changes are their own buttons and ask why. */
-function CopyCard({ c, loan, checking, api, onChanged }: { c: Copy; loan?: DashLoan; checking: boolean; api: Api; onChanged: () => Promise<void> }) {
+function CopyCard({
+  c,
+  loan,
+  checking,
+  api,
+  onChanged,
+  onReturn,
+}: {
+  c: Copy;
+  loan?: DashLoan;
+  checking: boolean;
+  api: Api;
+  onChanged: () => Promise<void>;
+  onReturn: (code: string) => void;
+}) {
   // A draft is what the crew person typed; null means "show what the Sheet has".
   const [shelf, setShelf] = useState<string | null>(null);
   const [weight, setWeight] = useState<string | null>(null);
@@ -174,7 +188,15 @@ function CopyCard({ c, loan, checking, api, onChanged }: { c: Copy; loan?: DashL
           </div>
         </div>
       ) : c.out ? (
-        <p class="cc-note">{T.outStatusHint}</p>
+        <>
+          <p class="cc-note">{T.outStatusHint}</p>
+          <div class="cc-acts">
+            {/* Crew return it for the member: the same weigh-and-photo return as scanning the sticker. */}
+            <button type="button" class="btn2 sm go" disabled={busy !== ''} onClick={() => onReturn(c.code)}>
+              ↩️ {loan ? T.returnFor(loan.name) : T.returnForThem}
+            </button>
+          </div>
+        </>
       ) : (
         <div class="cc-acts">
           {c.status === 'Active' && (
@@ -267,6 +289,7 @@ export function GameDetail({
   api,
   onOpenVideo,
   onChanged,
+  onReturn,
 }: {
   g: DashGame;
   out: DashLoan[];
@@ -274,6 +297,8 @@ export function GameDetail({
   api: Api;
   onOpenVideo: (url: string) => void;
   onChanged: () => Promise<void>;
+  /** Return an out copy for its borrower (opens the return steps). */
+  onReturn: (code: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -298,7 +323,7 @@ export function GameDetail({
         </h2>
         <ul class="dlist">
           {g.copies.map((c) => (
-            <CopyCard key={c.code} c={c} loan={out.find((l) => l.code === c.code)} checking={checks.some((k) => k.code === c.code)} api={api} onChanged={onChanged} />
+            <CopyCard key={c.code} c={c} loan={out.find((l) => l.code === c.code)} checking={checks.some((k) => k.code === c.code)} api={api} onChanged={onChanged} onReturn={onReturn} />
           ))}
         </ul>
       </section>
