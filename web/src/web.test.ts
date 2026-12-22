@@ -96,7 +96,7 @@ describe('speed helpers', () => {
 
 describe('speed: what shows before the server answers', () => {
   const game = (gameId: string, title: string, free: number, total: number): BrowseGame => ({
-    gameId, title, players: '2-4', minutes: '30', mood: 'party', rank: null, free, total, shelf: 'A1', pitch: '', boxPhoto: false,
+    gameId, title, players: '2-4', minutes: '30', mood: 'party', rank: null, free, total, shelf: 'A1', location: '', pitch: '', boxPhoto: false,
   });
   const browse: Browse = {
     games: [game('CDN', 'Codenames (renamed)', 2, 2), game('ZZQ', 'Added By Crew', 1, 1)],

@@ -148,6 +148,22 @@ export function setShelf(db: WriteDb, user: TelegramUser, rawCode: string, rawSh
   return { ok: true, data: { code: copy.code, shelf } };
 }
 
+/** Where a box is kept, in crew's own words ("Helpdesk, Level 2"): one line, at most 40 characters. "" clears it. */
+export const LOCATION_MAX = 40;
+export function cleanLocation(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim().slice(0, LOCATION_MAX).trim();
+}
+
+export function setLocation(db: WriteDb, user: TelegramUser, rawCode: string, rawLocation: string, now: Date): CrewOutcome<{ code: string; location: string }> {
+  if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
+  const code = normaliseCode(rawCode);
+  const copy = code ? db.copies().find((c) => c.code === code) : undefined;
+  if (!copy) return { ok: false, code: 'not_found', message: CMSG.unknownCopy };
+  const location = cleanLocation(rawLocation);
+  if (copy.location !== location) db.updateCopy(copy.code, { location, updated_at: sgtIso(now) });
+  return { ok: true, data: { code: copy.code, location } };
+}
+
 /**
  * Crew lend a free copy to someone without Telegram (US-CRW-06): a Members row with a made-up id ("x-…", so no
  * message is ever sent) and a loan marked by_crew. Returning works like any other loan (scan → Return it for them).
@@ -193,7 +209,7 @@ export interface NewGame {
   minutes: string;
   mood: string;
   pitch: string;
-  copies: { shelf: string; weightG: number }[];
+  copies: { shelf: string; weightG: number; location?: string }[];
 }
 
 const short = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
@@ -222,6 +238,7 @@ export function addGame(db: WriteDb, user: TelegramUser, g: NewGame, now: Date):
   const copies: CopyRow[] = g.copies.map((c, i) => ({
     code: `${gameId}-${String.fromCharCode(65 + i)}`, game_id: gameId, set_letter: String.fromCharCode(65 + i),
     shelf: cleanShelf(c.shelf) ?? '?', weight_g: Math.round(c.weightG), tolerance_g: null, status: 'Active', status_reason: 'Added (crew)', updated_at: at,
+    location: cleanLocation(c.location ?? ''),
   }));
   db.addGame(game);
   db.addCopies(copies);

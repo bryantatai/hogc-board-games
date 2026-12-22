@@ -154,7 +154,7 @@ describe('doPost: copy.get', () => {
     expect(call('copy.get', { code: 'CDN-B' })).toEqual({
       ok: true,
       data: {
-        code: 'CDN-B', title: 'Codenames', gameId: 'CDN', status: 'free', availableCount: 1, totalCount: 1, shelf: '?',
+        code: 'CDN-B', title: 'Codenames', gameId: 'CDN', status: 'free', availableCount: 1, totalCount: 1, shelf: '?', location: '',
         mine: false, players: '2-8', minutes: '15', mood: 'party',
       },
     });
@@ -1010,7 +1010,7 @@ describe('one-off migrations', () => {
     expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
-    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01,scale-2026-12-11');
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01,scale-2026-12-11,location-2026-12-22');
     expect(row('UGD')[h.indexOf('howto_url')]).toBe('https://www.youtube.com/watch?v=MqKAoTS4gy8');
     expect(row('UGD')[h.indexOf('howto_ok')]).toBe(true);
     expect(row('UNF')[h.indexOf('hook_url')]).toBe('https://www.youtube.com/shorts/mqGPynMqm2o');
@@ -1029,6 +1029,31 @@ describe('one-off migrations', () => {
     row('AVL')[h.indexOf('howto_ok')] = false;
     (app as unknown as { sendQueued(): number }).sendQueued();
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(false);
+  });
+});
+
+describe('box location (crew set it, members see it)', () => {
+  it('members are refused; crew save one tidy line; the copy and Where is it show it', () => {
+    expect(write('crew.location', { code: 'CDN-B', location: 'Helpdesk' })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(write('crew.location', { code: 'CDN-B', location: ' Helpdesk,  Level 2 ' }, { userId: CREW, requestId: 'r-llllllllllllllllllll' })).toMatchObject({
+      ok: true,
+      data: { code: 'CDN-B', location: 'Helpdesk, Level 2' },
+    });
+    expect(rowsOf('Copies').find((c) => c.code === 'CDN-B')).toMatchObject({ location: 'Helpdesk, Level 2' });
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { location: 'Helpdesk, Level 2' } });
+    const browse = call('browse', {}) as { ok: true; data: { games: { gameId: string; location: string }[] } };
+    expect(browse.data.games.find((g) => g.gameId === 'CDN')).toMatchObject({ location: 'Helpdesk, Level 2' });
+  });
+
+  it('a Sheet without the location column still works, and the every-minute job adds it once', () => {
+    const copies = world.book.getSheetByName('Copies')!;
+    const at = (copies.values[0] as string[]).indexOf('location');
+    copies.values = copies.values.map((r) => r.filter((_, i) => i !== at));
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ ok: true, data: { location: '' } });
+    (app as unknown as { sendQueued(): number }).sendQueued();
+    expect((copies.values[0] as string[]).filter((h) => h === 'location')).toHaveLength(1);
+    expect(write('crew.location', { code: 'CDN-B', location: 'Café shelf' }, { userId: CREW, requestId: 'r-mmmmmmmmmmmmmmmmmmmm' })).toMatchObject({ ok: true });
+    expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { location: 'Café shelf' } });
   });
 });
 

@@ -8,7 +8,7 @@ const game = (id: string, title: string, rank: number, over: Partial<GameRow> = 
   hook_ok: false, howto_url: '', howto_title: '', howto_ok: false, box_photo_file_id: '', active: true, ...over,
 });
 const copy = (code: string, over: Partial<CopyRow> = {}): CopyRow => ({
-  code, game_id: code.split('-')[0]!, set_letter: '', shelf: 'A1', weight_g: 1, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '', ...over,
+  code, game_id: code.split('-')[0]!, set_letter: '', shelf: 'A1', weight_g: 1, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '', location: '', ...over,
 });
 const moods = ['fast', 'party', 'brainy', 'liars', 'talk', 'mystery'];
 const games = Array.from({ length: 20 }, (_, i) =>

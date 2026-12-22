@@ -2706,6 +2706,38 @@ section[id^='d-'] {
   color: var(--yellow);
   text-shadow: 0 0 22px rgba(255, 199, 44, 0.5);
 }
+/* Location above the "Shelf" word: the building or room first, then the shelf code on the right. */
+.sc-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sc-loc {
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.sc-loc + .sc-l {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.chip .loc {
+  overflow-wrap: anywhere;
+}
+.shelfput .sp-loc {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+/* The crew copy card: location gets its own full-width line above shelf and weight. */
+.cf.cf-wide {
+  flex-basis: 100%;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

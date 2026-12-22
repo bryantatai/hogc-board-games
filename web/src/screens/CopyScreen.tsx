@@ -88,7 +88,7 @@ export function CopyScreen({
           <span class="pin">
             <Icon.pin />
           </span>
-          {T.shelf} <span class="code">{copy.shelf}</span>
+          {copy.location && <span class="loc">{copy.location} ·</span>} {T.shelf} <span class="code">{copy.shelf}</span>
         </span>
       </div>
       {copy.hook && <VideoClip video={copy.hook} onOpen={onOpenVideo} />}

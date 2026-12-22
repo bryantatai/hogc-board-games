@@ -57,7 +57,9 @@ export function compose(db: ReadDb, row: ReminderRow): Outgoing | { skip: string
   const title = db.games().find((g) => g.game_id === copy?.game_id)?.title ?? loan.code;
   const returnNow = { text: '↩️ Return now', url: telegramStartLink(`${COPY_START_PREFIX}${loan.code}`) };
   const returner = db.members().find((m) => m.tg_id === loan.returned_by)?.first_name || 'Someone';
-  const shelf = copy?.shelf && copy.shelf !== '?' ? ` (shelf ${copy.shelf})` : '';
+  // Where it goes back: "(Helpdesk, Level 2 · shelf B3)", either part alone, or nothing when neither is set.
+  const place = [copy?.location ?? '', copy?.shelf && copy.shelf !== '?' ? `shelf ${copy.shelf}` : ''].filter(Boolean).join(' · ');
+  const shelf = place ? ` (${place})` : '';
   const out = (text: string, button?: Outgoing['button']): Outgoing => ({ chatId: loan.tg_id, text, ...(button ? { button } : {}) });
   switch (row.kind) {
     case 'borrowed': {

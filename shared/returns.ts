@@ -61,6 +61,7 @@ function resultFor(db: ReadDb, copy: CopyRow, verdict: ReturnVerdict, attempt: n
     title: game?.title ?? copy.code,
     gameId: copy.game_id,
     shelf: copy.shelf,
+    location: copy.location,
     triesLeft: verdict === 'retry' ? MAX_TRIES - attempt : 0,
     forSomeoneElse: loan.tg_id !== me,
   };

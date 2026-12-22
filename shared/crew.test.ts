@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { borrow } from './borrow.ts';
-import { CMSG, setWeight, addGame, setBoxPhoto, approveVideo, borrowFor, cleanShelf, crewPhoto, resolveCheck, restoreCopy, setCopyStatus, setShelf } from './crew.ts';
+import {
+  CMSG, LOCATION_MAX, setWeight, addGame, setBoxPhoto, approveVideo, borrowFor, cleanLocation, cleanShelf, crewPhoto, resolveCheck, restoreCopy, setCopyStatus,
+  setLocation, setShelf,
+} from './crew.ts';
 import { returnCopy } from './returns.ts';
 import type { TelegramUser } from './initdata.ts';
 import type { CopyRow, GameRow, LoanRow, StatusEventRow } from './rows.ts';
@@ -13,7 +16,7 @@ const game: GameRow = {
   hook_ok: false, howto_url: '', howto_title: '', howto_ok: false, box_photo_file_id: '', active: true,
 };
 const copy: CopyRow = {
-  code: 'SPL-A', game_id: 'SPL', set_letter: 'A', shelf: 'B3', weight_g: 500, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '',
+  code: 'SPL-A', game_id: 'SPL', set_letter: 'A', shelf: 'B3', weight_g: 500, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '', location: '',
 };
 const flagged: LoanRow = {
   loan_id: 'L-9', code: 'SPL-A', tg_id: '1', borrowed_at: '', due_on: '2026-11-30', returned_at: '2026-11-30T20:00:00+08:00',
@@ -152,6 +155,19 @@ describe('copy status and shelf (crew)', () => {
     expect(t.copies[0]!.shelf).toBe('C1');
     expect(setShelf(db, user('9'), 'SPL-A', '', NOW)).toMatchObject({ code: 'conflict' });
   });
+
+  it('location: crew only, one tidy line of at most 40 characters, can be cleared, and members see it', () => {
+    const { t, db } = setup();
+    expect(cleanLocation('  Helpdesk,\n  Level 2 ')).toBe('Helpdesk, Level 2');
+    expect(cleanLocation('x'.repeat(60))).toHaveLength(LOCATION_MAX);
+    expect(setLocation(db, user('1'), 'SPL-A', 'Helpdesk', NOW)).toMatchObject({ code: 'forbidden' });
+    expect(setLocation(db, user('9'), 'ZZZ-Z', 'Helpdesk', NOW)).toMatchObject({ code: 'not_found' });
+    expect(setLocation(db, user('9'), 'spl-a', ' Helpdesk,  Level 2 ', NOW)).toEqual({ ok: true, data: { code: 'SPL-A', location: 'Helpdesk, Level 2' } });
+    expect(t.copies[0]).toMatchObject({ location: 'Helpdesk, Level 2', shelf: 'B3', updated_at: '2026-11-30T21:05:00+08:00' });
+    expect(copyView(db, '1', 'SPL-A')).toMatchObject({ location: 'Helpdesk, Level 2', shelf: 'B3' });
+    expect(setLocation(db, user('9'), 'SPL-A', '   ', NOW)).toEqual({ ok: true, data: { code: 'SPL-A', location: '' } });
+    expect(t.copies[0]!.location).toBe('');
+  });
 });
 
 describe('borrowFor (lend to someone without Telegram)', () => {
@@ -191,7 +207,10 @@ describe('add a game and box photos (crew)', () => {
     expect(out).toEqual({ ok: true, data: { gameId: expect.stringMatching(/^[A-Z0-9]{3}$/), codes: [expect.stringMatching(/-A$/), expect.stringMatching(/-B$/)] } });
     const id = out.ok ? out.data.gameId : '';
     expect(t.games.at(-1)).toMatchObject({ game_id: id, title: 'Catan', mood: 'brainy', active: true });
-    expect(t.copies.filter((c) => c.game_id === id).map((c) => [c.shelf, c.weight_g])).toEqual([['C1', 1200], ['?', 1190]]);
+    expect(t.copies.filter((c) => c.game_id === id).map((c) => [c.shelf, c.weight_g, c.location])).toEqual([['C1', 1200, ''], ['?', 1190, '']]);
+    const withPlace = addGame(db, user('9'), { ...g, title: 'Carcassonne', copies: [{ shelf: 'c2', weightG: 900, location: ' Helpdesk,  Level 2 ' }] }, NOW);
+    const placeId = withPlace.ok ? withPlace.data.gameId : '';
+    expect(t.copies.find((c) => c.game_id === placeId)).toMatchObject({ shelf: 'C2', location: 'Helpdesk, Level 2' });
     expect(copyView(db, '1', `${id}-A`)).toMatchObject({ title: 'Catan', status: 'free' });
   });
 

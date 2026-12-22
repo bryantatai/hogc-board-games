@@ -17,7 +17,7 @@ const game = (id: string, title: string): GameRow => ({
 });
 const copy = (code: string, weight: number | null, over: Partial<CopyRow> = {}): CopyRow => ({
   code, game_id: code.split('-')[0]!, set_letter: code.split('-')[1]!, shelf: 'A2', weight_g: weight, tolerance_g: null,
-  status: 'Active', status_reason: '', updated_at: '', ...over,
+  status: 'Active', status_reason: '', updated_at: '', location: '', ...over,
 });
 const member = (tgId: string): MemberRow => ({
   tg_id: tgId, first_name: 'X', username: '', cg: 'BE5', consent_version: '1', consent_at: '', write_access: 'unknown', created_at: '',
@@ -77,7 +77,7 @@ describe('returnCopy', () => {
     const out = ret(db, '100', 'cdn-b', 506);
     expect(out).toEqual({
       ok: true,
-      result: { verdict: 'ok', code: 'CDN-B', title: 'Codenames', gameId: 'CDN', shelf: 'A2', triesLeft: 0, forSomeoneElse: false },
+      result: { verdict: 'ok', code: 'CDN-B', title: 'Codenames', gameId: 'CDN', shelf: 'A2', location: '', triesLeft: 0, forSomeoneElse: false },
     });
     expect(t.loans[0]).toMatchObject({ returned_at: '2026-11-30T21:05:00+08:00', returned_by: '100', check_result: 'ok', flagged_at: '' });
     expect(t.attempts).toEqual([

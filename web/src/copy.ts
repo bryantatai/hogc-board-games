@@ -128,6 +128,8 @@ export const T = {
   videoHowto: 'How-to',
   watchedOk: 'Watched and OK',
   shelfLabel: 'Shelf',
+  locationLabel: 'Location',
+  locationPlaceholder: 'e.g. Helpdesk, Level 2',
   reasonPlaceholder: 'Why? e.g. box damaged',
   save: 'Save',
   saved: 'Saved',

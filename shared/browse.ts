@@ -16,6 +16,8 @@ export interface BrowseGame {
   total: number;
   /** Where to find a free copy (or any copy when none is free). */
   shelf: string;
+  /** Where that same copy is kept ("Helpdesk, Level 2"); "" when not set. */
+  location: string;
   /** The one-line hook (the catalogue pitch); "" when there is none. */
   pitch: string;
   /** Crew took a box photo (shown instead of the publisher cover). */
@@ -133,6 +135,7 @@ export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
       const mine = copies.filter((c) => c.game_id === g.game_id);
       if (mine.length === 0) return null;
       const free = mine.filter((c) => !busy.has(c.code));
+      const where = (free[0] ?? mine[0])!;
       return {
         gameId: g.game_id,
         title: g.title,
@@ -142,7 +145,8 @@ export function browseView(db: ReadDb, tgId: string, now: Date): Browse {
         rank: g.loans_rank,
         free: free.length,
         total: mine.length,
-        shelf: (free[0] ?? mine[0])!.shelf,
+        shelf: where.shelf,
+        location: where.location,
         pitch: pitchOf(g.pitch),
         boxPhoto: g.box_photo_file_id !== '',
         ...videosOf(g),

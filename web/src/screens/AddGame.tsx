@@ -43,6 +43,8 @@ export function AddGameForm({ api, onAdded, onClose }: { api: Api; onAdded: () =
   const [minutes, setMinutes] = useState('');
   const [mood, setMood] = useState('');
   const [pitch, setPitch] = useState('');
+  // One location for the new game's boxes (they usually sit together); each box can be changed later on its page.
+  const [location, setLocation] = useState('');
   const [copies, setCopies] = useState<CopyDraft[]>([{ shelf: '', weight: '' }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -53,7 +55,7 @@ export function AddGameForm({ api, onAdded, onClose }: { api: Api; onAdded: () =
     setBusy(true);
     setError('');
     const r = await api.call('crew.addGame', {
-      title, players, minutes, mood, pitch, copies: copies.map((c) => ({ shelf: c.shelf, weightG: Number(c.weight) })),
+      title, players, minutes, mood, pitch, copies: copies.map((c) => ({ shelf: c.shelf, weightG: Number(c.weight), location })),
     });
     setBusy(false);
     if (r.kind === 'ok') {
@@ -83,6 +85,7 @@ export function AddGameForm({ api, onAdded, onClose }: { api: Api; onAdded: () =
               setMood('');
               setPitch('');
               setCopies([{ shelf: '', weight: '' }]);
+              // The next game is probably kept in the same place: the location stays filled in.
               setDone(null);
             }}
           >
@@ -127,6 +130,10 @@ export function AddGameForm({ api, onAdded, onClose }: { api: Api; onAdded: () =
       <label class="af">
         <span>{T.fPitch}</span>
         <input value={pitch} maxLength={200} placeholder={T.fPitchHint} onInput={(e) => setPitch((e.currentTarget as HTMLInputElement).value)} />
+      </label>
+      <label class="af">
+        <span>{T.locationLabel}</span>
+        <input value={location} maxLength={40} placeholder={T.locationPlaceholder} onInput={(e) => setLocation((e.currentTarget as HTMLInputElement).value)} />
       </label>
       {copies.map((c, i) => (
         <div class="af-row" key={i}>

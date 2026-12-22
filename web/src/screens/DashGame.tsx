@@ -1,5 +1,5 @@
 // Crew: one game's page, opened from the Games list or a Today row (Telegram's Back returns to where you were).
-// Copies first: where each box is, its shelf and weight with one Save, and plain buttons to take a box out of use
+// Copies first: where each box is, its location, shelf and weight with one Save, and plain buttons to take a box out of use
 // or bring it back. Videos and the box photo follow. Status always carries an icon and a word, never colour alone.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DashCheck, DashGame, DashLoan } from '../../../shared/dashboard.ts';
@@ -39,7 +39,7 @@ function CopyState({ c, loan, checking }: { c: Copy; loan?: DashLoan; checking: 
   return <span class="st st-ok">✅ {T.stOnShelf}</span>;
 }
 
-/** One box: shelf and weight share one Save; status changes are their own buttons and ask why. */
+/** One box: location, shelf and weight share one Save; status changes are their own buttons and ask why. */
 function CopyCard({
   c,
   loan,
@@ -57,6 +57,7 @@ function CopyCard({
 }) {
   // A draft is what the crew person typed; null means "show what the Sheet has".
   const [shelf, setShelf] = useState<string | null>(null);
+  const [loc, setLoc] = useState<string | null>(null);
   const [weight, setWeight] = useState<string | null>(null);
   const [busy, setBusy] = useState<'' | 'save' | 'status'>('');
   const [ask, setAsk] = useState<'' | 'Missing' | 'Inactive'>('');
@@ -67,8 +68,13 @@ function CopyCard({
   const shelfV = shelf ?? curShelf;
   const weightV = weight ?? (c.weightG ? String(c.weightG) : '');
   const shelfDirty = shelfV.trim() !== '' && shelfV.trim() !== curShelf;
+  // `?? ''`: a backend from before the location column sends none (the web app can go live first).
+  const curLoc = c.location ?? '';
+  const locV = loc ?? curLoc;
+  // Location may be cleared (blank = not set); spaces count the way the server cleans them.
+  const locDirty = locV.replace(/\s+/g, ' ').trim() !== curLoc;
   const weightDirty = Number(weightV) > 0 && Number(weightV) !== c.weightG;
-  const dirty = shelfDirty || weightDirty;
+  const dirty = shelfDirty || locDirty || weightDirty;
 
   const save = async () => {
     if (!dirty || busy) return;
@@ -79,6 +85,10 @@ function CopyCard({
       const r = await api.call('crew.shelf', { code: c.code, shelf: shelfV });
       if (r.kind !== 'ok') errors.push(`${T.shelfLabel}: ${r.message || T.unreachableHint}`);
     }
+    if (locDirty) {
+      const r = await api.call('crew.location', { code: c.code, location: locV });
+      if (r.kind !== 'ok') errors.push(`${T.locationLabel}: ${r.message || T.unreachableHint}`);
+    }
     if (weightDirty) {
       const r = await api.call('crew.weight', { code: c.code, weightG: Number(weightV) });
       if (r.kind !== 'ok') errors.push(`${T.fWeight}: ${r.message || T.unreachableHint}`);
@@ -87,6 +97,7 @@ function CopyCard({
     setBusy('');
     if (errors.length > 0) return setMsg({ ok: false, text: errors.join(' ') });
     setShelf(null);
+    setLoc(null);
     setWeight(null);
     setMsg({ ok: true, text: T.saved });
   };
@@ -120,6 +131,17 @@ function CopyCard({
       {c.status === 'Active' && !c.weightG && <p class="cc-note warn">⚖️ {T.notWeighedHint}</p>}
 
       <div class="cc-fields">
+        <label class={`cf cf-wide${locDirty ? ' edited' : ''}`}>
+          <span>{T.locationLabel}</span>
+          <input
+            value={locV}
+            maxLength={40}
+            placeholder={T.locationPlaceholder}
+            autocomplete="off"
+            onInput={(e) => edit(setLoc, (e.currentTarget as HTMLInputElement).value)}
+            onKeyDown={(e) => e.key === 'Enter' && void save()}
+          />
+        </label>
         <label class={`cf${shelfDirty ? ' edited' : ''}`}>
           <span>{T.shelfLabel}</span>
           <input

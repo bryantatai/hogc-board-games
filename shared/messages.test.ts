@@ -9,7 +9,7 @@ const game: GameRow = {
   game_id: 'SPL', title: 'Splendor', players: '', minutes: '', mood: '', pitch: '', loans_rank: 1, hook_url: '', hook_title: '',
   hook_ok: false, howto_url: '', howto_title: '', howto_ok: false, box_photo_file_id: '', active: true,
 };
-const copy: CopyRow = { code: 'SPL-A', game_id: 'SPL', set_letter: 'A', shelf: 'B3', weight_g: 1, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '' };
+const copy: CopyRow = { code: 'SPL-A', game_id: 'SPL', set_letter: 'A', shelf: 'B3', weight_g: 1, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '', location: '' };
 const member = (id: string, name: string, wa: string): MemberRow => ({
   tg_id: id, first_name: name, username: '', cg: '', consent_version: '1', consent_at: '', write_access: wa, created_at: '',
 });
@@ -33,6 +33,17 @@ describe('compose', () => {
     expect(text('crew_ok')).toContain('all good');
     expect(text('crew_missing')).toContain('some pieces are missing');
     expect(text('due_tonight')).toBe('already returned');
+  });
+
+  it('"returned" says where it goes back: location and shelf, either alone, or neither', () => {
+    const returned = (over: Partial<CopyRow>) => {
+      const d = memoryDb({ games: [game], copies: [{ ...copy, ...over }], loans: [loan('L1', '2026-11-30', { returned_at: 'x' })], members: [member('1', 'Jia Hui', 'allowed')] });
+      const m = compose(d, queued('L1', 'returned', NOW));
+      return 'skip' in m ? m.skip : m.text;
+    };
+    expect(returned({ location: 'Helpdesk, Level 2' })).toBe('✅ Splendor is returned (Helpdesk, Level 2 · shelf B3). Thank you!');
+    expect(returned({ location: 'Helpdesk, Level 2', shelf: '?' })).toBe('✅ Splendor is returned (Helpdesk, Level 2). Thank you!');
+    expect(returned({ location: '', shelf: '?' })).toBe('✅ Splendor is returned. Thank you!');
   });
 
   it('due tonight / overdue carry a Return now button that opens this copy', () => {

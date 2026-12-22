@@ -48,6 +48,7 @@ export const STYLE: Record<TabName, TabStyle> = {
       status: 'Active (borrowable) · Inactive (hidden) · Missing. Change it in the app to keep a history.',
       status_reason: 'Why the status was set.',
       updated_at: 'Last change (Singapore time).',
+      location: 'Where the box is kept, e.g. Helpdesk, Level 2. Members see it above the shelf. Blank = not set.',
     },
     hidden: [],
     lists: { status: ['Active', 'Inactive', 'Missing'] },
@@ -239,7 +240,7 @@ export const CLEAN: Partial<Record<TabName, Record<string, (v: unknown) => unkno
   };
   return {
     Games: { game_id: upper, title: text, pitch: text, mood: lower, hook_ok: bool(false), howto_ok: bool(false), active: bool(true) },
-    Copies: { code: upper, game_id: upper, shelf: (v) => (v === '' ? '?' : upper(v)), status, status_reason: text },
+    Copies: { code: upper, game_id: upper, shelf: (v) => (v === '' ? '?' : upper(v)), status, status_reason: text, location: text },
     Members: { first_name: text, cg: (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().toUpperCase() : v) },
     Loans: { code: upper, by_crew: bool(false) },
     Crew: { name: text, role: lower, active: bool(true) },

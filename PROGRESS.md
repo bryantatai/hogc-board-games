@@ -136,6 +136,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 11 Dec | Settings `scale_returns`: off (default) / crew / on | Switch it on for crew first, then everyone, without a release | No |
 | 11 Dec | Scale off or not reporting → Weigh now goes on and the return goes to a crew check with the photo | Members are never stuck, and never type a weight | No |
 | 11 Dec | Scale readings live in the script cache, not the Sheet; the scale signs its reports with `SCALE_KEY` (Script Properties) | They change every time a box moves and matter for minutes | No |
+| 22 Dec | Each box gets a location (PO): Copies `location`, free text ≤ 40 characters, set per box on the crew game page (`crew.location`, blank clears it) and once for all boxes in Add a game. Members see it above the shelf code (Where it is, the copy screen, "put it back", the returned message). The migration `location-2026-12-22` adds the column; until then the app reads it blank | Boxes are not all in one place; the shelf code alone doesn't say which room or cabinet | No |
 
 ## Blocked
 - Nothing.

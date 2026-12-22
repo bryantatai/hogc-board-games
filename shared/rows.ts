@@ -8,7 +8,7 @@ export const TABS = {
     'game_id', 'title', 'players', 'minutes', 'mood', 'pitch', 'loans_rank', 'hook_url', 'hook_title', 'hook_ok',
     'howto_url', 'howto_title', 'howto_ok', 'box_photo_file_id', 'active',
   ],
-  Copies: ['code', 'game_id', 'set_letter', 'shelf', 'weight_g', 'tolerance_g', 'status', 'status_reason', 'updated_at'],
+  Copies: ['code', 'game_id', 'set_letter', 'shelf', 'weight_g', 'tolerance_g', 'status', 'status_reason', 'updated_at', 'location'],
   Members: ['tg_id', 'first_name', 'username', 'cg', 'consent_version', 'consent_at', 'write_access', 'created_at'],
   Loans: [
     'loan_id', 'code', 'tg_id', 'borrowed_at', 'due_on', 'returned_at', 'returned_by', 'check_result', 'flagged_at',
@@ -32,6 +32,7 @@ export type Header<T extends TabName> = (typeof TABS)[T][number];
  */
 export const OPTIONAL_COLUMNS: Readonly<Partial<Record<TabName, readonly string[]>>> = {
   ReturnAttempts: ['weighed_by'],
+  Copies: ['location'],
 };
 
 /** Columns that hold numbers. Every other column is stored as plain text (Sheets format "@"). */
@@ -81,6 +82,8 @@ export interface CopyRow {
   status: CopyStatusCell;
   status_reason: string;
   updated_at: string;
+  /** Where the box is kept, e.g. "Helpdesk, Level 2" (free text set by crew; members see it with the shelf). Blank = not set. */
+  location: string;
 }
 
 export interface MemberRow {
@@ -225,6 +228,7 @@ export function toCopyRow(r: RawRow): CopyRow {
     status: cellCopyStatus(r.status),
     status_reason: cellText(r.status_reason),
     updated_at: cellText(r.updated_at),
+    location: cellText(r.location),
   };
 }
 

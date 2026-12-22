@@ -4,7 +4,7 @@
 import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode, ScaleView } from './api.ts';
 import { borrow, borrowMany, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
-import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setShelf } from './crew.ts';
+import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setLocation, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy, weighNow } from './returns.ts';
@@ -239,6 +239,12 @@ export const ACTIONS: ActionTable = {
     parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && typeof p.shelf === 'string' && p.shelf.length <= 20 ? { code: p.code, shelf: p.shelf } : null),
     run: ({ db, user, now }, { code, shelf }) => unwrap(setShelf(db, user, code, shelf, now)),
   },
+  'crew.location': {
+    access: 'write',
+    parse: (p) =>
+      isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && typeof p.location === 'string' && p.location.length <= 120 ? { code: p.code, location: p.location } : null,
+    run: ({ db, user, now }, { code, location }) => unwrap(setLocation(db, user, code, location, now)),
+  },
   'crew.borrowFor': {
     access: 'write',
     parse: (p) =>
@@ -255,10 +261,12 @@ export const ACTIONS: ActionTable = {
       const title = str(p.title, 80), players = str(p.players, 20), minutes = str(p.minutes, 20), mood = str(p.mood, 20), pitch = str(p.pitch, 300);
       if (title === null || players === null || minutes === null || mood === null || pitch === null) return null;
       const copies = p.copies.map((c: unknown) =>
-        isObject(c) && typeof c.shelf === 'string' && c.shelf.length <= 20 && typeof c.weightG === 'number' ? { shelf: c.shelf, weightG: c.weightG } : null,
+        isObject(c) && typeof c.shelf === 'string' && c.shelf.length <= 20 && typeof c.weightG === 'number' && (c.location === undefined || (typeof c.location === 'string' && c.location.length <= 120))
+          ? { shelf: c.shelf, weightG: c.weightG, location: typeof c.location === 'string' ? c.location : '' }
+          : null,
       );
       if (copies.some((c) => c === null)) return null;
-      return { title, players, minutes, mood, pitch, copies: copies as { shelf: string; weightG: number }[] };
+      return { title, players, minutes, mood, pitch, copies: copies as { shelf: string; weightG: number; location: string }[] };
     },
     run: ({ db, user, now }, g) => unwrap(addGame(db, user, g, now)),
   },

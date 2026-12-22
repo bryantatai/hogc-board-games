@@ -473,7 +473,10 @@ export function SpotScreen({ g, onOpenVideo }: { g: BrowseGame; onOpenVideo: (ur
         <span class="sc-pin">
           <Icon.pin />
         </span>
-        <span class="sc-l">{T.shelf}</span>
+        <span class="sc-txt">
+          {g.location && <span class="sc-loc">{g.location}</span>}
+          <span class="sc-l">{T.shelf}</span>
+        </span>
         <b class="sc-code">{g.shelf || '?'}</b>
       </section>
       {(!g.shelf || g.shelf === '?') && <p class="hint left">{T.shelfUnknown}</p>}

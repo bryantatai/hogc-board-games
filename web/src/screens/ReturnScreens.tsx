@@ -439,7 +439,10 @@ export function ReturnedScreen({ result, onDone }: { result: ReturnResult; onDon
         </h1>
         <div class="shelfput">
           <Icon.pin />
-          <span>{T.putBack}</span>
+          <span>
+            {T.putBack}
+            {result.location && <small class="sp-loc">{result.location}</small>}
+          </span>
           <b>{result.shelf || '?'}</b>
         </div>
       </div>

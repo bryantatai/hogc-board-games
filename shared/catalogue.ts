@@ -97,6 +97,7 @@ export function buildCatalogue(gamesCsv: string, weightsCsv: string, updatedAt: 
         status: 'Active',
         status_reason: '',
         updated_at: updatedAt,
+        location: '',
       });
     });
   }

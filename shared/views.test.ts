@@ -8,7 +8,7 @@ const game = (id: string, title: string, over: Partial<GameRow> = {}): GameRow =
 });
 const copy = (code: string, over: Partial<CopyRow> = {}): CopyRow => ({
   code, game_id: code.split('-')[0]!, set_letter: code.split('-')[1]!, shelf: 'A2', weight_g: 512, tolerance_g: 10,
-  status: 'Active', status_reason: '', updated_at: '', ...over,
+  status: 'Active', status_reason: '', updated_at: '', location: '', ...over,
 });
 const loan = (code: string, tgId: string, over: Partial<LoanRow> = {}): LoanRow => ({
   loan_id: 'L1', code, tg_id: tgId, borrowed_at: '', due_on: '', returned_at: '', returned_by: '', check_result: '',
@@ -61,7 +61,7 @@ describe('roles and sessions', () => {
 describe('copyView', () => {
   it('shows a free copy with counts across Active copies of the game', () => {
     expect(copyView(db, '100', 'cdn-b')).toEqual({
-      code: 'CDN-B', title: 'Codenames', gameId: 'CDN', status: 'free', availableCount: 1, totalCount: 1, shelf: 'A2',
+      code: 'CDN-B', title: 'Codenames', gameId: 'CDN', status: 'free', availableCount: 1, totalCount: 1, shelf: 'A2', location: '',
       mine: false, players: '2-8', minutes: '15', mood: 'party',
     });
   });

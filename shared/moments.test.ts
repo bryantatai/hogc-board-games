@@ -11,7 +11,7 @@ const game: GameRow = {
   game_id: 'TTB', title: 'Throw Throw Burrito', players: '', minutes: '', mood: '', pitch: '', loans_rank: 1, hook_url: '', hook_title: '',
   hook_ok: false, howto_url: '', howto_title: '', howto_ok: false, box_photo_file_id: '', active: true,
 };
-const copy: CopyRow = { code: 'TTB-A', game_id: 'TTB', set_letter: 'A', shelf: '', weight_g: 1, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '' };
+const copy: CopyRow = { code: 'TTB-A', game_id: 'TTB', set_letter: 'A', shelf: '', weight_g: 1, tolerance_g: null, status: 'Active', status_reason: '', updated_at: '', location: '' };
 const member = (id: string, name: string): MemberRow => ({ tg_id: id, first_name: name, username: '', cg: 'BE5', consent_version: '1', consent_at: '', write_access: '', created_at: '' });
 const loan = (tg: string, over: Partial<LoanRow> = {}): LoanRow => ({
   loan_id: 'L-' + tg, code: 'TTB-A', tg_id: tg, borrowed_at: '', due_on: '', returned_at: '', returned_by: '', check_result: '',

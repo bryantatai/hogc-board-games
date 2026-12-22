@@ -9,6 +9,7 @@ import { sgtIso } from '../../shared/time.ts';
 import { appendRows, readTable } from './sheet.ts';
 import { readConfig } from './config.ts';
 import { openBook, withScriptLock } from './sheet.ts';
+import { STYLE } from './tidy-plan.ts';
 
 interface Approval {
   gameId: string;
@@ -225,6 +226,25 @@ function addScaleSetup(book: GasSpreadsheet): string {
   return done.join(', ') || 'already there';
 }
 
+/** Where each box is kept (PO, 22 Dec 2026): a location column on Copies, next to the shelf code. Starts blank. */
+function addCopyLocation(book: GasSpreadsheet): string {
+  const sheet = book.getSheetByName('Copies');
+  if (!sheet) return 'no Copies tab';
+  const width = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, Math.max(width, 1)).getValues()[0]!.map((h) => String(h ?? '').trim());
+  if (headers.includes('location')) return 'already there';
+  // At the end, so no column people added (like "↳ game (auto)") is written over; the app finds it by name.
+  sheet.getRange(1, width + 1, 1, 1).setValues([['location']]);
+  // The same header note and colour the tidy step gives the other columns (tidy itself has already run by now).
+  sheet.getRange(1, width + 1).setBackground('#FFF4D2').setFontColor('#111111').setNote(STYLE.Copies.notes.location ?? '');
+  try {
+    CacheService.getScriptCache().put('ver:Copies', String(Date.now()), 21_600);
+  } catch {
+    // shows within a minute anyway
+  }
+  return 'location column';
+}
+
 const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'videos-2026-12-01', run: approveCheckedVideos },
   { id: 'titles-2026-12-01', run: cleanTitles },
@@ -237,6 +257,7 @@ const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'shorts-po3-2026-12-01', run: useShorts },
   { id: 'videos-po4-2026-12-01', run: useShorts },
   { id: 'scale-2026-12-11', run: addScaleSetup },
+  { id: 'location-2026-12-22', run: addCopyLocation },
 ];
 
 export function runMigrations(): void {

@@ -45,6 +45,8 @@ export interface CopyView {
   /** Active copies of this game. */
   totalCount: number;
   shelf: string;
+  /** Where the box is kept, e.g. "Helpdesk, Level 2"; "" when crew haven't set one. */
+  location: string;
   /** "J.H." when the copy is out with someone else. */
   outWithInitials?: string;
   /** The copy is out with the person asking. */
@@ -152,6 +154,7 @@ export interface ReturnResult {
   title: string;
   gameId: string;
   shelf: string;
+  location: string;
   triesLeft: number;
   /** The loan was someone else's ("Return it for them"). */
   forSomeoneElse: boolean;
@@ -195,9 +198,10 @@ export interface ActionMap {
   };
   'crew.weight': { payload: { code: string; weightG: number }; data: { code: string; weightG: number } };
   'crew.shelf': { payload: { code: string; shelf: string }; data: { code: string; shelf: string } };
+  'crew.location': { payload: { code: string; location: string }; data: { code: string; location: string } };
   'crew.borrowFor': { payload: { code: string; name: string; cg: string }; data: { loanId: string; code: string; name: string } };
   'crew.addGame': {
-    payload: { title: string; players: string; minutes: string; mood: string; pitch: string; copies: { shelf: string; weightG: number }[] };
+    payload: { title: string; players: string; minutes: string; mood: string; pitch: string; copies: { shelf: string; weightG: number; location?: string }[] };
     data: { gameId: string; codes: string[] };
   };
   'crew.boxPhoto': { payload: { gameId: string; photo: string }; data: { gameId: string } };

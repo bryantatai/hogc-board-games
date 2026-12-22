@@ -20,7 +20,7 @@ const game = (id: string, title: string): GameRow => ({
 });
 const copy = (code: string, weight: number | null, over: Partial<CopyRow> = {}): CopyRow => ({
   code, game_id: code.split('-')[0]!, set_letter: code.split('-')[1]!, shelf: 'A2', weight_g: weight, tolerance_g: null,
-  status: 'Active', status_reason: '', updated_at: '', ...over,
+  status: 'Active', status_reason: '', updated_at: '', location: '', ...over,
 });
 const member = (tgId: string): MemberRow => ({
   tg_id: tgId, first_name: 'X', username: '', cg: 'BE5', consent_version: '1', consent_at: '', write_access: 'unknown', created_at: '',

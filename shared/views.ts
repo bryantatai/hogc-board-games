@@ -210,6 +210,7 @@ export function copyView(db: ReadDb, tgId: string, rawCode: string): CopyView | 
     availableCount: activeSiblings.filter((c) => !unavailable(c.code)).length,
     totalCount: activeSiblings.length,
     shelf: copy.shelf,
+    location: copy.location,
     mine,
     players: game.players,
     minutes: game.minutes,
