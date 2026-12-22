@@ -137,8 +137,12 @@ export interface ScaleView {
   /** tare: on, but it reads below zero and needs zeroing (empty it, tap Zero on its page) before its weights count. */
   state: 'placed' | 'empty' | 'off' | 'tare';
   grams: number | null;
-  /** Seconds since the scale last reported (null: never). */
+  /** Seconds since the scale last reported (null: not in the last 6 hours). */
   seenSecondsAgo: number | null;
+  /** Returns use the scale (Settings scale_returns), so crew should see it even when it hasn't checked in. */
+  inUse: boolean;
+  /** Its last Wi-Fi signal was weak (below -75 dBm): it may drop off. */
+  weakSignal: boolean;
 }
 
 /** Never contains the expected weight, the difference or the tolerance. */

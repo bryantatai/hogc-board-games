@@ -9,7 +9,7 @@ import { readConfig } from './config.ts';
 import { CACHED_TABS, dropCached, sheetDb, warmStartupCache } from './db.ts';
 import { installTriggers } from './jobs.ts';
 import { photoFolder, readPhoto, savePhoto } from './photos.ts';
-import { cacheChangeLog, cacheScaleStore, handleScaleReport } from './scale-store.ts';
+import { cacheChangeLog, cacheScaleStore, handleScaleReport, sheetScaleLog } from './scale-store.ts';
 import { isOnline } from '../../shared/scale.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
 export { tidySheet } from './tidy.ts';
@@ -120,8 +120,11 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
       return json(fail('invalid', 'Bad request.'));
     }
     const action = typeof body === 'object' && body !== null ? String((body as { action?: unknown }).action) : '';
-    // The connected scale: signed with its own key, not Telegram. No Sheet, no lock.
-    if (action === 'scale.report') return json(handleScaleReport(body as Record<string, unknown>, cfg.scaleKey, cacheScaleStore()));
+    // The connected scale: signed with its own key, not Telegram. No Sheet and no lock, except to add a ScaleLog row
+    // when something changed (it came online, restarted, needs zeroing).
+    if (action === 'scale.report') {
+      return json(handleScaleReport(body as Record<string, unknown>, cfg.scaleKey, cacheScaleStore(), sheetScaleLog(() => openBook(cfg.sheetId))));
+    }
     if (!cfg.botToken) throw new SetupError('BOT_TOKEN is not set in Script Properties.');
     let openedSheet = false;
     const book = () => {

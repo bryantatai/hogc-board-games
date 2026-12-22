@@ -8,11 +8,11 @@ import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, r
 import { dashboardView } from './dashboard.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy, weighNow } from './returns.ts';
-import { isOnline, zeroView, type ScaleStore } from './scale.ts';
+import { WEAK_SIGNAL_DBM, isOnline, scaleReturnsFor, zeroView, type ScaleStore } from './scale.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
 import { isRequestId } from './request-id.ts';
-import { copyView, roleOf, sessionView, type WriteDb } from './views.ts';
+import { copyView, roleOf, sessionView, type ReadDb, type WriteDb } from './views.ts';
 
 /** Throw this from an action to answer {ok:false, code, message}. */
 export class ActionError extends Error {
@@ -70,7 +70,7 @@ export const ACTIONS: ActionTable = {
     parse: () => ({}),
     run: ({ db, user, scale }) => {
       crewOnly(db, user.id);
-      return scaleView(scale);
+      return scaleView(scale, db);
     },
   },
   'crew.live': {
@@ -78,7 +78,7 @@ export const ACTIONS: ActionTable = {
     parse: () => ({}),
     run: ({ db, user, scale, changes }) => {
       crewOnly(db, user.id);
-      return { scale: scaleView(scale), changed: changes?.stamp() ?? '', zero: scale ? zeroView(scale.command(), scale.now()) : null };
+      return { scale: scaleView(scale, db), changed: changes?.stamp() ?? '', zero: scale ? zeroView(scale.command(), scale.now()) : null };
     },
   },
   'crew.scaleZero': {
@@ -315,7 +315,7 @@ function crewOnly(db: WriteDb, userId: string): void {
 }
 
 /** What crew see of the scale: the weight only when it's on, zeroed right, and something is on the plate. */
-function scaleView(scale: ScaleStore | null): ScaleView {
+function scaleView(scale: ScaleStore | null, db: ReadDb): ScaleView {
   const s = scale?.state() ?? null;
   const now = scale?.now() ?? Date.now();
   const online = isOnline(s, now);
@@ -324,6 +324,8 @@ function scaleView(scale: ScaleStore | null): ScaleView {
     state: !online ? 'off' : s.needsTare ? 'tare' : s.state,
     grams: online && !s.needsTare && s.state === 'placed' ? s.grams : null,
     seenSecondsAgo: s ? Math.max(0, Math.round((now - s.seenAt) / 1000)) : null,
+    inUse: scaleReturnsFor(db, 'crew'),
+    weakSignal: online && s.rssi !== undefined && s.rssi < WEAK_SIGNAL_DBM,
   };
 }
 

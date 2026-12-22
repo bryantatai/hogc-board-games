@@ -27,7 +27,12 @@ export interface ScaleReport {
 export interface ScaleState extends ScaleReport {
   seenAt: number;
   placedAt: number;
+  /** Its Wi-Fi signal at that report, dBm (newer firmware only). */
+  rssi?: number;
 }
+
+/** Below this the scale's Wi-Fi signal is weak enough to drop off now and then. */
+export const WEAK_SIGNAL_DBM = -75;
 
 /** A Weigh now: the reading taken for one return. Kept by the backend; members only ever get its id. */
 export interface WeighCapture {
@@ -148,10 +153,96 @@ export function takeReport(store: ScaleStore, body: Record<string, unknown>): { 
   const report = parseScaleReport(body);
   if (!report) return null;
   const now = store.now();
-  store.putState(applyReport(store.state(), report, now));
+  const next = applyReport(store.state(), report, now);
+  const rssi = parseScaleDiag(body).rssi;
+  if (rssi !== null) next.rssi = rssi;
+  store.putState(next);
   const cmd = store.command();
   if (cmd && cmd.doneAt === null && isZeroId(body.zeroed) && body.zeroed === cmd.id) store.putCommand({ ...cmd, doneAt: now });
   return { ok: true, zero: pendingZero(store.command(), now) };
+}
+
+// ---- The scale log: a history of the scale coming online, going off, restarting and needing zeroing ----
+
+/** What the scale says about its own health with each report (all optional: older firmware sends none). */
+export interface ScaleDiag {
+  /** Wi-Fi signal, dBm (-30 strong … -80 weak). */
+  rssi: number | null;
+  /** Seconds since the scale started. */
+  upS: number | null;
+  /** Times Wi-Fi dropped since it started. */
+  drops: number | null;
+  /** Why Wi-Fi last dropped, in words ("signal lost", "wrong password", …). */
+  why: string;
+  /** Why it last started ("power", "brownout", "no wifi", "app unreachable", …). */
+  boot: string;
+}
+
+const num = (v: unknown, lo: number, hi: number): number | null =>
+  typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v) : null;
+const words = (v: unknown): string => (typeof v === 'string' && /^[a-z0-9 -]{1,24}$/i.test(v) ? v : '');
+
+export function parseScaleDiag(body: Record<string, unknown>): ScaleDiag {
+  return {
+    rssi: num(body.rssi, -127, 0),
+    upS: num(body.up, 0, 1e9),
+    drops: num(body.drops, 0, 1e6),
+    why: words(body.why),
+    boot: words(body.boot),
+  };
+}
+
+export type ScaleStatus = 'online' | 'needs zeroing' | 'offline';
+
+/** What the log last wrote, kept by the backend (script cache), so it only writes when something changes. */
+export interface ScaleLogMemo {
+  status: ScaleStatus;
+  upS: number | null;
+  rssi: number | null;
+  seenAt: number;
+}
+
+/** One row of the scale log. */
+export interface ScaleLogEntry {
+  event: 'online' | 'offline' | 'restarted' | 'needs zeroing' | 'zeroed';
+  /** When the scale last reported (epoch ms). */
+  lastSeenAt: number;
+  details: string;
+}
+
+function duration(s: number): string {
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+export function diagText(d: ScaleDiag): string {
+  const parts: string[] = [];
+  if (d.boot) parts.push(`started by: ${d.boot}`);
+  if (d.upS !== null) parts.push(`up ${duration(d.upS)}`);
+  if (d.rssi !== null) parts.push(`signal ${d.rssi} dBm${d.rssi < WEAK_SIGNAL_DBM ? ' (weak)' : ''}`);
+  if (d.drops) parts.push(`Wi-Fi dropped ${d.drops}x${d.why ? ` (last: ${d.why})` : ''}`);
+  return parts.join(', ');
+}
+
+/** After a report: the rows to log (it came online, restarted, needs zeroing, was zeroed) and the new memo. */
+export function logAfterReport(memo: ScaleLogMemo | null, s: ScaleState, d: ScaleDiag, now: number): { entries: ScaleLogEntry[]; memo: ScaleLogMemo } {
+  const status: ScaleStatus = s.needsTare ? 'needs zeroing' : 'online';
+  const entries: ScaleLogEntry[] = [];
+  const add = (event: ScaleLogEntry['event'], details: string) => entries.push({ event, lastSeenAt: now, details });
+  if (!memo || memo.status === 'offline') add('online', diagText(d));
+  else if (memo.upS !== null && d.upS !== null && d.upS < memo.upS) add('restarted', diagText(d));
+  if (status === 'needs zeroing' && memo?.status !== 'needs zeroing') add('needs zeroing', `reads ${s.grams} g`);
+  if (status === 'online' && memo?.status === 'needs zeroing') add('zeroed', '');
+  return { entries, memo: { status, upS: d.upS, rssi: d.rssi, seenAt: now } };
+}
+
+/** Every minute: the "offline" row once the scale has gone quiet, and the new memo. */
+export function logIfOffline(memo: ScaleLogMemo | null, s: ScaleState | null, now: number): { entry: ScaleLogEntry; memo: ScaleLogMemo } | null {
+  if (!memo || memo.status === 'offline' || isOnline(s, now)) return null;
+  const quiet = Math.round((now - memo.seenAt) / 1000);
+  const details = [`nothing heard for ${duration(quiet)}`, memo.rssi !== null ? `last signal ${memo.rssi} dBm` : ''].filter(Boolean).join(', ');
+  return { entry: { event: 'offline', lastSeenAt: memo.seenAt, details }, memo: { ...memo, status: 'offline' } };
 }
 
 /** Where the backend keeps scale data (the script cache on Apps Script, memory in tests and the mock). */

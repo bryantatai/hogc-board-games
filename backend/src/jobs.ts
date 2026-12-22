@@ -1,6 +1,6 @@
 // Time-driven jobs (installed by authorize): send queued Telegram messages every minute, queue "due tonight" at
 // 22:00 and "overdue" at 09:00 Singapore time. The bot token is read from Script Properties and never logged.
-import { QUEUED, compose, dueTonight, overdue, queued, sendMessageBody, type ReminderRow } from '../../shared/messages.ts';
+import { QUEUED, SCALE_ALERT_EVERY_MS, compose, dueTonight, overdue, queued, scaleAlerts, sendMessageBody, type ReminderRow } from '../../shared/messages.ts';
 import { toReminderRow, type RawRow } from '../../shared/rows.ts';
 import { DELETED, healthFor, hiddenMomentPhotos, photosToDelete, yesterday } from '../../shared/housekeeping.ts';
 import { setting } from '../../shared/views.ts';
@@ -9,6 +9,7 @@ import { sheetDb, warmStartupCache } from './db.ts';
 import { readPhoto, savePhoto } from './photos.ts';
 import { appendRows, openBook, readTable, updateWhere, withScriptLock } from './sheet.ts';
 import { runMigrations } from './migrations.ts';
+import { cacheScaleStore, logScaleIfOffline, sheetScaleLog } from './scale-store.ts';
 import { tidyIfNeeded } from './tidy.ts';
 
 /** Bot API errors are short JSON; keep only the description, never the URL (it contains the token). */
@@ -24,6 +25,8 @@ function describeError(code: number, body: string): string {
 /** Sends every queued Reminders row and writes its result (sent / skipped: … / error: …). */
 export function sendQueued(now = new Date()): number {
   const cfg = readConfig();
+  // The scale log's "offline" row: no report arrives when the scale goes quiet, so this job notices instead.
+  logScaleIfOffline(sheetScaleLog(() => openBook(cfg.sheetId)), cacheScaleStore());
   if (!cfg.botToken) return 0;
   ensureTriggers();
   tidyIfNeeded();
@@ -53,11 +56,16 @@ export function sendQueued(now = new Date()): number {
     const db = sheetDb(() => book, { savePhoto, readPhoto });
     const results = new Map<number, string>();
     const toSend: { row: number; body: Record<string, unknown> }[] = [];
+    const scale = cacheScaleStore().state();
+    const alerts: Record<string, unknown>[] = [];
     for (const p of pending) {
       const m = compose(db, p.reminder);
       if ('skip' in m) results.set(p.row, `skipped: ${m.skip}`);
       else toSend.push({ row: p.row, body: sendMessageBody(m) });
+      // A return missed the scale: ICs hear what to do (at most once per half hour, however many miss it).
+      if (alerts.length === 0) alerts.push(...scaleAlerts(db, p.reminder, scale, now.getTime()).map(sendMessageBody));
     }
+    sendScaleAlerts(cfg.botToken, alerts);
     if (toSend.length > 0) {
       const url = `https://api.telegram.org/bot${cfg.botToken}/sendMessage`;
       let replies: GasHttpResponse[] = [];
@@ -80,6 +88,26 @@ export function sendQueued(now = new Date()): number {
     console.info(`sendQueued: ${results.size} message(s)`);
     return results.size;
   });
+}
+
+const ALERT_KEY = 'scale:icalert:v1';
+
+/** Sends the IC scale alerts, unless they went out in the last half hour. Never throws. */
+function sendScaleAlerts(botToken: string, bodies: Record<string, unknown>[]): void {
+  if (bodies.length === 0) return;
+  try {
+    const cache = CacheService.getScriptCache();
+    if (cache.get(ALERT_KEY)) return;
+    cache.put(ALERT_KEY, '1', SCALE_ALERT_EVERY_MS / 1000);
+    const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
+    const replies = UrlFetchApp.fetchAll(
+      bodies.map((b) => ({ url, method: 'post', contentType: 'application/json', payload: JSON.stringify(b), muteHttpExceptions: true })),
+    );
+    console.info(`scale alert: sent to ${replies.filter((r) => r.getResponseCode() === 200).length} of ${bodies.length} IC(s)`);
+  } catch (err) {
+    // The error text can contain the URL, which contains the token: log only its name.
+    console.warn(`scale alert: not sent (${err instanceof Error ? err.name : 'unknown'})`);
+  }
 }
 
 function queueFor(pick: typeof dueTonight, kind: 'due_tonight' | 'overdue', now: Date): number {

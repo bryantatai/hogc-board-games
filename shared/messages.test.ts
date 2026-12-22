@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { compose, dueTonight, overdue, queued, sendMessageBody } from './messages.ts';
-import type { CopyRow, GameRow, LoanRow, MemberRow } from './rows.ts';
+import { compose, dueTonight, overdue, queued, scaleAlerts, sendMessageBody } from './messages.ts';
+import type { AttemptRow, CopyRow, GameRow, LoanRow, MemberRow } from './rows.ts';
+import type { ScaleState } from './scale.ts';
 import { memoryDb } from './views.ts';
 
 const NOW = new Date('2026-11-30T14:00:00Z'); // 22:00 SGT
@@ -61,5 +62,51 @@ describe('who gets a reminder', () => {
   it('09:00: open loans past their day, once', () => {
     expect(overdue(db(loans), [], NOW).map((l) => l.loan_id)).toEqual(['L2']);
     expect(overdue(db(loans), [queued('L2', 'overdue', NOW)], NOW)).toEqual([]);
+  });
+});
+
+describe('a return that missed the scale', () => {
+  const T = NOW.getTime();
+  const tried = (by: string): AttemptRow => ({
+    attempt_id: 'A1', loan_id: 'L1', attempt: 1, typed_g: null, photo_file_id: 'f', verdict: 'crew', at: '', request_id: 'r', weighed_by: by,
+  });
+  const setup = (by: string) =>
+    memoryDb({
+      games: [game], copies: [copy], loans: [loan('L1', '2026-11-30', { returned_at: 'x', returned_by: '1', check_result: 'crew' })],
+      members: [member('1', 'Jia Hui', 'allowed'), member('7', 'Ivy', 'allowed'), member('8', 'Ian', 'unknown'), member('9', 'Cal', 'allowed')],
+      crew: [
+        { tg_id: '7', name: 'Ivy', role: 'ic', active: true },
+        { tg_id: '8', name: 'Ian', role: 'ic', active: true },
+        { tg_id: '9', name: 'Cal', role: 'crew', active: true },
+      ],
+      attempts: [tried(by)],
+    });
+  const state = (over: Partial<ScaleState> = {}): ScaleState => ({ scaleId: 's', state: 'empty', grams: 0, placement: '', seenAt: T - 600_000, placedAt: 0, ...over });
+
+  it('tells the member the scale was not ready, not that the weight looked off', () => {
+    const m = compose(setup('scale-off:W-a'), queued('L1', 'crew_checking', NOW));
+    expect('text' in m && m.text).toContain("The scale wasn't ready");
+    const typed = compose(setup('typed'), queued('L1', 'crew_checking', NOW));
+    expect('text' in typed && typed.text).toContain('looked off');
+  });
+
+  it('tells each IC who allows messages what to do when the scale is off', () => {
+    const out = scaleAlerts(setup('scale-off:W-a'), queued('L1', 'crew_checking', NOW), state({ rssi: -82 }), T);
+    expect(out.map((m) => m.chatId)).toEqual(['7']);
+    expect(out[0]!.text).toContain('The scale is offline, so a return of Splendor went to a crew check. Last heard from it 10 min ago.');
+    expect(out[0]!.text).toContain('weak');
+    expect(out[0]!.text).toContain('Unplug the scale for 5 seconds');
+    expect(scaleAlerts(setup('scale-off:W-a'), queued('L1', 'crew_checking', NOW), null, T)[0]!.text).toContain("hasn't checked in today");
+  });
+
+  it('says to zero it when it is on but needs zeroing', () => {
+    const out = scaleAlerts(setup('scale-off:W-a'), queued('L1', 'crew_checking', NOW), state({ seenAt: T - 5000, needsTare: true }), T);
+    expect(out[0]!.text).toContain('needs zeroing');
+  });
+
+  it('stays quiet for returns weighed fine or typed, and for other messages', () => {
+    expect(scaleAlerts(setup('typed'), queued('L1', 'crew_checking', NOW), null, T)).toEqual([]);
+    expect(scaleAlerts(setup('scale:W-a'), queued('L1', 'crew_checking', NOW), null, T)).toEqual([]);
+    expect(scaleAlerts(setup('scale-off:W-a'), queued('L1', 'returned', NOW), null, T)).toEqual([]);
   });
 });

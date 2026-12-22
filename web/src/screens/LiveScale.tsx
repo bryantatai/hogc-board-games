@@ -93,7 +93,7 @@ export function ScaleCard({ api, live, onAsked }: { api: Api; live: LiveView; on
   }, [arm]);
 
   const s = live.scale;
-  if (s.seenSecondsAgo === null) return null; // no scale set up
+  if (s.seenSecondsAgo === null && !s.inUse) return null; // no scale set up
   const zero = live.zero && live.zero.id === asked ? live.zero : null;
   const label = s.state === 'off' ? T.scaleStateOff : s.state === 'tare' ? T.scaleStateTare : s.state === 'placed' ? T.scaleStatePlaced : T.scaleStateEmpty;
   const tone = s.state === 'off' || s.state === 'tare' ? 'bad' : 'ok';
@@ -113,7 +113,19 @@ export function ScaleCard({ api, live, onAsked }: { api: Api; live: LiveView; on
   };
 
   // One slim row; a line under it only when there is something to say (a zero, a problem).
-  const note = err || (zero?.state === 'done' ? T.zeroed : zero?.state === 'failed' ? T.zeroFailed : s.state === 'tare' ? T.scaleNeedsZero : '');
+  const note =
+    err ||
+    (zero?.state === 'done'
+      ? T.zeroed
+      : zero?.state === 'failed'
+        ? T.zeroFailed
+        : s.state === 'tare'
+          ? T.scaleNeedsZero
+          : s.state === 'off'
+            ? `${T.scaleOffSince(s.seenSecondsAgo)} ${T.scaleOffFix}`
+            : s.weakSignal
+              ? T.scaleWeak
+              : '');
   return (
     <section class={`scard ${tone}`} aria-label={T.scaleTitle}>
       <div class="scard-row">
@@ -132,6 +144,7 @@ export function ScaleCard({ api, live, onAsked }: { api: Api; live: LiveView; on
       <p class="scard-msg" role="status">
         {note}
       </p>
+      {s.state === 'off' && <p class="scard-msg">{T.scaleOffMore}</p>}
     </section>
   );
 }

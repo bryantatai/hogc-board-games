@@ -4,8 +4,8 @@ import type { TelegramUser } from './initdata.ts';
 import { RMSG, returnCopy, weighNow } from './returns.ts';
 import type { CopyRow, GameRow, LoanRow, MemberRow } from './rows.ts';
 import {
-  ONLINE_MS, WEIGH_WAIT_MS, applyReport, keyMatches, memoryScaleStore, parseScaleReport, plateNow, scaleReturnsFor, scaleToleranceFor,
-  type ScaleState,
+  ONLINE_MS, WEIGH_WAIT_MS, applyReport, keyMatches, logAfterReport, logIfOffline, memoryScaleStore, parseScaleDiag, parseScaleReport, plateNow,
+  scaleReturnsFor, scaleToleranceFor, type ScaleDiag, type ScaleState,
 } from './scale.ts';
 import { memoryDb, sessionView, type Tables } from './views.ts';
 
@@ -259,19 +259,69 @@ describe('through the dispatcher', () => {
     const { db } = setup();
     const scale = memoryScaleStore(placed(100.4, 'p-1', T0 - 5000), () => T0);
     expect(dispatch({ action: 'crew.scale', initData: 'x', payload: {} }, { db, scale, ...auth('9') })).toEqual({
-      ok: true, data: { online: true, state: 'placed', grams: 100.4, seenSecondsAgo: 5 },
+      ok: true, data: { online: true, state: 'placed', grams: 100.4, seenSecondsAgo: 5, inUse: false, weakSignal: false },
     });
     expect(dispatch({ action: 'crew.scale', initData: 'x', payload: {} }, { db, scale, ...auth('100') })).toMatchObject({ ok: false, code: 'forbidden' });
     expect(dispatch({ action: 'crew.scale', initData: 'x', payload: {} }, { db, scale: null, ...auth('9') })).toEqual({
-      ok: true, data: { online: false, state: 'off', grams: null, seenSecondsAgo: null },
+      ok: true, data: { online: false, state: 'off', grams: null, seenSecondsAgo: null, inUse: false, weakSignal: false },
     });
   });
 
   it('crew.scale says when the scale needs zeroing, without a weight', () => {
-    const { db } = setup();
-    const scale = memoryScaleStore({ ...placed(60, 'p-1', T0 - 2000), needsTare: true }, () => T0);
+    const { db } = setup({ settings: [{ key: 'scale_returns', value: 'on' }] });
+    const scale = memoryScaleStore({ ...placed(60, 'p-1', T0 - 2000), needsTare: true, rssi: -82 }, () => T0);
     expect(dispatch({ action: 'crew.scale', initData: 'x', payload: {} }, { db, scale, ...auth('9') })).toEqual({
-      ok: true, data: { online: true, state: 'tare', grams: null, seenSecondsAgo: 2 },
+      ok: true, data: { online: true, state: 'tare', grams: null, seenSecondsAgo: 2, inUse: true, weakSignal: true },
     });
+  });
+});
+
+describe('scale log', () => {
+  const state = (over: Partial<ScaleState> = {}): ScaleState => ({
+    scaleId: 'hogc-scale', state: 'empty', grams: 0, placement: '', seenAt: T0, placedAt: 0, ...over,
+  });
+  const diag = (over: Partial<ScaleDiag> = {}): ScaleDiag => ({ rssi: -60, upS: 100, drops: 0, why: '', boot: 'power', ...over });
+
+  it('reads the health facts the scale sends, and ignores anything odd', () => {
+    expect(parseScaleDiag({ rssi: -67.4, up: 3600, drops: 2, why: 'signal lost', boot: 'brownout' })).toEqual({
+      rssi: -67, upS: 3600, drops: 2, why: 'signal lost', boot: 'brownout',
+    });
+    expect(parseScaleDiag({ rssi: 5, up: -1, drops: 'x', why: '=HYPERLINK("x")', boot: 'a'.repeat(30) })).toEqual({
+      rssi: null, upS: null, drops: null, why: '', boot: '',
+    });
+    expect(parseScaleDiag({})).toEqual({ rssi: null, upS: null, drops: null, why: '', boot: '' });
+  });
+
+  it('logs "online" the first time and after being offline, then nothing while it stays on', () => {
+    const first = logAfterReport(null, state(), diag(), T0);
+    expect(first.entries).toEqual([{ event: 'online', lastSeenAt: T0, details: 'started by: power, up 1 min, signal -60 dBm' }]);
+    const again = logAfterReport(first.memo, state(), diag({ upS: 110 }), T0 + 10_000);
+    expect(again.entries).toEqual([]);
+    const back = logAfterReport({ ...again.memo, status: 'offline' }, state(), diag({ upS: 900, drops: 3, why: 'signal lost', rssi: -80 }), T0 + 900_000);
+    expect(back.entries.map((e) => e.event)).toEqual(['online']);
+    expect(back.entries[0]!.details).toContain('signal -80 dBm (weak), Wi-Fi dropped 3x (last: signal lost)');
+  });
+
+  it('logs a restart that was too quick to look offline', () => {
+    const on = logAfterReport(null, state(), diag({ upS: 5000 }), T0).memo;
+    const out = logAfterReport(on, state(), diag({ upS: 25, boot: 'no wifi' }), T0 + 40_000);
+    expect(out.entries).toEqual([{ event: 'restarted', lastSeenAt: T0 + 40_000, details: 'started by: no wifi, up 25s, signal -60 dBm' }]);
+  });
+
+  it('logs needs zeroing and zeroed once each', () => {
+    const on = logAfterReport(null, state(), diag(), T0).memo;
+    const tare = logAfterReport(on, state({ needsTare: true, grams: -9.1 }), diag(), T0 + 10_000);
+    expect(tare.entries).toEqual([{ event: 'needs zeroing', lastSeenAt: T0 + 10_000, details: 'reads -9.1 g' }]);
+    expect(logAfterReport(tare.memo, state({ needsTare: true, grams: -9.1 }), diag(), T0 + 20_000).entries).toEqual([]);
+    expect(logAfterReport(tare.memo, state(), diag(), T0 + 30_000).entries.map((e) => e.event)).toEqual(['zeroed']);
+  });
+
+  it('logs "offline" once, from the every-minute job, when the scale goes quiet', () => {
+    const on = logAfterReport(null, state(), diag(), T0).memo;
+    expect(logIfOffline(on, state(), T0 + 60_000)).toBeNull();
+    const off = logIfOffline(on, state(), T0 + ONLINE_MS + 30_000);
+    expect(off?.entry).toEqual({ event: 'offline', lastSeenAt: T0, details: 'nothing heard for 3 min, last signal -60 dBm' });
+    expect(logIfOffline(off!.memo, state(), T0 + 3_600_000)).toBeNull();
+    expect(logIfOffline(null, null, T0)).toBeNull();
   });
 });
