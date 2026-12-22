@@ -1,6 +1,7 @@
 // (a) One copy, opened from its sticker: the prototype's `quick` screen. Borrow is Telegram's MainButton (app.tsx),
 // and also a big button near the top of the page: a tester could not find the small-print bottom button (10 Dec 2026).
 import type { CopyView } from '../../../shared/api.ts';
+import { hasShelf } from '../../../shared/places.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { VideoButton } from '../components/VideoButton.tsx';
@@ -88,7 +89,16 @@ export function CopyScreen({
           <span class="pin">
             <Icon.pin />
           </span>
-          {copy.location && <span class="loc">{copy.location} ·</span>} {T.shelf} <span class="code">{copy.shelf}</span>
+          {copy.location ? (
+            <>
+              <span class="loc">{copy.location}</span>
+              {hasShelf(copy.shelf) && <span class="code">{copy.shelf}</span>}
+            </>
+          ) : (
+            <>
+              {T.shelf} <span class="code">{copy.shelf}</span>
+            </>
+          )}
         </span>
       </div>
       {copy.hook && <VideoClip video={copy.hook} onOpen={onOpenVideo} />}

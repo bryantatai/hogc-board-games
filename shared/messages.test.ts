@@ -35,14 +35,15 @@ describe('compose', () => {
     expect(text('due_tonight')).toBe('already returned');
   });
 
-  it('"returned" says where it goes back: location and shelf, either alone, or neither', () => {
+  it('"returned" says where it goes back: the place (no word "shelf") and its code, either alone, or neither', () => {
     const returned = (over: Partial<CopyRow>) => {
       const d = memoryDb({ games: [game], copies: [{ ...copy, ...over }], loans: [loan('L1', '2026-11-30', { returned_at: 'x' })], members: [member('1', 'Jia Hui', 'allowed')] });
       const m = compose(d, queued('L1', 'returned', NOW));
       return 'skip' in m ? m.skip : m.text;
     };
-    expect(returned({ location: 'Helpdesk, Level 2' })).toBe('✅ Splendor is returned (Helpdesk, Level 2 · shelf B3). Thank you!');
-    expect(returned({ location: 'Helpdesk, Level 2', shelf: '?' })).toBe('✅ Splendor is returned (Helpdesk, Level 2). Thank you!');
+    expect(returned({ location: 'Helpdesk Cupboard' })).toBe('✅ Splendor is returned (Helpdesk Cupboard · B3). Thank you!');
+    expect(returned({ location: 'Games Cart', shelf: '?' })).toBe('✅ Splendor is returned (Games Cart). Thank you!');
+    expect(returned({ location: '' })).toBe('✅ Splendor is returned (shelf B3). Thank you!');
     expect(returned({ location: '', shelf: '?' })).toBe('✅ Splendor is returned. Thank you!');
   });
 

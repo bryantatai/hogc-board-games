@@ -3,6 +3,7 @@
 // "due tonight" and "overdue". A message goes out only when the member allowed the bot to write to them.
 import { COPY_START_PREFIX, telegramStartLink } from './constants.ts';
 import { daysBetween } from './dashboard.ts';
+import { placeText } from './places.ts';
 import type { LoanRow } from './rows.ts';
 import { WEAK_SIGNAL_DBM, isOnline, type ScaleState } from './scale.ts';
 import { sgtDate, sgtIso } from './time.ts';
@@ -57,8 +58,8 @@ export function compose(db: ReadDb, row: ReminderRow): Outgoing | { skip: string
   const title = db.games().find((g) => g.game_id === copy?.game_id)?.title ?? loan.code;
   const returnNow = { text: '↩️ Return now', url: telegramStartLink(`${COPY_START_PREFIX}${loan.code}`) };
   const returner = db.members().find((m) => m.tg_id === loan.returned_by)?.first_name || 'Someone';
-  // Where it goes back: "(Helpdesk, Level 2 · shelf B3)", either part alone, or nothing when neither is set.
-  const place = [copy?.location ?? '', copy?.shelf && copy.shelf !== '?' ? `shelf ${copy.shelf}` : ''].filter(Boolean).join(' · ');
+  // Where it goes back: "(Games Cart · B3)", "(Games Cart)", "(shelf B3)", or nothing when neither is set.
+  const place = placeText(copy?.location, copy?.shelf);
   const shelf = place ? ` (${place})` : '';
   const out = (text: string, button?: Outgoing['button']): Outgoing => ({ chatId: loan.tg_id, text, ...(button ? { button } : {}) });
   switch (row.kind) {

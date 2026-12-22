@@ -5,6 +5,7 @@ import cleanup from '../../data/title-cleanup.json';
 import ranks from '../../data/loan-ranks.json';
 import newGames from '../../data/new-games.json';
 import shorts from '../../data/shorts.json';
+import { DEFAULT_PLACES } from '../../shared/places.ts';
 import { sgtIso } from '../../shared/time.ts';
 import { appendRows, readTable } from './sheet.ts';
 import { readConfig } from './config.ts';
@@ -245,6 +246,19 @@ function addCopyLocation(book: GasSpreadsheet): string {
   return 'location column';
 }
 
+/** The places crew tap for a box's location (PO, 22 Dec 2026): an editable Settings row, comma-separated. */
+function addPlacesSetting(book: GasSpreadsheet): string {
+  const have = new Set(readTable(book, 'Settings').map((r) => String(r.key ?? '').trim()));
+  if (have.has('locations')) return 'already there';
+  appendRows(book, 'Settings', [{ key: 'locations', value: DEFAULT_PLACES.join(', ') }]);
+  try {
+    CacheService.getScriptCache().put('ver:Settings', String(Date.now()), 21_600);
+  } catch {
+    // shows within a minute anyway
+  }
+  return 'locations setting row';
+}
+
 const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'videos-2026-12-01', run: approveCheckedVideos },
   { id: 'titles-2026-12-01', run: cleanTitles },
@@ -258,6 +272,7 @@ const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'videos-po4-2026-12-01', run: useShorts },
   { id: 'scale-2026-12-11', run: addScaleSetup },
   { id: 'location-2026-12-22', run: addCopyLocation },
+  { id: 'places-2026-12-22', run: addPlacesSetting },
 ];
 
 export function runMigrations(): void {

@@ -8,6 +8,7 @@
 // full box can't be reused (PO, 10 Dec 2026). Moments and crew box photos may still come from the gallery.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { CopyView, ReturnResult } from '../../../shared/api.ts';
+import { hasShelf } from '../../../shared/places.ts';
 import { Cover } from '../components/Cover.tsx';
 import { Icon } from '../components/Shell.tsx';
 import { T } from '../copy.ts';
@@ -439,11 +440,9 @@ export function ReturnedScreen({ result, onDone }: { result: ReturnResult; onDon
         </h1>
         <div class="shelfput">
           <Icon.pin />
-          <span>
-            {T.putBack}
-            {result.location && <small class="sp-loc">{result.location}</small>}
-          </span>
-          <b>{result.shelf || '?'}</b>
+          {/* "Put it back at Games Cart" (+ its shelf code if it has one), else the old "Put it back on shelf B3". */}
+          <span class={result.location && !hasShelf(result.shelf) ? 'wide' : undefined}>{result.location ? T.putBackAt(result.location) : T.putBack}</span>
+          {(hasShelf(result.shelf) || !result.location) && <b>{result.shelf || '?'}</b>}
         </div>
       </div>
       <button type="button" class="btn white" onClick={onDone}>

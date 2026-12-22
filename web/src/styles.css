@@ -2706,36 +2706,24 @@ section[id^='d-'] {
   color: var(--yellow);
   text-shadow: 0 0 22px rgba(255, 199, 44, 0.5);
 }
-/* Location above the "Shelf" word: the building or room first, then the shelf code on the right. */
-.sc-txt {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+/* A place ("Games Cart") in the word "Shelf"'s spot: a little larger, and it may wrap; the shelf code, if any, stays right. */
+.sc-l.sc-place {
+  font-size: 22px;
+  line-height: 1.15;
   min-width: 0;
-}
-.sc-loc {
-  font-weight: 700;
-  font-size: 18px;
-  line-height: 1.2;
   overflow-wrap: anywhere;
-}
-.sc-loc + .sc-l {
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.72);
 }
 .chip .loc {
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
-.shelfput .sp-loc {
-  display: block;
-  margin-top: 3px;
-  font-size: 14px;
-  font-weight: 600;
-  opacity: 0.8;
-  overflow-wrap: anywhere;
+/* "Put it back at Games Cart" with no shelf code beside it may use the whole width. */
+.shelfput span.wide {
+  max-width: none;
 }
-/* The crew copy card: location gets its own full-width line above shelf and weight. */
-.cf.cf-wide {
+/* The crew copy card: location and its place buttons get their own full-width lines above shelf and weight. */
+.cf.cf-wide,
+.cc-places {
   flex-basis: 100%;
 }
 

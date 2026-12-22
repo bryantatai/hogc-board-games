@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DashCheck, DashGame, DashLoan } from '../../../shared/dashboard.ts';
 import type { Api } from '../api.ts';
 import { Cover } from '../components/Cover.tsx';
-import { BoxPhotoButtons } from './AddGame.tsx';
+import { BoxPhotoButtons, PlacePicks } from './AddGame.tsx';
 import { T } from '../copy.ts';
 
 type Copy = DashGame['copies'][number];
@@ -13,11 +13,13 @@ type Copy = DashGame['copies'][number];
 const Spin = () => <span class="spin-sm" aria-hidden="true" />;
 
 const noShelf = (c: Copy) => !c.shelf || c.shelf === '?';
+/** Members can't find it: no location ("Games Cart") and no shelf code. A location alone is enough. */
+const noPlace = (c: Copy) => noShelf(c) && !c.location;
 
 /** What a game still needs from crew (the Games filters and the row chips read this). */
 export function gameNeeds(g: DashGame): { shelf: boolean; weight: boolean; missing: boolean; videos: boolean; out: boolean } {
   return {
-    shelf: g.copies.some((c) => c.status !== 'Inactive' && noShelf(c)),
+    shelf: g.copies.some((c) => c.status !== 'Inactive' && noPlace(c)),
     weight: g.copies.some((c) => c.status === 'Active' && !c.weightG),
     missing: g.missing > 0,
     videos: (!!g.hookUrl && !g.hookOk) || (!!g.howtoUrl && !g.howtoOk),
@@ -45,6 +47,7 @@ function CopyCard({
   loan,
   checking,
   api,
+  places,
   onChanged,
   onReturn,
 }: {
@@ -52,6 +55,8 @@ function CopyCard({
   loan?: DashLoan;
   checking: boolean;
   api: Api;
+  /** Places to tap (Settings `locations` and places already used). */
+  places: string[];
   onChanged: () => Promise<void>;
   onReturn: (code: string) => void;
 }) {
@@ -142,6 +147,7 @@ function CopyCard({
             onKeyDown={(e) => e.key === 'Enter' && void save()}
           />
         </label>
+        <PlacePicks places={places} value={locV} onPick={(p) => edit(setLoc, p)} />
         <label class={`cf${shelfDirty ? ' edited' : ''}`}>
           <span>{T.shelfLabel}</span>
           <input
@@ -309,6 +315,7 @@ export function GameDetail({
   out,
   checks,
   api,
+  places,
   onOpenVideo,
   onChanged,
   onReturn,
@@ -317,6 +324,7 @@ export function GameDetail({
   out: DashLoan[];
   checks: DashCheck[];
   api: Api;
+  places: string[];
   onOpenVideo: (url: string) => void;
   onChanged: () => Promise<void>;
   /** Return an out copy for its borrower (opens the return steps). */
@@ -345,7 +353,7 @@ export function GameDetail({
         </h2>
         <ul class="dlist">
           {g.copies.map((c) => (
-            <CopyCard key={c.code} c={c} loan={out.find((l) => l.code === c.code)} checking={checks.some((k) => k.code === c.code)} api={api} onChanged={onChanged} onReturn={onReturn} />
+            <CopyCard key={c.code} c={c} loan={out.find((l) => l.code === c.code)} checking={checks.some((k) => k.code === c.code)} api={api} places={places} onChanged={onChanged} onReturn={onReturn} />
           ))}
         </ul>
       </section>

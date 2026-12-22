@@ -9,6 +9,7 @@ import { ScanPicture } from '../components/ScanPicture.tsx';
 import { VideoButton } from '../components/VideoButton.tsx';
 import { VideoClip } from '../components/VideoClip.tsx';
 import { dayLabel } from '../../../shared/messages.ts';
+import { hasShelf } from '../../../shared/places.ts';
 import { todaySgt } from './BagAndDue.tsx';
 import { MOODS, T, minutesText, playersText } from '../copy.ts';
 
@@ -473,13 +474,11 @@ export function SpotScreen({ g, onOpenVideo }: { g: BrowseGame; onOpenVideo: (ur
         <span class="sc-pin">
           <Icon.pin />
         </span>
-        <span class="sc-txt">
-          {g.location && <span class="sc-loc">{g.location}</span>}
-          <span class="sc-l">{T.shelf}</span>
-        </span>
-        <b class="sc-code">{g.shelf || '?'}</b>
+        {/* The place ("Games Cart") takes the word "Shelf"'s spot; the shelf code shows only when there is one. */}
+        <span class={`sc-l${g.location ? ' sc-place' : ''}`}>{g.location || T.shelf}</span>
+        {(hasShelf(g.shelf) || !g.location) && <b class="sc-code">{hasShelf(g.shelf) ? g.shelf : '?'}</b>}
       </section>
-      {(!g.shelf || g.shelf === '?') && <p class="hint left">{T.shelfUnknown}</p>}
+      {!hasShelf(g.shelf) && !g.location && <p class="hint left">{T.shelfUnknown}</p>}
       {g.hook && <VideoClip video={g.hook} onOpen={onOpenVideo} />}
       {g.howto && (
         <div class="row">

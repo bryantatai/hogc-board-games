@@ -137,6 +137,7 @@ Totals at this state: see the latest check run in the step ① report (Vitest an
 | 11 Dec | Scale off or not reporting → Weigh now goes on and the return goes to a crew check with the photo | Members are never stuck, and never type a weight | No |
 | 11 Dec | Scale readings live in the script cache, not the Sheet; the scale signs its reports with `SCALE_KEY` (Script Properties) | They change every time a box moves and matter for minutes | No |
 | 22 Dec | Each box gets a location (PO): Copies `location`, free text ≤ 40 characters, set per box on the crew game page (`crew.location`, blank clears it) and once for all boxes in Add a game. Members see it above the shelf code (Where it is, the copy screen, "put it back", the returned message). The migration `location-2026-12-22` adds the column; until then the app reads it blank | Boxes are not all in one place; the shelf code alone doesn't say which room or cabinet | No |
+| 22 Dec | A box's location takes the word "Shelf"'s place for members ("📍 Games Cart", plus the shelf code only if one is set; the message says "(Games Cart · B3)"). Crew tap a place from Settings `locations` (default "Helpdesk Cupboard, Games Cart", added by the migration `places-2026-12-22`), plus any place already typed on a box; typing another still works. "No place" (was "No shelf") = neither a location nor a shelf code | PO: a cart or cupboard isn't a shelf; places will grow without a release | No |
 
 ## Blocked
 - Nothing.

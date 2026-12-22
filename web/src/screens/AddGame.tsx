@@ -32,12 +32,30 @@ function Sticker({ code, title }: { code: string; title: string }) {
   );
 }
 
+/** One tap fills the location; tapping the chosen place again clears it. Anything else can still be typed. */
+export function PlacePicks({ places, value, onPick }: { places: string[]; value: string; onPick: (place: string) => void }) {
+  if (places.length === 0) return null;
+  const now = value.replace(/\s+/g, ' ').trim().toLowerCase();
+  return (
+    <div class="cc-chips cc-places">
+      {places.map((p) => {
+        const on = now === p.toLowerCase();
+        return (
+          <button key={p} type="button" class="chipbtn" aria-pressed={on} onClick={() => onPick(on ? '' : p)}>
+            📍 {p}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 interface CopyDraft {
   shelf: string;
   weight: string;
 }
 
-export function AddGameForm({ api, onAdded, onClose }: { api: Api; onAdded: () => void; onClose: () => void }) {
+export function AddGameForm({ api, places, onAdded, onClose }: { api: Api; places: string[]; onAdded: () => void; onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [players, setPlayers] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -135,6 +153,7 @@ export function AddGameForm({ api, onAdded, onClose }: { api: Api; onAdded: () =
         <span>{T.locationLabel}</span>
         <input value={location} maxLength={40} placeholder={T.locationPlaceholder} onInput={(e) => setLocation((e.currentTarget as HTMLInputElement).value)} />
       </label>
+      <PlacePicks places={places} value={location} onPick={setLocation} />
       {copies.map((c, i) => (
         <div class="af-row" key={i}>
           <span class="af-copy">{T.copyN(i + 1)}</span>

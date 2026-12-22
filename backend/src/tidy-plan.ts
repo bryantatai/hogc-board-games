@@ -3,7 +3,7 @@
 // in tidy.ts applies it. Helper columns sit after the contract columns; the app never writes them.
 import { TABS, type TabName } from '../../shared/rows.ts';
 
-export const TIDY_VERSION = '3';
+export const TIDY_VERSION = '4';
 
 export interface TabStyle {
   color: string;
@@ -48,7 +48,7 @@ export const STYLE: Record<TabName, TabStyle> = {
       status: 'Active (borrowable) · Inactive (hidden) · Missing. Change it in the app to keep a history.',
       status_reason: 'Why the status was set.',
       updated_at: 'Last change (Singapore time).',
-      location: 'Where the box is kept, e.g. Helpdesk, Level 2. Members see it above the shelf. Blank = not set.',
+      location: 'Where the box is kept, e.g. Games Cart. Members see it instead of the word "Shelf". Pick places in Settings "locations". Blank = not set.',
     },
     hidden: [],
     lists: { status: ['Active', 'Inactive', 'Missing'] },
@@ -124,7 +124,7 @@ export const STYLE: Record<TabName, TabStyle> = {
   Settings: {
     color: '#111111',
     notes: {
-      key: 'Setting name (do not rename). featured = crew picks for Featured (game ids, e.g. CDN, TTB) · max_loan_days = how far ahead people may pick a return day · max_games_per_borrow = games per borrow · max_open_loans = games one member may have out at once (default 5; crew not limited).',
+      key: 'Setting name (do not rename). featured = crew picks for Featured (game ids, e.g. CDN, TTB) · max_loan_days = how far ahead people may pick a return day · max_games_per_borrow = games per borrow · max_open_loans = games one member may have out at once (default 5; crew not limited) · locations = places crew tap for where a box is kept, comma-separated (e.g. Helpdesk Cupboard, Games Cart).',
       value: 'Its value.',
     },
     hidden: [],

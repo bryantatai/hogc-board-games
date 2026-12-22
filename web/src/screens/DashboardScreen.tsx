@@ -204,7 +204,15 @@ export type DashSub = { kind: 'game'; gameId: string } | { kind: 'add' };
 
 type GameFilter = 'all' | 'shelf' | 'weight' | 'missing' | 'videos' | 'out';
 
-/** One game in the Games list: cover, title, shelf, how many are free, and a chip only when something needs crew. */
+/** "Games Cart · B3", "Helpdesk Cupboard, Games Cart", "Shelf B3" or "No place yet" (the boxes' places, then shelf codes). */
+function placeOf(g: DashGame): string {
+  const places = [...new Set(g.copies.map((c) => c.location ?? '').filter(Boolean))];
+  const shelf = g.shelf && g.shelf !== '?' ? g.shelf : '';
+  if (places.length > 0) return shelf ? `${places.join(', ')} · ${shelf}` : places.join(', ');
+  return shelf ? T.shelfIs(shelf) : T.noShelfYet;
+}
+
+/** One game in the Games list: cover, title, where it is, how many are free, and a chip only when something needs crew. */
 function GameRow({ g, onOpen }: { g: DashGame; onOpen: () => void }) {
   const a = availability(g);
   const needs = gameNeeds(g);
@@ -215,7 +223,7 @@ function GameRow({ g, onOpen }: { g: DashGame; onOpen: () => void }) {
         <Cover title={g.title} gameId={g.gameId} class="th" />
         <span class="dmain">
           <b>{g.title}</b>
-          <span class="dsub">{g.shelf && g.shelf !== '?' ? T.shelfIs(g.shelf) : T.noShelfYet}</span>
+          <span class="dsub">{placeOf(g)}</span>
           {hasChips && (
             <span class="grow-chips">
               {g.missing > 0 && <span class="st st-crit sm">🧩 {T.missingN(g.missing)}</span>}
@@ -312,11 +320,14 @@ export function DashboardScreen({
     return (
       <div class="pad dash" data-screen="dash-add">
         <h1 class="h-anton">{T.addGame}</h1>
-        <AddGameForm api={api} onAdded={reload} onClose={() => onSub(null)} />
+        <AddGameForm api={api} places={data.places ?? []} onAdded={reload} onClose={() => onSub(null)} />
       </div>
     );
   const opened = sub?.kind === 'game' ? data.games.find((g) => g.gameId === sub.gameId) : undefined;
-  if (opened) return <GameDetail g={opened} out={data.out} checks={data.checks} api={api} onOpenVideo={onOpenVideo} onChanged={load} onReturn={onReturn} />;
+  if (opened)
+    return (
+      <GameDetail g={opened} out={data.out} checks={data.checks} api={api} places={data.places ?? []} onOpenVideo={onOpenVideo} onChanged={load} onReturn={onReturn} />
+    );
 
   const { counts, today } = data;
   const q = tab === 'games' ? gameQ : memberQ;
@@ -326,7 +337,7 @@ export function DashboardScreen({
       !needle ||
       g.title.toLowerCase().includes(needle) ||
       g.gameId.toLowerCase().includes(needle) ||
-      g.copies.some((c) => c.code.toLowerCase().includes(needle) || c.shelf.toLowerCase() === needle),
+      g.copies.some((c) => c.code.toLowerCase().includes(needle) || c.shelf.toLowerCase() === needle || (c.location ?? '').toLowerCase().includes(needle)),
   );
   const filters: { key: GameFilter; label: string; icon: string; n: number }[] = [
     { key: 'all', label: T.fAll, icon: '', n: data.games.length },

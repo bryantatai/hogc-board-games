@@ -1010,7 +1010,7 @@ describe('one-off migrations', () => {
     expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
-    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01,scale-2026-12-11,location-2026-12-22');
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01,scale-2026-12-11,location-2026-12-22,places-2026-12-22');
     expect(row('UGD')[h.indexOf('howto_url')]).toBe('https://www.youtube.com/watch?v=MqKAoTS4gy8');
     expect(row('UGD')[h.indexOf('howto_ok')]).toBe(true);
     expect(row('UNF')[h.indexOf('hook_url')]).toBe('https://www.youtube.com/shorts/mqGPynMqm2o');
@@ -1054,6 +1054,15 @@ describe('box location (crew set it, members see it)', () => {
     expect((copies.values[0] as string[]).filter((h) => h === 'location')).toHaveLength(1);
     expect(write('crew.location', { code: 'CDN-B', location: 'Café shelf' }, { userId: CREW, requestId: 'r-mmmmmmmmmmmmmmmmmmmm' })).toMatchObject({ ok: true });
     expect(call('copy.get', { code: 'CDN-B' })).toMatchObject({ data: { location: 'Café shelf' } });
+  });
+
+  it('crew tap places from a Settings row the job adds once; places typed on boxes join the list', () => {
+    (app as unknown as { sendQueued(): number }).sendQueued();
+    (app as unknown as { sendQueued(): number }).sendQueued();
+    expect(rowsOf('Settings').filter((s) => s.key === 'locations')).toEqual([{ key: 'locations', value: 'Helpdesk Cupboard, Games Cart' }]);
+    write('crew.location', { code: 'CDN-B', location: 'Music Room' }, { userId: CREW, requestId: 'r-nnnnnnnnnnnnnnnnnnnn' });
+    const dash = call('crew.dashboard', {}, CREW) as { ok: true; data: { places: string[] } };
+    expect(dash.data.places).toEqual(['Helpdesk Cupboard', 'Games Cart', 'Music Room']);
   });
 });
 

@@ -6,6 +6,7 @@ import { normaliseCode, uniquePrefix } from './codes.ts';
 import { isJpegBase64 } from './returns.ts';
 import type { CopyRow, CopyStatusCell, GameRow, LoanRow, MemberRow } from './rows.ts';
 import { queued } from './messages.ts';
+import { cleanLocation } from './places.ts';
 import { sgtDate, sgtIso } from './time.ts';
 import { isAwaitingCrew, isOpenLoan, isVideoUrl, roleOf, type ReadDb, type WriteDb } from './views.ts';
 
@@ -148,12 +149,9 @@ export function setShelf(db: WriteDb, user: TelegramUser, rawCode: string, rawSh
   return { ok: true, data: { code: copy.code, shelf } };
 }
 
-/** Where a box is kept, in crew's own words ("Helpdesk, Level 2"): one line, at most 40 characters. "" clears it. */
-export const LOCATION_MAX = 40;
-export function cleanLocation(raw: string): string {
-  return raw.replace(/\s+/g, ' ').trim().slice(0, LOCATION_MAX).trim();
-}
+export { cleanLocation, LOCATION_MAX } from './places.ts';
 
+/** Where a box is kept ("Games Cart"): one line, at most 40 characters. "" clears it. */
 export function setLocation(db: WriteDb, user: TelegramUser, rawCode: string, rawLocation: string, now: Date): CrewOutcome<{ code: string; location: string }> {
   if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
   const code = normaliseCode(rawCode);
