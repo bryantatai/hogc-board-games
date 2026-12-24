@@ -26,7 +26,7 @@ for (const s of inline) {
   if (!html.includes(hash)) problems.push('index.html: an inline script is not allowed by the Content-Security-Policy.');
 }
 if (!html.includes('__hogcBoot')) problems.push('index.html: the early start-up call is missing.');
-for (const f of ['404.html', 'config.json', 'stickers.html']) if (!existsSync(resolve(dist, f))) problems.push(`${f} missing.`);
+for (const f of ['404.html', 'config.json', 'stickers.html', 'guide/scan.webp']) if (!existsSync(resolve(dist, f))) problems.push(`${f} missing.`);
 
 const { copies } = buildCatalogue(readFileSync(resolve(root, 'data/games.csv'), 'utf8'), readFileSync(SAMPLE_WEIGHTS, 'utf8'), '');
 const missing = copies.filter((c) => !existsSync(resolve(dist, 'c', c.code, 'index.html')));

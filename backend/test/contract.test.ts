@@ -522,6 +522,9 @@ describe('journey: borrow → wrong weight twice → crew resolves (built Code.g
     expect(check).toMatchObject({ loanId, name: 'Wei Ling', cg: 'YA 12', expectedG: expectedOf('SPL-A') });
     expect(check.tries.map((t) => t.typedG)).toEqual([expectedOf('SPL-A') + 80, expectedOf('SPL-A') + 81]);
     for (const t of check.tries) expect(call('crew.photo', { fileId: t.photoFileId }, CREW)).toEqual({ ok: true, data: { base64: PHOTO } });
+    // The borrowing history has it too, for crew only.
+    expect(call('crew.history', { who: 'wei', gameId: 'SPL' }, CREW)).toMatchObject({ ok: true, data: { total: 1, rows: [{ loanId, name: 'Wei Ling', state: 'checking' }] } });
+    expect(call('crew.history', {}, NEW)).toMatchObject({ ok: false, code: 'forbidden' });
     // Members can't open the dashboard or the photos.
     expect(call('crew.dashboard', {}, NEW)).toMatchObject({ ok: false, code: 'forbidden' });
     expect(call('crew.photo', { fileId: check.tries[0]!.photoFileId }, NEW)).toMatchObject({ ok: false, code: 'forbidden' });

@@ -24,6 +24,8 @@ edits: Apps Script → run **tidySheet**. Box photos for `box_photo_file_id` mus
 
 ## Common jobs
 
+Crew have picture guides and common questions in the app: Dashboard → **Help**. Past loans: Recent → **See all**.
+
 **Add a crew member.** Find their name in the Sheet's **Members** tab (they are listed after their first borrow) and copy
 `tg_id`, their Telegram ID. Not listed yet: they message @userinfobot in Telegram and it replies with the ID. Add a row to the Crew tab: `tg_id`, `name`, `role` = `crew` (or `ic`), `active` = TRUE. They reopen the app.
 

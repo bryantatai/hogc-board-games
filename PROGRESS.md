@@ -197,3 +197,13 @@ Save, and saving one field wiped the others.
   the same size as the December test sheet.
 - No API, backend or Sheet change. Tests: `sticker-pdf.test.ts` and additions in `web/e2e/browse.spec.ts`.
 - Not tried yet: a real phone, Telegram's own window, a printed page.
+
+## 24 Dec 2026: borrowing history and crew help on the dashboard (web + backend)
+- Recent → **See all**: every loan, newest first, 20 a page, filtered by day borrowed, name or CG, and game. New crew-only
+  read `crew.history` (`shared/history.ts`); no Sheet change. Deploy the backend before the web app, or See all errors.
+  It replaces "Show earlier days".
+- **Help** beside Refresh: 11 picture guides (one line and one picture a step, "More" for detail) and common questions,
+  with one search over both. Words: `web/src/help.ts`. Pictures: `web/public/guide/`, made by
+  `docs/how-to-videos/guide-pics.cjs` in the planning repo from the demo app (sample weights, no publisher covers).
+- The published files are public: Help never says how close a weight must be, and links no Sheet.
+- When the scale gets the several-networks firmware: update the `hotspot` and `fix` guides and the `scale-page` picture.

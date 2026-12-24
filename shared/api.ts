@@ -162,6 +162,8 @@ export interface ReturnResult {
 
 export type { Dashboard } from './dashboard.ts';
 import type { Dashboard } from './dashboard.ts';
+export type { History, HistoryQuery } from './history.ts';
+import type { History, HistoryQuery } from './history.ts';
 export type { Browse, BrowseGame, MyLoan } from './browse.ts';
 export type { MomentView, PendingMoment } from './moments.ts';
 import type { MomentView } from './moments.ts';
@@ -192,6 +194,7 @@ export interface ActionMap {
   'moment.photo': { payload: { id: string }; data: { base64: string } };
   'crew.moment': { payload: { id: string; decision: 'approve' | 'hide' }; data: { id: string; status: string } };
   'crew.dashboard': { payload: Record<string, never>; data: Dashboard };
+  'crew.history': { payload: HistoryQuery; data: History };
   'crew.status': {
     payload: { code: string; status: 'Active' | 'Inactive' | 'Missing'; reason: string };
     data: { code: string; status: 'Active' | 'Inactive' | 'Missing' };

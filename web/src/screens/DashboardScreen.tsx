@@ -1,8 +1,8 @@
 // Crew dashboard: today at a glance, crew checks, what's out, recent activity, every game, every member.
 // A game opens as its own page (DashGame.tsx). Crew only (the server refuses members). Status always carries an
 // icon and a word, never colour alone.
-import { useCallback, useEffect, useState } from 'preact/hooks';
-import type { Dashboard } from '../../../shared/api.ts';
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import type { Dashboard, History } from '../../../shared/api.ts';
 import type { DashCheck, DashGame, DashLoan } from '../../../shared/dashboard.ts';
 import { trackPhases, type Api } from '../api.ts';
 import { Cover } from '../components/Cover.tsx';
@@ -10,20 +10,14 @@ import { Message } from '../components/Shell.tsx';
 import { MomentReview } from './MomentScreens.tsx';
 import { AddGameForm } from './AddGame.tsx';
 import { GameDetail, availability, gameNeeds } from './DashGame.tsx';
+import { GuideScreen, HelpScreen, type HelpTab } from './HelpScreens.tsx';
+import { ALL_HISTORY, HistoryScreen, type HistoryFilter } from './HistoryScreen.tsx';
 import { ScaleCard, useLive } from './LiveScale.tsx';
+import { when } from '../dates.ts';
+import { GUIDES, type GuideId } from '../help.ts';
 import { T } from '../copy.ts';
 
 type Tab = 'today' | 'games' | 'members';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "2026-11-30T21:05:00+08:00" → "21:05" today, else "29 Nov 21:05". */
-export function when(iso: string, today: string): string {
-  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(iso)) return iso;
-  const time = iso.slice(11, 16);
-  if (iso.startsWith(today)) return time;
-  return `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${time}`;
-}
 
 function DueChip({ loan }: { loan: DashLoan }) {
   if (loan.overdueDays > 0) {
@@ -199,8 +193,13 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
   );
 }
 
-/** A page inside the dashboard: one game, or the add-game form. Telegram's Back closes it. */
-export type DashSub = { kind: 'game'; gameId: string } | { kind: 'add' };
+/** A page inside the dashboard. Telegram's Back goes to `back`, or to the dashboard itself. */
+export type DashSub =
+  | { kind: 'game'; gameId: string; back?: DashSub }
+  | { kind: 'add' }
+  | { kind: 'history'; filter: HistoryFilter }
+  | { kind: 'help'; q: string; tab: HelpTab }
+  | { kind: 'guide'; id: GuideId; back: DashSub };
 
 type GameFilter = 'all' | 'shelf' | 'weight' | 'missing' | 'videos' | 'out';
 
@@ -277,8 +276,7 @@ export function DashboardScreen({
     setRecentKind(kind);
     requestAnimationFrame(() => jump('d-recent'));
   };
-  // Recent shows today first; earlier days only when asked.
-  const [earlier, setEarlier] = useState(false);
+  const lastHistory = useRef<{ key: string; data: History } | null>(null);
 
   const load = useCallback((): Promise<void> => {
     setRefreshing(true);
@@ -295,6 +293,12 @@ export function DashboardScreen({
   useEffect(reload, [load]);
   // Reloads by itself when something changes (see LiveScale.tsx), and keeps the scale card current.
   const [live, kickLive] = useLive(api, reload, data !== null);
+
+  // Help needs nothing from the server, so it opens even when the dashboard can't load.
+  if (sub?.kind === 'help')
+    return <HelpScreen q={sub.q} tab={sub.tab} onQuery={(q) => onSub({ ...sub, q })} onTab={(tab) => onSub({ ...sub, tab })} onGuide={(id) => onSub({ kind: 'guide', id, back: sub })} />;
+  const guide = sub?.kind === 'guide' ? GUIDES.find((g) => g.id === sub.id) : undefined;
+  if (guide) return <GuideScreen key={guide.id} guide={guide} />;
 
   if (state === 'forbidden')
     return (
@@ -323,6 +327,18 @@ export function DashboardScreen({
         <AddGameForm api={api} onOpenLink={onOpenVideo} places={data.places ?? []} onAdded={reload} onClose={() => onSub(null)} />
       </div>
     );
+  if (sub?.kind === 'history')
+    return (
+      <HistoryScreen
+        api={api}
+        today={data.today}
+        filter={sub.filter}
+        last={lastHistory}
+        onFilter={(filter) => onSub({ kind: 'history', filter })}
+        onOpenGame={(gameId) => onSub({ kind: 'game', gameId, back: sub })}
+        hasPage={(gameId) => data.games.some((g) => g.gameId === gameId)}
+      />
+    );
   const opened = sub?.kind === 'game' ? data.games.find((g) => g.gameId === sub.gameId) : undefined;
   if (opened)
     return (
@@ -348,14 +364,11 @@ export function DashboardScreen({
     { key: 'videos', label: T.fVideos, icon: '🎬', n: data.games.filter((g) => gameNeeds(g).videos).length },
   ];
   const games = found.filter((g) => filter === 'all' || gameNeeds(g)[filter]);
-  // Recent: everything, or today's borrows / today's returns (a return crew must check counts as a return).
+  // Recent: all of today, or today's borrows / returns (a return crew must check counts as a return). Older: See all.
   const todays = data.recent.filter((e) => e.at.startsWith(today));
-  const hasEarlier = todays.length < data.recent.length;
   const recent =
     recentKind === 'all'
-      ? earlier
-        ? data.recent
-        : todays
+      ? todays
       : todays.filter((e) => (recentKind === 'borrowed' ? e.kind === 'borrowed' : e.kind !== 'borrowed'));
   const members = data.members.filter((m) => !needle || m.name.toLowerCase().includes(needle) || m.cg.toLowerCase().includes(needle));
 
@@ -363,9 +376,14 @@ export function DashboardScreen({
     <div class="pad dash" data-screen="dashboard">
       <div class="dhead">
         <h1 class="h-anton">{T.dashboard}</h1>
-        <button type="button" class="btn2 sm" onClick={reload} disabled={refreshing} aria-busy={refreshing}>
-          {refreshing ? <Spin /> : '↻'} {refreshing ? T.refreshing : T.refresh}
-        </button>
+        <span class="dhead-acts">
+          <button type="button" class="btn2 sm" onClick={() => onSub({ kind: 'help', q: '', tab: 'guides' })}>
+            ❓ {T.help}
+          </button>
+          <button type="button" class="btn2 sm" aria-label={refreshing ? T.refreshing : T.refresh} onClick={reload} disabled={refreshing} aria-busy={refreshing}>
+            {refreshing ? <Spin /> : '↻'}
+          </button>
+        </span>
       </div>
       <div class="seg" role="tablist" aria-label={T.dashboard}>
         {(['today', 'games', 'members'] as const).map((t) => (
@@ -454,7 +472,12 @@ export function DashboardScreen({
           </section>
 
           <section id="d-recent">
-            <h2 class="dh2">{T.recent}</h2>
+            <h2 class="dh2">
+              {T.recent}
+              <button type="button" class="linkbtn" onClick={() => onSub({ kind: 'history', filter: ALL_HISTORY })}>
+                {T.seeAll}
+              </button>
+            </h2>
             <div class="fchips" role="group" aria-label={T.filterRecent}>
               {(
                 [
@@ -488,11 +511,6 @@ export function DashboardScreen({
                   </li>
                 ))}
               </ol>
-            )}
-            {recentKind === 'all' && hasEarlier && (
-              <button type="button" class="linkbtn dmore" onClick={() => setEarlier((v) => !v)}>
-                {earlier ? T.todayOnly : T.showEarlier}
-              </button>
             )}
           </section>
         </>

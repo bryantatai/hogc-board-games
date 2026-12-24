@@ -61,6 +61,15 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
       })),
     };
   };
+  // Older loans, so the borrowing history has a few pages.
+  const past = (): LoanRow[] =>
+    !opts.asCrew
+      ? []
+      : Array.from({ length: 45 }, (_, i) => {
+          const at = sgtIso(new Date(Date.now() - (i + 5) * 86_400_000));
+          const who = ['200000002', '200000003'][i % 2]!;
+          return { ...loan(`L-PAST-${String(i).padStart(2, '0')}`, ['CDN-B', 'SPL-A', 'JNS-A'][i % 3]!, who), borrowed_at: at, due_on: at.slice(0, 10), returned_at: at, returned_by: who, check_result: 'ok' };
+        });
   const extras = crewExtras();
 
   // Crew approved Avalon's and Codenames' videos; in crew mode one Splendor copy is Missing.
@@ -75,7 +84,7 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
       member('200000002', 'Jun Hao'),
       ...(opts.asCrew ? [{ ...member('200000003', 'Wei Ling'), cg: 'YA 12' }] : []),
     ],
-    loans: [loan('L-MOCK-1', 'TTR-A', '200000002'), ...(opts.asNew ? [] : [loan('L-MOCK-2', 'AVL-B', String(MOCK_USER.id))]), ...extras.loans],
+    loans: [loan('L-MOCK-1', 'TTR-A', '200000002'), ...(opts.asNew ? [] : [loan('L-MOCK-2', 'AVL-B', String(MOCK_USER.id))]), ...extras.loans, ...past()],
     crew: opts.asCrew ? [{ tg_id: String(MOCK_USER.id), name: MOCK_USER.first_name, role: 'crew', active: true }] : [],
     settings: [
       { key: 'schema_version', value: '1' },

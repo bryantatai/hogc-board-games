@@ -108,12 +108,10 @@ test('crew dashboard: the Borrowed today tile opens Recent filtered to today\'s 
   for (const t of await feed.allTextContents()) expect(t).toContain('borrowed');
   await pills.getByRole('button', { name: /Returned/ }).click();
   for (const t of await feed.allTextContents()) expect(t).not.toMatch(/ borrowed /);
-  // Today shows only today; earlier days on request.
+  // Today shows only today; See all has the rest (history.spec.ts).
   await pills.getByRole('button', { name: 'Today' }).click();
   await expect(pills.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true');
-  const before = await feed.count();
-  await page.getByRole('button', { name: 'Show earlier days' }).click();
-  expect(await feed.count()).toBeGreaterThan(before);
+  for (const t of await feed.locator('.dwhen').allTextContents()) expect(t).toMatch(/^\d\d:\d\d$/);
 });
 
 test('crew dashboard without a scale shows no scale card', async ({ page }) => {

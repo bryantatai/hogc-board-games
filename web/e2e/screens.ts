@@ -64,6 +64,44 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'crew-history',
+    open: async (page, t) => {
+      await page.goto(`?mock=1&as=crew${t}`);
+      await page.getByRole('button', { name: /Crew dashboard/ }).click();
+      await page.getByRole('button', { name: 'See all' }).click();
+      await expect(page.getByText('Page 1 of 3')).toBeVisible();
+    },
+  },
+  {
+    name: 'crew-help',
+    open: async (page, t) => {
+      await page.goto(`?mock=1&as=crew${t}`);
+      await page.getByRole('button', { name: /Crew dashboard/ }).click();
+      await page.getByRole('button', { name: /Help/ }).click();
+      await expect(page.getByRole('heading', { name: 'Help' })).toBeVisible();
+    },
+  },
+  {
+    name: 'crew-questions',
+    open: async (page, t) => {
+      await page.goto(`?mock=1&as=crew${t}`);
+      await page.getByRole('button', { name: /Crew dashboard/ }).click();
+      await page.getByRole('button', { name: /Help/ }).click();
+      await page.getByRole('tab', { name: 'Questions' }).click();
+      await page.getByText('The box is here but the app says Out').click();
+    },
+  },
+  {
+    name: 'crew-guide',
+    open: async (page, t) => {
+      await page.goto(`?mock=1&as=crew${t}`);
+      await page.getByRole('button', { name: /Crew dashboard/ }).click();
+      await page.getByRole('button', { name: /Help/ }).click();
+      await page.getByRole('button', { name: /Set up the scale/ }).click();
+      await expect.poll(() => page.locator('.gs-pic').first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    },
+  },
+  {
     name: 'crew-dashboard',
     open: async (page, t) => {
       await page.goto(`?mock=1&as=crew${t}`);

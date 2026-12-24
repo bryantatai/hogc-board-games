@@ -6,6 +6,7 @@ import { borrow, borrowMany, recordWriteAccess } from './borrow.ts';
 import { browseView } from './browse.ts';
 import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setLocation, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
+import { historyView, parseHistoryQuery } from './history.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy, weighNow } from './returns.ts';
 import { WEAK_SIGNAL_DBM, isOnline, scaleReturnsFor, zeroView, type ScaleStore } from './scale.ts';
@@ -206,6 +207,14 @@ export const ACTIONS: ActionTable = {
     run: ({ db, user, now }) => {
       if (roleOf(db.crew(), user.id) === 'member') throw new ActionError('forbidden', 'Crew only.');
       return dashboardView(db, now);
+    },
+  },
+  'crew.history': {
+    access: 'read',
+    parse: (p) => (isObject(p) ? parseHistoryQuery(p) : null),
+    run: ({ db, user, now }, q) => {
+      crewOnly(db, user.id);
+      return historyView(db, q, now);
     },
   },
   'crew.resolve': {

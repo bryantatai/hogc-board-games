@@ -95,6 +95,9 @@ export function firstView(launch: Launch, hasApi: boolean): View {
   return { name: 'loading', code, slow: false, from: 'start' };
 }
 
+/** Which dashboard page is showing, for its scroll position. */
+const dashKey = (sub: DashSub) => `dashboard|${sub.kind}${sub.kind === 'history' ? `|${sub.filter.page}` : sub.kind === 'guide' ? `|${sub.id}` : ''}`;
+
 const EMPTY_FORM: WelcomeForm = { cg: '', agree: false, rulesOpen: false, error: '' };
 
 /**
@@ -674,21 +677,26 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     // Connected scale: back to the steps (Weigh now again); kitchen scale: back to the number pad.
     back = ret.weighId !== null ? () => setView({ name: 'return', ret: { ...ret, photo: null, weighId: null, scaleOff: false } }) : () => setView({ name: 'weight', ret: { ...ret, photo: null } });
   }
-  // Crew dashboard: Back from a game's page or the add-game form returns to the dashboard list.
-  if (view.name === 'dashboard' && view.sub) back = () => setView({ name: 'dashboard', sub: null });
+  // Crew dashboard: Back from one of its pages returns to where it was opened from, else to the dashboard itself.
+  if (view.name === 'dashboard' && view.sub) {
+    const from = 'back' in view.sub ? (view.sub.back ?? null) : null;
+    back = () => setView({ name: 'dashboard', sub: from });
+  }
   if (askDue) back = () => setAskDue(null);
   useBackButton(tg, back);
 
   // Lists keep their scroll position: going back to My games or a Find list lands where you were.
   const scrollKey =
-    view.name === 'find' ? `find|${view.mood ?? ''}|${view.q}` : view.name === 'dashboard' && view.sub ? 'dashboard|sub' : view.name;
+    view.name === 'find' ? `find|${view.mood ?? ''}|${view.q}` : view.name === 'dashboard' && view.sub ? dashKey(view.sub) : view.name;
   const scrollMemo = useRef(new Map<string, number>());
   const scrollKeyRef = useRef(scrollKey);
   useLayoutEffect(() => {
     const el = document.querySelector<HTMLElement>('main.scroll');
     if (!el) return;
     scrollKeyRef.current = scrollKey;
-    const keep = scrollKey === 'home' || scrollKey === 'dashboard' || scrollKey.startsWith('find|');
+    // Back on the dashboard: its help and history pages start at the top next time.
+    if (scrollKey === 'dashboard') for (const k of scrollMemo.current.keys()) if (k.startsWith('dashboard|')) scrollMemo.current.delete(k);
+    const keep = scrollKey === 'dashboard|help' || scrollKey.startsWith('dashboard|history') || scrollKey === 'home' || scrollKey === 'dashboard' || scrollKey.startsWith('find|');
     el.scrollTop = keep ? (scrollMemo.current.get(scrollKey) ?? 0) : 0;
   }, [scrollKey]);
   useEffect(() => {
