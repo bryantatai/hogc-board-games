@@ -92,6 +92,8 @@ a:focus-visible {
   padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left);
 }
 .scroll {
+  /* Keeps hidden screen-reader text (.sr, absolute) inside the list; without it the whole page could scroll. */
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

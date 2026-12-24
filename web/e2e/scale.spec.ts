@@ -129,3 +129,11 @@ test('without the scale setting, returns still use the number pad', async ({ pag
   await expect(page.getByRole('button', { name: "I've weighed the game" })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Weigh now' })).toHaveCount(0);
 });
+
+test('crew dashboard: tapping a tile scrolls the list, never the whole page', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.locator('.tiles').getByRole('button', { name: /Overdue/ }).click();
+  await expect.poll(() => page.locator('main.scroll').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - window.innerHeight])).toEqual([0, 0]);
+});
