@@ -1755,6 +1755,10 @@ section[id^='d-'] {
   color: #111;
   text-align: center;
 }
+.stk-dl {
+  width: 100%;
+  margin-top: 10px;
+}
 .sticker-qr svg {
   width: 100%;
   height: auto;

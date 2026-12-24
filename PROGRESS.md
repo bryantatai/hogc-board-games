@@ -190,3 +190,10 @@ Save, and saving one field wiped the others.
 - No API, backend or Sheet change. Test: one new crew e2e in `web/e2e/browse.spec.ts`.
 - Seen while testing: "Back from a game returns to the same place in the list" (browse.spec.ts) fails about half the
   time on this laptop, with and without this change. Not fixed here.
+
+## 24 Dec 2026: crew can download QR stickers from the app (web only)
+- "Download QR stickers" on every game's dashboard page and after adding a game. It opens `stickers.html` in the normal
+  browser (Telegram's window often blocks downloads), which makes an A4 PDF: 8 stickers a page, 89 x 58 mm, QR 48 mm,
+  the same size as the December test sheet.
+- No API, backend or Sheet change. Tests: `sticker-pdf.test.ts` and additions in `web/e2e/browse.spec.ts`.
+- Not tried yet: a real phone, Telegram's own window, a printed page.

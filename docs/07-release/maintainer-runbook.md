@@ -24,8 +24,13 @@ edits: Apps Script → run **tidySheet**. Box photos for `box_photo_file_id` mus
 
 ## Common jobs
 
-**Add a crew member.** They open the app, tap Crew dashboard (or any member who isn't crew sees "Crew only" with their
-Telegram ID). Add a row to the Crew tab: `tg_id`, `name`, `role` = `crew` (or `ic`), `active` = TRUE. They reopen the app.
+**Add a crew member.** Find their name in the Sheet's **Members** tab (they are listed after their first borrow) and copy
+`tg_id`, their Telegram ID. Not listed yet: they message @userinfobot in Telegram and it replies with the ID. Add a row to the Crew tab: `tg_id`, `name`, `role` = `crew` (or `ic`), `active` = TRUE. They reopen the app.
+
+**Find a game ID.** Sheet → **Games** tab, first column (`game_id`). It is also the start of the sticker code: CDN in CDN-B.
+
+**Download QR stickers.** Dashboard → Games → the game → **Download QR stickers** (also shown right after adding a game).
+It opens a page in the browser: **Download PDF**, A4, 8 stickers a page. Print at 100%, not "fit to page".
 
 **A return says "Crew will check".** Crew dashboard → Crew checks → View photos → All good (back on the shelf) or Pieces
 missing (copy becomes Missing). When pieces turn up: dashboard → Games → the game → that copy → **Found it, back on shelf**.

@@ -84,6 +84,7 @@ function preloadFonts(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler(_html, ctx) {
+        if (ctx.path.endsWith('stickers.html')) return []; // uses the phone's own font
         return Object.keys(ctx.bundle ?? {})
           .filter((f) => f.endsWith('.woff2'))
           .sort()
@@ -108,6 +109,10 @@ export default defineConfig({
     emptyOutDir: true,
     // Telegram runs inside the phone's web view; keep older iPhones and Android phones working.
     target: ['es2020', 'safari14', 'chrome87'],
+    // The app, and the page crew download QR stickers from (opens in the normal browser).
+    rolldownOptions: {
+      input: { index: fileURLToPath(new URL('index.html', import.meta.url)), stickers: fileURLToPath(new URL('stickers.html', import.meta.url)) },
+    },
   },
   server: {
     port: 5173,

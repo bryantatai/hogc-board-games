@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>QR stickers · HOGC Board Games</title>
+    <link rel="icon" href="data:," />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      [hidden] { display: none !important; }
+      body { font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; background: #f5f5f3; color: #111; }
+      header { background: #111; color: #ffc72c; font-weight: 800; padding: 16px 20px; }
+      main { max-width: 620px; margin: 0 auto; padding: 24px 20px 48px; }
+      h1 { font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+      .go { display: block; width: 100%; margin-top: 18px; padding: 16px; border: 0; border-radius: 14px; background: #ffc72c; color: #111; font: inherit; font-weight: 800; text-align: center; text-decoration: none; cursor: pointer; }
+      .go.alt { background: #fff; box-shadow: inset 0 0 0 1.5px #ccc; margin-top: 10px; }
+      p { margin-top: 14px; color: #444; }
+      ul { list-style: none; padding: 0; margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+      li { background: #fff; border-radius: 14px; padding: 12px; text-align: center; }
+      li svg { width: 100%; height: auto; display: block; }
+      li b { font: 700 17px ui-monospace, Consolas, monospace; }
+    </style>
+  </head>
+  <body>
+    <header>HOGC Board Games</header>
+    <main>
+      <div id="page" hidden>
+        <h1 id="title"></h1>
+        <a id="download" class="go">Download PDF</a>
+        <button id="share" class="go alt" type="button" hidden>Send to another app</button>
+        <p>A4, 8 stickers a page. Print at 100% (not “fit to page”), cut along the dashed lines and stick one on each box.</p>
+        <p>Nothing downloads? Open this page in Chrome or Safari.</p>
+        <ul id="list"></ul>
+      </div>
+      <div id="none">
+        <h1>No stickers here</h1>
+        <p>Open the game in the crew dashboard and tap Download QR stickers.</p>
+      </div>
+    </main>
+    <script type="module" src="/src/stickers.ts"></script>
+  </body>
+</html>

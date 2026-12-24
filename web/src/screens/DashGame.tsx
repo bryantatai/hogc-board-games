@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DashCheck, DashGame, DashLoan } from '../../../shared/dashboard.ts';
 import type { Api } from '../api.ts';
 import { Cover } from '../components/Cover.tsx';
-import { BoxPhotoButtons, PlacePicks } from './AddGame.tsx';
+import { BoxPhotoButtons, PlacePicks, StickersButton } from './AddGame.tsx';
 import { T } from '../copy.ts';
 
 type Copy = DashGame['copies'][number];
@@ -356,6 +356,7 @@ export function GameDetail({
             <CopyCard key={c.code} c={c} loan={out.find((l) => l.code === c.code)} checking={checks.some((k) => k.code === c.code)} api={api} places={places} onChanged={onChanged} onReturn={onReturn} />
           ))}
         </ul>
+        {g.copies.length > 0 && <StickersButton title={g.title} codes={g.copies.map((c) => c.code)} onOpenLink={onOpenVideo} />}
       </section>
 
       {hasVideos && (

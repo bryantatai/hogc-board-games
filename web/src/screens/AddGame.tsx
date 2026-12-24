@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { stickerUrl } from '../../../shared/codes.ts';
 import type { Api } from '../api.ts';
 import { MOODS, T } from '../copy.ts';
+import { stickersPageUrl } from '../sticker-link.ts';
 import { CameraButton, PhotoButton } from './ReturnScreens.tsx';
 
 const Spin = () => <span class="spin-sm" aria-hidden="true" />;
@@ -50,12 +51,33 @@ export function PlacePicks({ places, value, onPick }: { places: string[]; value:
   );
 }
 
+/** Opens the page with this game's stickers as an A4 PDF, in the phone's or computer's own browser. */
+export function StickersButton({ title, codes, onOpenLink }: { title: string; codes: string[]; onOpenLink: (url: string) => void }) {
+  return (
+    <button type="button" class="btn2 sm go stk-dl" onClick={() => onOpenLink(stickersPageUrl(title, codes))}>
+      ⬇️ {T.downloadStickers}
+    </button>
+  );
+}
+
 interface CopyDraft {
   shelf: string;
   weight: string;
 }
 
-export function AddGameForm({ api, places, onAdded, onClose }: { api: Api; places: string[]; onAdded: () => void; onClose: () => void }) {
+export function AddGameForm({
+  api,
+  places,
+  onOpenLink,
+  onAdded,
+  onClose,
+}: {
+  api: Api;
+  places: string[];
+  onOpenLink: (url: string) => void;
+  onAdded: () => void;
+  onClose: () => void;
+}) {
   const [title, setTitle] = useState('');
   const [players, setPlayers] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -92,6 +114,7 @@ export function AddGameForm({ api, places, onAdded, onClose }: { api: Api; place
             <Sticker key={c} code={c} title={done.title} />
           ))}
         </div>
+        <StickersButton title={done.title} codes={done.codes} onOpenLink={onOpenLink} />
         <div class="check-acts">
           <button
             type="button"

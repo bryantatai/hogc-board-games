@@ -403,6 +403,35 @@ test('crew: add a game, see its QR stickers; the new copy opens for members', as
   await expect(stickers).toHaveCount(2);
   await expect(stickers.first().locator('svg')).toBeVisible();
   await shot(page, 'add-game', info);
+  // The download opens in the phone's own browser, with every new box on it.
+  await page.getByRole('button', { name: /Download QR stickers/ }).click();
+  expect((await calls(page)).at(-1)).toMatch(/^openLink:https:\/\/.*\/stickers\.html#codes=[A-Z0-9]{3}-A,[A-Z0-9]{3}-B&title=Cascadia$/);
+});
+
+test('crew: a game page downloads the stickers of all its boxes', async ({ page }) => {
+  await page.goto('?mock=1&as=crew');
+  await page.getByRole('button', { name: /Crew dashboard/ }).click();
+  await page.getByRole('tab', { name: /Games/ }).click();
+  await page.getByRole('searchbox', { name: 'Search games' }).fill('splendor');
+  await page.getByRole('button', { name: /Splendor/ }).click();
+  await page.getByRole('button', { name: /Download QR stickers/ }).click();
+  expect((await calls(page)).at(-1)).toContain('stickers.html#codes=SPL-A,SPL-B,SPL-C&title=Splendor');
+});
+
+test('sticker page: shows the QR codes and downloads an A4 PDF', async ({ page }, info) => {
+  await page.goto('stickers.html#codes=SPL-A,SPL-B,SPL-C&title=Splendor');
+  await expect(page.getByRole('heading', { name: 'Splendor' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /QR sticker for SPL-/ })).toHaveCount(3);
+  await shot(page, 'sticker-page', info);
+  const wait = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download PDF' }).click();
+  const file = await wait;
+  expect(file.suggestedFilename()).toBe('stickers-SPL.pdf');
+  await file.saveAs(info.outputPath('stickers.pdf'));
+  expect(readFileSync(info.outputPath('stickers.pdf'), 'latin1').slice(0, 8)).toBe('%PDF-1.4');
+  await page.goto('stickers.html');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'No stickers here' })).toBeVisible();
 });
 
 test('crew: box photo upload in a game panel', async ({ page }) => {

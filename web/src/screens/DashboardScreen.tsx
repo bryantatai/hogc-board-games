@@ -320,7 +320,7 @@ export function DashboardScreen({
     return (
       <div class="pad dash" data-screen="dash-add">
         <h1 class="h-anton">{T.addGame}</h1>
-        <AddGameForm api={api} places={data.places ?? []} onAdded={reload} onClose={() => onSub(null)} />
+        <AddGameForm api={api} onOpenLink={onOpenVideo} places={data.places ?? []} onAdded={reload} onClose={() => onSub(null)} />
       </div>
     );
   const opened = sub?.kind === 'game' ? data.games.find((g) => g.gameId === sub.gameId) : undefined;
