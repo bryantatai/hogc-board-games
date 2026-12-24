@@ -206,4 +206,6 @@ Save, and saving one field wiped the others.
   with one search over both. Words: `web/src/help.ts`. Pictures: `web/public/guide/`, made by
   `docs/how-to-videos/guide-pics.cjs` in the planning repo from the demo app (sample weights, no publisher covers).
 - The published files are public: Help never says how close a weight must be, and links no Sheet.
-- When the scale gets the several-networks firmware: update the `hotspot` and `fix` guides and the `scale-page` picture.
+- Later the same day: `hotspot` and `fix` guides and `scale-page` corrected to the 22 Dec scale firmware (username Wi-Fi,
+  tries again by itself, red line with the reason, remembers one Wi-Fi).
+- When the scale gets the several-networks firmware (planning repo, branch `scale-several-networks`): update the `hotspot` and `fix` guides and the `scale-page` picture.

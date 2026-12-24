@@ -182,8 +182,8 @@ export const GUIDES: readonly Guide[] = [
       { text: 'Phone 1: turn its hotspot on', pic: 'hotspot', more: ['Only needed where there is no church Wi-Fi. You need 2 phones.', 'iPhone: turn on Maximise Compatibility, and stay on the Personal Hotspot screen. Android: set the band to 2.4 GHz.'] },
       { text: 'Plug the scale in, wait for a slow blink', pic: 'blink', more: ['The slow blink means it found no Wi-Fi it knows, and is ready for you.'] },
       { text: 'Phone 2: join Wi-Fi HOGC-Scale', pic: 'wifi', more: ['Password: boardgames. The phone may warn there is no internet. Stay connected.'] },
-      { text: 'Phone 2: open 192.168.4.1', pic: 'scale-page', more: ["Type 192.168.4.1 in the browser. Pick phone 1's hotspot, type its password, tap Join."] },
-      { text: 'Steady blue light? Connected', pic: 'linked', more: ['Keep phone 1 near the scale with its hotspot on. Phone 2 can go back to normal.', 'Back at church, turn the hotspot off. If the scale does not join church Wi-Fi by itself, do these steps again and pick church Wi-Fi.'] },
+      { text: 'Phone 2: open 192.168.4.1', pic: 'scale-page', more: ["Type 192.168.4.1 in the browser. Pick phone 1's hotspot, type its password, tap Join.", 'It did not join? Join HOGC-Scale again and open this page: a red line says why, like a wrong password.'] },
+      { text: 'Steady blue light? Connected', pic: 'linked', more: ['Keep phone 1 near the scale with its hotspot on. Phone 2 can go back to normal.', 'The scale remembers one Wi-Fi only. Back at church, turn the hotspot off, then do steps 2 to 4 again and pick church Wi-Fi.', "If it asks for a username, use the scale's own login, not yours. The Helpdesk IC can help."] },
     ],
   },
   {
@@ -193,7 +193,7 @@ export const GUIDES: readonly Guide[] = [
     words: 'off offline zero needs zeroing wrong weight broken blinking light',
     steps: [
       { text: 'Look at its blue light', pic: 'lights' },
-      { text: 'Says Off? Unplug it for 5 seconds', pic: 'replug', more: ['Plug it back in and wait 1 minute.', 'Still a slow blink? It cannot find its Wi-Fi. Follow "Use the scale on a phone hotspot", but pick church Wi-Fi.'] },
+      { text: 'Says Off? Unplug it for 5 seconds', pic: 'replug', more: ['Plug it back in and wait 1 minute.', 'Slow blink? It has not joined its Wi-Fi. Wait 3 more minutes: it tries again by itself.', 'Still a slow blink? Follow "Use the scale on a phone hotspot" from step 2, but pick church Wi-Fi.', "If it asks for a username, use the scale's own login, not yours. The Helpdesk IC can help."] },
       { text: 'Needs zeroing? Take everything off', pic: 'clear' },
       { text: 'Then tap Zero twice', pic: 'zero', more: ['Dashboard, Today. The second tap says you checked that it is empty.'] },
       { text: 'Weight looks wrong? Centre the box', pic: 'middle', more: ['Nothing may touch the box or the scale: no wall, no cable.', 'Still wrong? Tell the Helpdesk IC. Returns still work: crew count the pieces instead.'] },
