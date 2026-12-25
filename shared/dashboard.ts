@@ -1,5 +1,7 @@
 // Crew dashboard (crew and IC only; the action refuses members). Crew see first name + CG so they can follow up a
 // loan, and the expected weight on a flagged return so they can check it (SPEC §4: weights are crew-only).
+import { farFromSheet } from './before.ts';
+import { newCrewWeight } from './crew.ts';
 import { pendingMoments, type PendingMoment } from './moments.ts';
 import { placesOf } from './places.ts';
 import { toleranceFor } from './returns.ts';
@@ -19,6 +21,8 @@ export interface DashLoan {
   dueOn: string;
   /** 0 = due today; 1+ = days overdue. */
   overdueDays: number;
+  /** Its weight before borrowing was far from the crew weight: check the box when it comes back. */
+  beforeOff: boolean;
 }
 
 export interface DashTry {
@@ -42,6 +46,12 @@ export interface DashCheck {
   flaggedAt: string;
   expectedG: number | null;
   toleranceG: number;
+  /** Weighed before borrowing (null: not weighed). */
+  beforeG: number | null;
+  /** It came back the same as it left, so this borrower probably lost nothing. */
+  sameAsBefore: boolean;
+  /** The weight crew may save as the new crew weight with "All pieces here" (null: nothing to save). */
+  newG: number | null;
   tries: DashTry[];
 }
 
@@ -64,7 +74,7 @@ export interface DashGame {
   checking: number;
   missing: number;
   missingCodes: string[];
-  copies: { code: string; status: string; reason: string; shelf: string; location: string; out: boolean; weightG: number | null }[];
+  copies: { code: string; status: string; reason: string; shelf: string; location: string; out: boolean; weightG: number | null; memberG: number | null }[];
   hookUrl: string;
   hookTitle: string;
   hookOk: boolean;
@@ -129,6 +139,16 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
 
   const open = loans.filter(isOpenLoan);
   const openCodes = new Set(open.map((l) => l.code));
+  const isOff = (code: string, g: number | null | undefined) => {
+    const copy = copyByCode.get(code);
+    return !!copy && !!g && farFromSheet(db, copy, g);
+  };
+  // The latest weight from a borrow or return of each box (what the Sheet's member_last_g shows).
+  const lastWeighed = new Map<string, { at: string; g: number }>();
+  for (const l of loans) {
+    const [at, g] = l.member_after_g ? [l.returned_at, l.member_after_g] : [l.borrowed_at, l.member_before_g];
+    if (g && at >= (lastWeighed.get(l.code)?.at ?? '')) lastWeighed.set(l.code, { at, g });
+  }
   const checking = loans.filter(isAwaitingCrew);
   const checkingCodes = new Set(checking.map((l) => l.code));
 
@@ -143,12 +163,17 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
       borrowedAt: l.borrowed_at,
       dueOn: l.due_on,
       overdueDays: l.due_on ? Math.max(0, daysBetween(l.due_on, today)) : 0,
+      beforeOff: isOff(l.code, l.member_before_g),
     }))
     .sort((a, b) => b.overdueDays - a.overdueDays || a.borrowedAt.localeCompare(b.borrowedAt));
 
   const checks: DashCheck[] = checking
     .map((l) => {
       const copy = copyByCode.get(l.code);
+      // The tolerance this loan was judged with: the scale's when its last try was on the connected scale.
+      const toleranceG = !copy ? 0 : attempts.some((a) => a.loan_id === l.loan_id && a.weighed_by.startsWith('scale')) ? scaleToleranceFor(db, copy.tolerance_g) : toleranceFor(db, copy);
+      const beforeG = l.member_before_g ?? null;
+      const sameTolerance = copy && l.before_by?.endsWith('typed') ? Math.max(toleranceG, toleranceFor(db, copy)) : toleranceG;
       return {
         loanId: l.loan_id,
         code: l.code,
@@ -159,8 +184,10 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
         returnedBy: l.returned_by && l.returned_by !== l.tg_id ? nameOf(l.returned_by) : '',
         flaggedAt: l.flagged_at,
         expectedG: copy?.weight_g ?? null,
-        // The tolerance this loan was judged with: the scale's when its last try was on the connected scale.
-        toleranceG: !copy ? 0 : attempts.some((a) => a.loan_id === l.loan_id && a.weighed_by.startsWith('scale')) ? scaleToleranceFor(db, copy.tolerance_g) : toleranceFor(db, copy),
+        toleranceG,
+        beforeG,
+        sameAsBefore: beforeG !== null && !!l.member_after_g && Math.abs(l.member_after_g - beforeG) <= sameTolerance,
+        newG: copy ? newCrewWeight(db, copy, l.loan_id) : null,
         tries: attempts
           .filter((a) => a.loan_id === l.loan_id)
           .sort((a, b) => a.attempt - b.attempt)
@@ -199,7 +226,7 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
         missingCodes: mine.filter((c) => c.status === 'Missing').map((c) => c.code),
         copies: copies
           .filter((c) => c.game_id === g.game_id)
-          .map((c) => ({ code: c.code, status: c.status, reason: c.status_reason, shelf: c.shelf, location: c.location, out: openCodes.has(c.code), weightG: c.weight_g })),
+          .map((c) => ({ code: c.code, status: c.status, reason: c.status_reason, shelf: c.shelf, location: c.location, out: openCodes.has(c.code), weightG: c.weight_g, memberG: lastWeighed.get(c.code)?.g ?? null })),
         hookUrl: g.hook_url,
         hookTitle: g.hook_title,
         hookOk: g.hook_ok,

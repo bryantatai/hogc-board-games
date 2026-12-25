@@ -5,8 +5,9 @@ import { dayLabel } from '../../../shared/messages.ts';
 import { sgtDate } from '../../../shared/time.ts';
 import { Cover } from '../components/Cover.tsx';
 import { T } from '../copy.ts';
+import { WeighedMark } from './WeighFirst.tsx';
+import type { Before } from '../before.ts';
 
-export const MAX_BAG = 3;
 export const MAX_DAYS = 7;
 
 export const todaySgt = () => sgtDate(new Date());
@@ -52,7 +53,7 @@ export function DuePicker({ value, onChange }: { value: string; onChange: (ymd: 
 }
 
 /** The games waiting to be borrowed together. */
-export function BagStrip({ bag, onRemove, onBorrowBag }: { bag: CopyView[]; onRemove: (code: string) => void; onBorrowBag?: () => void }) {
+export function BagStrip({ bag, before = {}, onRemove, onBorrowBag }: { bag: CopyView[]; before?: Before; onRemove: (code: string) => void; onBorrowBag?: () => void }) {
   if (bag.length === 0) return null;
   return (
     <section class="bag" aria-label={T.inBag(bag.length)}>
@@ -61,7 +62,10 @@ export function BagStrip({ bag, onRemove, onBorrowBag }: { bag: CopyView[]; onRe
         {bag.map((c) => (
           <li key={c.code} class="bag-item">
             <Cover title={c.title} gameId={c.gameId} class="th" />
-            <span>{c.title}</span>
+            <span>
+              {c.title}
+              <WeighedMark w={before[c.code]} />
+            </span>
             <button type="button" class="bag-x" aria-label={T.removeFromBag(c.title)} onClick={() => onRemove(c.code)}>
               ✕
             </button>

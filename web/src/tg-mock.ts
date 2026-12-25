@@ -72,6 +72,7 @@ declare global {
 }
 
 export function installMockTelegram(opts: MockOptions): WebAppLike {
+  const scans = opts.scan?.split(',') ?? [];
   const calls: string[] = (window.__tgMockCalls = []);
   const log = (s: string) => calls.push(s);
   const listeners = new Map<string, Set<() => void>>();
@@ -226,7 +227,9 @@ export function installMockTelegram(opts: MockOptions): WebAppLike {
     },
     showScanQrPopup(params, callback) {
       log(`showScanQrPopup:${params.text ?? ''}`);
-      const text = opts.scan ?? window.prompt(`Mock scanner: ${params.text ?? ''}`, 'https://bryantatai.github.io/hogc-board-games/c/CDN-B');
+      // Several stickers, one per scan: &scan=SPL-A,AVL-A (the last one repeats).
+      const next = scans.length > 1 ? scans.shift()! : (scans[0] ?? null);
+      const text = next ?? window.prompt(`Mock scanner: ${params.text ?? ''}`, 'https://bryantatai.github.io/hogc-board-games/c/CDN-B');
       if (text === null) emit('scanQrPopupClosed');
       else if (callback?.(text) !== true) emit('scanQrPopupClosed');
     },

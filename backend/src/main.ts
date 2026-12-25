@@ -60,7 +60,7 @@ function scaleHealth(scaleKey: string): { key: 'set' | 'missing'; online: boolea
 
 /** Reads that put the first screens up. They may use cached Members, Crew and live loans (see db.ts). */
 // crew.live runs every few seconds while a crew dashboard is open: it must only need the cached Crew tab.
-const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session', 'loan.weigh', 'crew.live', 'crew.scale', 'crew.scaleZero'];
+const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session', 'loan.weigh', 'loan.weighBefore', 'crew.live', 'crew.scale', 'crew.scaleZero'];
 
 /** A member's own writes. Inside the lock they may take Games, Settings and Crew from the cache (see db.ts). */
 const MEMBER_WRITES: readonly string[] = ['loan.borrow', 'loan.borrowMany', 'loan.return', 'member.writeAccess', 'moment.post'];

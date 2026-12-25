@@ -3540,3 +3540,38 @@ button.frow {
     font-size: 33px;
   }
 }
+
+/* Weighed before borrowing: a quiet line under the game in the bag, and on its page. */
+.weighed {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green-ink);
+}
+:root[data-scheme='dark'] .weighed {
+  color: #7be0a0;
+}
+.weighed.none,
+:root[data-scheme='dark'] .weighed.none {
+  color: inherit;
+}
+/* Crew check: keep the weight just taken as the new crew weight. */
+.check .new-weight {
+  display: flex;
+  margin: 0;
+  padding-block: 8px;
+  line-height: 1.25;
+}
+
+/* Crew: return without weighing, asked once more. */
+.skip-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.skip-ask p {
+  margin: 0;
+  font-weight: 700;
+  text-align: center;
+}

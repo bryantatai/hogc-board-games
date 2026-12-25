@@ -135,6 +135,8 @@ function CopyCard({
       {c.status !== 'Active' && c.reason && <p class="cc-note">{c.reason}</p>}
       {c.status === 'Active' && !c.weightG && <p class="cc-note warn">⚖️ {T.notWeighedHint}</p>}
 
+      {!!c.memberG && c.memberG !== c.weightG && <p class="cc-note">⚖️ {T.memberWeighed(c.memberG)}</p>}
+
       <div class="cc-fields">
         <label class={`cf cf-wide${locDirty ? ' edited' : ''}`}>
           <span>{T.locationLabel}</span>

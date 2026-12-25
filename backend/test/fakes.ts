@@ -135,6 +135,22 @@ export class FakeSheet {
   getProtections() {
     return this.protections.filter((p) => !p.removed).map((p) => p.api as GasProtection);
   }
+  getConditionalFormatRules(): unknown[] {
+    return [...this.rules];
+  }
+  /** Like the real one: everything to the right moves one over (notes, formats and helper formulas too). */
+  insertColumnAfter(col: number): FakeSheet {
+    this.values = this.values.map((r) => (r.length > col ? [...r.slice(0, col), '', ...r.slice(col)] : r));
+    for (const m of [this.formats, this.formulas, this.styles] as Map<string, unknown>[]) {
+      const moved = [...m].map(([k, v]) => {
+        const [row, c, ...rest] = k.split(':');
+        return [[row, Number(c) > col ? Number(c) + 1 : c, ...rest].join(':'), v] as const;
+      });
+      m.clear();
+      for (const [k, v] of moved) m.set(k, v);
+    }
+    return this;
+  }
   setConditionalFormatRules(rules: unknown[]): void {
     this.rules = rules;
   }

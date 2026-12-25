@@ -2,6 +2,7 @@
 // they read off a kitchen scale, or the id of a "Weigh now" on the connected scale (shared/scale.ts); the server
 // compares with the copy's expected weight. Members never get the expected weight,
 // the difference or the tolerance back: only ok / retry / crew.
+import { farFromSheet } from './before.ts';
 import type { ReturnPayload, ReturnResult, ReturnVerdict, WeighResult } from './api.ts';
 import { normaliseCode } from './codes.ts';
 import type { TelegramUser } from './initdata.ts';
@@ -9,7 +10,7 @@ import type { AttemptRow, CopyRow, LoanRow } from './rows.ts';
 import { queued } from './messages.ts';
 import { CAPTURE_MS, WEIGH_WAIT_MS, plateNow, scaleToleranceFor, type ScaleStore } from './scale.ts';
 import { sgtIso } from './time.ts';
-import { isOpenLoan, setting, type ReadDb, type WriteDb } from './views.ts';
+import { isOpenLoan, roleOf, setting, type ReadDb, type WriteDb } from './views.ts';
 
 export const MAX_TRIES = 2;
 export const DEFAULT_TOLERANCE_G = 10;
@@ -24,11 +25,13 @@ export const RMSG = {
   badPhoto: 'Please take the photo again.',
   emptyScale: 'Put the game on the scale, then tap Weigh now.',
   weighAgain: 'Please tap Weigh now again.',
+  crewOnly: 'Crew only.',
+  ownGame: 'Weigh your own game, or ask another crew member.',
 } as const;
 
 export type ReturnOutcome =
   | { ok: true; result: ReturnResult }
-  | { ok: false; code: 'not_found' | 'conflict' | 'invalid'; message: string };
+  | { ok: false; code: 'not_found' | 'conflict' | 'invalid' | 'forbidden'; message: string };
 
 /** A base64 JPEG (starts with FF D8 FF, i.e. "/9j/"), nothing else. */
 export function isJpegBase64(s: unknown): s is string {
@@ -51,6 +54,21 @@ export function verdictFor(typedG: number, expectedG: number | null, toleranceG:
   if (expectedG !== null && Math.abs(typedG - expectedG) <= toleranceG) return 'ok';
   if (expectedG === null || attempt >= MAX_TRIES) return 'crew';
   return 'retry';
+}
+
+/**
+ * How a return is judged. Close to the crew weight: ok. Weighed before borrowing: ok too when it comes back the same,
+ * unless both are far from the crew weight (then crew look, without asking for a second try: the member did nothing
+ * wrong). Otherwise as before: one more try, then crew.
+ */
+export function judge(db: ReadDb, copy: CopyRow, loan: LoanRow, grams: number, toleranceG: number, attempt: number): ReturnVerdict {
+  const before = loan.member_before_g ?? null;
+  const bySheet = verdictFor(grams, copy.weight_g, toleranceG, attempt);
+  if (bySheet === 'ok' || before === null) return bySheet;
+  // A typed before weight is only as exact as a kitchen scale, even when the return is on the connected scale.
+  const tolerance = loan.before_by?.endsWith('typed') ? Math.max(toleranceG, toleranceFor(db, copy)) : toleranceG;
+  if (Math.abs(grams - before) <= tolerance) return farFromSheet(db, copy, grams) ? 'crew' : 'ok';
+  return attempt >= MAX_TRIES ? 'crew' : 'retry';
 }
 
 function resultFor(db: ReadDb, copy: CopyRow, verdict: ReturnVerdict, attempt: number, loan: LoanRow, me: string): ReturnResult {
@@ -135,7 +153,7 @@ export function returnCopy(db: WriteDb, user: TelegramUser, requestId: string, p
 
   const attempt = db.attempts().filter((a) => a.loan_id === loan.loan_id).length + 1;
   // The scale was off: nothing to compare, so crew check the photo.
-  const verdict = weighed.grams === null ? 'crew' : verdictFor(weighed.grams, copy.weight_g, weighed.tolerance, attempt);
+  const verdict = weighed.grams === null ? 'crew' : judge(db, copy, loan, weighed.grams, weighed.tolerance, attempt);
   const at = sgtIso(now);
   const photoId = db.savePhoto(payload.photo, `${loan.loan_id}-${attempt}.jpg`);
 
@@ -151,13 +169,41 @@ export function returnCopy(db: WriteDb, user: TelegramUser, requestId: string, p
     weighed_by: weighed.by,
   };
   db.addAttempt(row);
+  if (verdict !== 'retry' && weighed.grams !== null) db.noteMemberWeight(copy.code, weighed.grams);
   if (verdict === 'ok') {
-    db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'ok' });
+    db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'ok', member_after_g: weighed.grams });
     db.queueMessage(queued(loan.loan_id, loan.tg_id === me ? 'returned' : 'returned_for_you', now));
   }
   if (verdict === 'crew') {
-    db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'crew', flagged_at: at });
+    db.updateLoan(loan.loan_id, { returned_at: at, returned_by: me, check_result: 'crew', member_after_g: weighed.grams, flagged_at: at });
     db.queueMessage(queued(loan.loan_id, 'crew_checking', now));
   }
   return { ok: true, result: resultFor(db, copy, verdict, attempt, loan, me) };
+}
+
+/**
+ * Crew return someone else's game without weighing it (PO, 24 Dec 2026): they counted the pieces themselves. No photo,
+ * no weight and no crew check. The try is kept as weighed_by "crew", so the Sheet shows which returns skipped the scale.
+ * Not for their own loan: someone else should see that box.
+ */
+export function returnUnweighed(db: WriteDb, user: TelegramUser, requestId: string, rawCode: string, now: Date): ReturnOutcome {
+  if (roleOf(db.crew(), user.id) === 'member') return { ok: false, code: 'forbidden', message: RMSG.crewOnly };
+  const code = normaliseCode(rawCode);
+  const copy = code ? db.copies().find((c) => c.code === code) : undefined;
+  if (!copy) return { ok: false, code: 'not_found', message: RMSG.unknown };
+  const repeat = db.attempts().find((a) => a.request_id === requestId);
+  const before = repeat && db.loans().find((l) => l.loan_id === repeat.loan_id && l.code === copy.code);
+  if (repeat && before) return { ok: true, result: resultFor(db, copy, 'ok', repeat.attempt, before, user.id) };
+  const loan = db.loans().find((l) => isOpenLoan(l) && l.code === copy.code);
+  if (!loan) return { ok: false, code: 'conflict', message: RMSG.notOut };
+  if (loan.tg_id === user.id) return { ok: false, code: 'invalid', message: RMSG.ownGame };
+  const at = sgtIso(now);
+  const attempt = db.attempts().filter((a) => a.loan_id === loan.loan_id).length + 1;
+  db.addAttempt({
+    attempt_id: `A-${requestId.replace(/^r-/, '')}`, loan_id: loan.loan_id, attempt, typed_g: null, photo_file_id: '', verdict: 'ok', at,
+    request_id: requestId, weighed_by: 'crew',
+  });
+  db.updateLoan(loan.loan_id, { returned_at: at, returned_by: user.id, check_result: 'ok' });
+  db.queueMessage(queued(loan.loan_id, 'returned_for_you', now));
+  return { ok: true, result: resultFor(db, copy, 'ok', attempt, loan, user.id) };
 }

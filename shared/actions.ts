@@ -1,14 +1,15 @@
 // One dispatcher for every API action. The Apps Script backend and the Mini App's mock API both call it,
 // so the mock behaves like the real thing. Authentication is passed in: the backend checks the initData hash;
 // the mock reads the user without checking.
-import type { ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode, ScaleView } from './api.ts';
-import { borrow, borrowMany, recordWriteAccess } from './borrow.ts';
+import type { BeforeWeight, ActionMap, ActionName, ApiErr, ApiResponse, ErrorCode, ScaleView } from './api.ts';
+import { MOST_AT_ONCE, borrow, borrowMany, recordWriteAccess } from './borrow.ts';
+import { parseBeforeWeight, weighBefore } from './before.ts';
 import { browseView } from './browse.ts';
 import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setLocation, setShelf } from './crew.ts';
 import { dashboardView } from './dashboard.ts';
 import { historyView, parseHistoryQuery } from './history.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
-import { returnCopy, weighNow } from './returns.ts';
+import { returnCopy, returnUnweighed, weighNow } from './returns.ts';
 import { WEAK_SIGNAL_DBM, isOnline, scaleReturnsFor, zeroView, type ScaleStore } from './scale.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
@@ -64,6 +65,21 @@ export const ACTIONS: ActionTable = {
     run: ({ db, scale, requestId }, { code }) => {
       const weighId = `W-${(isRequestId(requestId) ? requestId.replace(/^r-/, '') : '') || Math.random().toString(36).slice(2, 14)}`;
       return unwrap(weighNow(db, scale, code, weighId));
+    },
+  },
+  'loan.weighBefore': {
+    // A read, like loan.weigh: nothing is written to the Sheet until the game is borrowed.
+    access: 'read',
+    parse: (p) => {
+      if (!isObject(p) || typeof p.code !== 'string' || p.code.length > 40) return null;
+      if (p.typedG !== undefined) return typeof p.typedG === 'number' ? { code: p.code, typedG: p.typedG } : null;
+      const others = p.others ?? [];
+      if (!Array.isArray(others) || others.length > MOST_AT_ONCE || !others.every((o) => typeof o === 'string' && o.length <= 40)) return null;
+      return { code: p.code, others: others as string[] };
+    },
+    run: ({ db, scale, user, requestId }, payload) => {
+      const weighId = `B-${(isRequestId(requestId) ? requestId.replace(/^r-/, '') : '') || Math.random().toString(36).slice(2, 14)}`;
+      return unwrap(weighBefore(db, scale, user, payload, weighId));
     },
   },
   'crew.scale': {
@@ -122,17 +138,20 @@ export const ACTIONS: ActionTable = {
   'loan.borrowMany': {
     access: 'write',
     parse: (p) => {
-      if (!isObject(p) || !Array.isArray(p.codes) || p.codes.length > 10 || !p.codes.every((c) => typeof c === 'string' && c.length <= 40)) return null;
+      if (!isObject(p) || !Array.isArray(p.codes) || p.codes.length > MOST_AT_ONCE || !p.codes.every((c) => typeof c === 'string' && c.length <= 40)) return null;
       if (p.dueOn !== undefined && (typeof p.dueOn !== 'string' || p.dueOn.length > 10)) return null;
       if (p.join !== undefined && (!isObject(p.join) || typeof p.join.cg !== 'string' || p.join.cg.length > 60)) return null;
+      const weights = parseWeights(p.weights);
+      if (weights === null) return null;
       return {
         codes: p.codes as string[],
+        ...(weights.length > 0 ? { weights } : {}),
         ...(typeof p.dueOn === 'string' && p.dueOn ? { dueOn: p.dueOn } : {}),
         ...(isObject(p.join) ? { join: { cg: String(p.join.cg) } } : {}),
       };
     },
-    run: ({ db, user, requestId, now }, payload) => {
-      const out = borrowMany(db, user, requestId, payload, now);
+    run: ({ db, user, requestId, now, scale }, payload) => {
+      const out = borrowMany(db, user, requestId, payload, now, scale);
       if (!out.ok) throw new ActionError(out.code, out.message);
       return 'many' in out ? out.many : { borrowed: [out.result], failed: [] };
     },
@@ -217,14 +236,23 @@ export const ACTIONS: ActionTable = {
       return historyView(db, q, now);
     },
   },
+  'crew.return': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 ? { code: p.code } : null),
+    run: ({ db, user, requestId, now }, { code }) => {
+      const out = returnUnweighed(db, user, requestId, code, now);
+      if (!out.ok) throw new ActionError(out.code, out.message);
+      return out.result;
+    },
+  },
   'crew.resolve': {
     access: 'write',
     parse: (p) =>
       isObject(p) && typeof p.loanId === 'string' && p.loanId.length <= 40 && (p.outcome === 'ok' || p.outcome === 'missing')
-        ? { loanId: p.loanId, outcome: p.outcome }
+        ? { loanId: p.loanId, outcome: p.outcome, ...(p.newWeight === true ? { newWeight: true } : {}) }
         : null,
-    run: ({ db, user, now }, { loanId, outcome }) => {
-      const out = resolveCheck(db, user, loanId, outcome, now);
+    run: ({ db, user, now }, { loanId, outcome, newWeight }) => {
+      const out = resolveCheck(db, user, loanId, outcome, now, newWeight === true);
       if (!out.ok) throw new ActionError(out.code, out.message);
       return out.data;
     },
@@ -256,11 +284,13 @@ export const ACTIONS: ActionTable = {
   },
   'crew.borrowFor': {
     access: 'write',
-    parse: (p) =>
-      isObject(p) && typeof p.code === 'string' && p.code.length <= 40 && typeof p.name === 'string' && p.name.length <= 80 && typeof p.cg === 'string' && p.cg.length <= 60
-        ? { code: p.code, name: p.name, cg: p.cg }
-        : null,
-    run: ({ db, user, requestId, now }, payload) => unwrap(borrowFor(db, user, requestId, payload, now)),
+    parse: (p) => {
+      if (!isObject(p) || typeof p.code !== 'string' || p.code.length > 40 || typeof p.name !== 'string' || p.name.length > 80 || typeof p.cg !== 'string' || p.cg.length > 60) return null;
+      const weight = p.weight === undefined ? undefined : parseBeforeWeight(p.weight);
+      if (weight === null) return null;
+      return { code: p.code, name: p.name, cg: p.cg, ...(weight ? { weight } : {}) };
+    },
+    run: ({ db, user, requestId, now, scale }, payload) => unwrap(borrowFor(db, user, requestId, payload, now, scale)),
   },
   'crew.addGame': {
     access: 'write',
@@ -320,6 +350,14 @@ export const ACTIONS: ActionTable = {
     run: ({ db, user }, { allowed }) => ({ writeAccess: recordWriteAccess(db, user, allowed) }),
   },
 };
+
+/** The before weights sent with a borrow: [] when there are none, null when one is malformed. */
+function parseWeights(v: unknown): BeforeWeight[] | null {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > MOST_AT_ONCE) return null;
+  const out = v.map(parseBeforeWeight);
+  return out.some((w) => w === null) ? null : (out as BeforeWeight[]);
+}
 
 /** A crew outcome → its data, or the matching API error. */
 function unwrap<T>(out: { ok: true; data: T } | { ok: false; code: ErrorCode; message: string }): T {

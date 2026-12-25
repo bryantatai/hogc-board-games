@@ -26,6 +26,10 @@ export interface SessionData {
   writeAccess: WriteAccess;
   /** Returns use the connected scale ("Weigh now") instead of a typed weight (Settings scale_returns). */
   scaleReturns: boolean;
+  /** Each game is weighed before it is borrowed (Settings borrow_weigh). */
+  weighBorrow: boolean;
+  /** Games in one Borrow (Settings max_games_per_borrow, else as many as one tap can take). */
+  maxGames: number;
 }
 
 /**
@@ -80,8 +84,33 @@ export interface BorrowPayload {
   dueOn?: string;
 }
 
+/** The weight taken before borrowing one game: typed, or the id Weigh now gave back, or not weighed (no scale here). */
+export interface BeforeWeight {
+  code: string;
+  typedG?: number;
+  weighId?: string;
+  skipped?: true;
+}
+
+export interface BeforePayload {
+  code: string;
+  /** From a kitchen scale; left out: use the connected scale. */
+  typedG?: number;
+  /** Weigh ids of the games already in the bag: the scale must have been emptied since. */
+  others?: string[];
+}
+
+/** Never contains a weight. retry: it looked off, weigh once more (said at most once per game). */
+export interface BeforeResult {
+  /** "" for a typed weight, and when the scale is off or the weight must be taken again. */
+  weighId: string;
+  scale: 'ok' | 'offline';
+  check: 'ok' | 'retry';
+}
+
 export interface BorrowManyPayload {
   codes: string[];
+  weights?: BeforeWeight[];
   join?: JoinPayload;
   dueOn?: string;
 }
@@ -183,6 +212,7 @@ export interface ActionMap {
   'loan.borrowMany': { payload: BorrowManyPayload; data: BorrowManyResult };
   'loan.return': { payload: ReturnPayload; data: ReturnResult };
   'loan.weigh': { payload: { code: string }; data: WeighResult };
+  'loan.weighBefore': { payload: BeforePayload; data: BeforeResult };
   'crew.scale': { payload: Record<string, never>; data: ScaleView };
   'crew.live': { payload: Record<string, never>; data: LiveView };
   'crew.scaleZero': { payload: Record<string, never>; data: { id: string } };
@@ -202,7 +232,7 @@ export interface ActionMap {
   'crew.weight': { payload: { code: string; weightG: number }; data: { code: string; weightG: number } };
   'crew.shelf': { payload: { code: string; shelf: string }; data: { code: string; shelf: string } };
   'crew.location': { payload: { code: string; location: string }; data: { code: string; location: string } };
-  'crew.borrowFor': { payload: { code: string; name: string; cg: string }; data: { loanId: string; code: string; name: string } };
+  'crew.borrowFor': { payload: { code: string; name: string; cg: string; weight?: BeforeWeight }; data: { loanId: string; code: string; name: string } };
   'crew.addGame': {
     payload: { title: string; players: string; minutes: string; mood: string; pitch: string; copies: { shelf: string; weightG: number; location?: string }[] };
     data: { gameId: string; codes: string[] };
@@ -210,7 +240,9 @@ export interface ActionMap {
   'crew.boxPhoto': { payload: { gameId: string; photo: string }; data: { gameId: string } };
   'crew.restore': { payload: { code: string }; data: { code: string } };
   'crew.video': { payload: { gameId: string; which: 'hook' | 'howto'; ok: boolean }; data: { gameId: string; which: 'hook' | 'howto'; ok: boolean } };
-  'crew.resolve': { payload: { loanId: string; outcome: 'ok' | 'missing' }; data: { loanId: string; outcome: 'ok' | 'missing' } };
+  /** Return someone else's game without weighing it (crew counted the pieces). */
+  'crew.return': { payload: { code: string }; data: ReturnResult };
+  'crew.resolve': { payload: { loanId: string; outcome: 'ok' | 'missing'; newWeight?: boolean }; data: { loanId: string; outcome: 'ok' | 'missing' } };
   'crew.photo': { payload: { fileId: string }; data: { base64: string } };
   'member.writeAccess': { payload: { allowed: boolean }; data: { writeAccess: WriteAccess } };
 }

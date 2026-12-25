@@ -221,7 +221,7 @@ export function PhotoButton({
   );
 }
 
-const Pics = {
+export const Pics = {
   box: () => (
     <svg class="pic" viewBox="0 0 80 80" aria-hidden="true">
       <path d="M40 4v9m-4-4 4 4 4-4" stroke="#111" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
@@ -269,6 +269,7 @@ export function ReturnIntro({
   scale = false,
   weighing = false,
   note = '',
+  onSkip,
 }: {
   copy: CopyView;
   forThem: boolean;
@@ -279,7 +280,10 @@ export function ReturnIntro({
   weighing?: boolean;
   /** Why the last Weigh now didn't work (e.g. the plate was empty). */
   note?: string;
+  /** Crew returning someone else's game: they may count the pieces instead of weighing. */
+  onSkip?: () => void;
 }) {
+  const [ask, setAsk] = useState(false);
   return (
     <div class="pad" data-screen="return">
       <h1 class="h-anton">{forThem ? T.returnForThem : T.returnTitle}</h1>
@@ -294,39 +298,58 @@ export function ReturnIntro({
         Plain instructions, not buttons (no cards, no shadows). Step 1 is "now" and the button is about the weighing,
         so nobody starts with the photo (tester, 10 Dec).
       */}
-      <ol class="steps" aria-label={T.threeSteps}>
-        <li class="step now" aria-current="step">
-          <span class="n">1</span>
-          <Pics.box />
-          <b>{scale ? T.scaleStep1 : T.step1}</b>
-        </li>
-        <li class="step">
-          <span class="n">2</span>
-          <Pics.type />
-          <b>{scale ? T.scaleStep2 : T.step2}</b>
-        </li>
-        <li class="step">
-          <span class="n">3</span>
-          <Pics.snap />
-          <b>{scale ? T.scaleStep3 : T.step3}</b>
-        </li>
-      </ol>
+      {!(ask && onSkip) && (
+        <ol class="steps" aria-label={T.threeSteps}>
+          <li class="step now" aria-current="step">
+            <span class="n">1</span>
+            <Pics.box />
+            <b>{scale ? T.scaleStep1 : T.step1}</b>
+          </li>
+          <li class="step">
+            <span class="n">2</span>
+            <Pics.type />
+            <b>{scale ? T.scaleStep2 : T.step2}</b>
+          </li>
+          <li class="step">
+            <span class="n">3</span>
+            <Pics.snap />
+            <b>{scale ? T.scaleStep3 : T.step3}</b>
+          </li>
+        </ol>
+      )}
       {note && (
         <p class="form-err" role="alert">
           {note}
         </p>
       )}
-      <div class="photo-btns">
-        {scale ? (
-          <button type="button" class={`btn${weighing ? ' busy' : ''}`} aria-busy={weighing} disabled={weighing} onClick={onWeighed}>
-            {weighing ? T.weighing : T.weighNow}
+      {ask && onSkip ? (
+        <div class="skip-ask" role="group" aria-label={T.skipWeighing}>
+          <p role="status">🧩 {T.skipAsk}</p>
+          <button type="button" class={`btn${weighing ? ' busy' : ''}`} aria-busy={weighing} disabled={weighing} onClick={onSkip}>
+            {weighing ? T.saving : T.skipYes}
           </button>
-        ) : (
-          <button type="button" class="btn" onClick={onWeighed}>
-            {T.weighedIt}
+          <button type="button" class="btn2" disabled={weighing} onClick={() => setAsk(false)}>
+            {T.cancel}
           </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div class="photo-btns">
+          {scale ? (
+            <button type="button" class={`btn${weighing ? ' busy' : ''}`} aria-busy={weighing} disabled={weighing} onClick={onWeighed}>
+              {weighing ? T.weighing : T.weighNow}
+            </button>
+          ) : (
+            <button type="button" class="btn" onClick={onWeighed}>
+              {T.weighedIt}
+            </button>
+          )}
+          {onSkip && (
+            <button type="button" class="btn2" disabled={weighing} onClick={() => setAsk(true)}>
+              {T.skipWeighing}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -387,7 +410,7 @@ export function PhotoCheck({
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'] as const;
 
 /** Number pad in grams. "Take photo" is Telegram's MainButton. A hardware keyboard works too. */
-export function WeightPad({ typed, onKey }: { typed: string; onKey: (k: string) => void }) {
+export function WeightPad({ typed, note = '', onKey }: { typed: string; /** Why it could not be saved. */ note?: string; onKey: (k: string) => void }) {
   const keyRef = useRef(onKey);
   keyRef.current = onKey;
   useEffect(() => {
@@ -407,6 +430,11 @@ export function WeightPad({ typed, onKey }: { typed: string; onKey: (k: string) 
         <span class={`d${typed ? '' : ' ph'}`}>{typed || '0'}</span>
         <span class="u">g</span>
       </div>
+      {note && (
+        <p class="form-err" role="alert">
+          {note}
+        </p>
+      )}
       <div class="pad-keys" role="group" aria-label={T.numberPad}>
         {KEYS.map((k, i) =>
           k === '' ? (

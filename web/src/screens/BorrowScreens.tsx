@@ -19,11 +19,14 @@ export function WelcomeScreen({
   copy,
   firstName,
   form,
+  weighBoth,
   onChange,
 }: {
   copy: CopyView;
   firstName: string;
   form: WelcomeForm;
+  /** Games are weighed before borrowing too (the rules say so). */
+  weighBoth: boolean;
   onChange: (next: Partial<WelcomeForm>) => void;
 }) {
   return (
@@ -84,12 +87,12 @@ export function WelcomeScreen({
           {T.rules}
         </button>
       </div>
-      {form.rulesOpen && <RulesSheet onClose={() => onChange({ rulesOpen: false })} />}
+      {form.rulesOpen && <RulesSheet weighBoth={weighBoth} onClose={() => onChange({ rulesOpen: false })} />}
     </div>
   );
 }
 
-function RulesSheet({ onClose }: { onClose: () => void }) {
+function RulesSheet({ weighBoth, onClose }: { weighBoth: boolean; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -114,7 +117,7 @@ function RulesSheet({ onClose }: { onClose: () => void }) {
           </li>
           <li class="rline">
             <span class="ri" aria-hidden="true">⚖️</span>
-            {T.rule2}
+            {weighBoth ? T.rule2Both : T.rule2}
           </li>
           <li class="rline">
             <span class="ri" aria-hidden="true">🔒</span>

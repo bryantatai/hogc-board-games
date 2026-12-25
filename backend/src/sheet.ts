@@ -126,6 +126,23 @@ export function withScriptLock<T>(fn: () => T): T {
 }
 
 /**
+ * One column's cells for several rows, found by key: one read (none with `known`) and one small write per row.
+ * Does nothing when the Sheet has no such column yet.
+ */
+export function setNumbers(book: GasSpreadsheet, tab: TabName, keyHeader: string, header: string, byKey: ReadonlyMap<string, number>, known?: GasCell[][]): void {
+  const sheet = sheetOf(book, tab);
+  const values = known ?? sheet.getDataRange().getValues();
+  const headers = headersOf(values);
+  const key = headers.indexOf(keyHeader);
+  const col = headers.indexOf(header);
+  if (key < 0 || col < 0) return;
+  values.forEach((row, i) => {
+    const g = i > 0 ? byKey.get(String(row[key] ?? '').replace(/\s+/g, '').toUpperCase()) : undefined;
+    if (g !== undefined) sheet.getRange(i + 1, col + 1, 1, 1).setValues([[g]]);
+  });
+}
+
+/**
  * Sets `patch` columns on every row whose `keyHeader` cell equals `keyValue` (compared as text, so a tg_id stored
  * as a number still matches). Returns how many rows changed. Call inside withScriptLock.
  */

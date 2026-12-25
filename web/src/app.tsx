@@ -2,12 +2,13 @@
 // is never disturbed).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Browse, BrowseGame, BorrowResult, CopyView, JoinPayload, MyLoan, ReturnResult, Role, WriteAccess } from '../../shared/api.ts';
-import { MSG, cleanCg } from '../../shared/borrow.ts';
+import { MOST_AT_ONCE, MSG, cleanCg } from '../../shared/borrow.ts';
 import { RMSG } from '../../shared/returns.ts';
 import { codeFromScan, codeFromStartParam } from '../../shared/codes.ts';
 import { basics } from 'virtual:hogc-covers';
 import type { BootData } from '../../shared/api.ts';
 import { makeRequestId, toResult, trackPhases, type Api, type ApiResult } from './api.ts';
+import { bagOnly, isWeighed, weightsFor, type Before } from './before.ts';
 import { readCachedBrowse, readCachedSession, writeCachedBrowse, writeCachedSession } from './browse-cache.ts';
 import { Message, Shell } from './components/Shell.tsx';
 import { CoverContext } from './components/Cover.tsx';
@@ -17,9 +18,10 @@ import { BorrowedScreen, WelcomeScreen, type WelcomeForm } from './screens/Borro
 import { CopyScreen } from './screens/CopyScreen.tsx';
 import { DashboardScreen, type DashSub } from './screens/DashboardScreen.tsx';
 import { MomentPost, MomentsStrip, type MomentForm } from './screens/MomentScreens.tsx';
-import { BagStrip, DueSheet, MAX_BAG, todaySgt } from './screens/BagAndDue.tsx';
+import { BagStrip, DueSheet, todaySgt } from './screens/BagAndDue.tsx';
 import { FindScreen, MyGamesScreen, SpotScreen, TabBar } from './screens/BrowseScreens.tsx';
 import { InfoRow, PhotoCheck, PhotoTake, ReturnIntro, ReturnedScreen, WeightPad, pressKey, typedGrams } from './screens/ReturnScreens.tsx';
+import { WeighFirst, WeighedMark } from './screens/WeighFirst.tsx';
 import type { Shrunk } from './photo.ts';
 import { CgSuggest } from './components/CgSuggest.tsx';
 import { LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type KnownGame, type ProblemKind } from './screens/OtherScreens.tsx';
@@ -36,6 +38,7 @@ interface Pending {
   requestId: string;
   from: From;
   dueOn: string;
+  weights: Before;
 }
 
 /** How long the line about Telegram's pop-up shows before the pop-up opens: long enough to read it. */
@@ -60,6 +63,20 @@ interface Ret {
 
 const newRet = (copy: CopyView, from: From, forThem: boolean): Ret => ({ copy, from, forThem, photo: null, typed: '', weighId: null, scaleOff: false, note: '' });
 
+/** Weighing a copy before borrowing it, and what the person tapped to get here. */
+interface Weigh {
+  name: 'before';
+  copy: CopyView;
+  from: From;
+  next: 'borrow' | 'add' | 'lend';
+  /** The number pad is showing (kitchen scale, or the connected scale is off). */
+  pad: boolean;
+  typed: string;
+  /** Weigh now found the scale off. */
+  scaleOff: boolean;
+  note: string;
+}
+
 export type View =
   | { name: 'outside'; startParam: string }
   | { name: 'home' }
@@ -70,6 +87,7 @@ export type View =
   | { name: 'welcome'; copy: CopyView; from: From }
   | { name: 'borrowed'; results: BorrowResult[]; failed: { code: string; title: string; message: string }[] }
   | { name: 'taken'; message: string; from: From }
+  | Weigh
   | { name: 'unconfirmed'; retry: () => void; from: From }
   | { name: 'return'; ret: Ret }
   | { name: 'photo'; ret: Ret }
@@ -148,6 +166,12 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   const [role, setRole] = useState<Role>(lastSession?.role ?? 'member');
   /** Returns use the connected scale (Weigh now) instead of a typed weight. */
   const [scaleReturns, setScaleReturns] = useState(lastSession?.scaleReturns === true);
+  /** Each game is weighed before it is borrowed. */
+  const [weighBorrow, setWeighBorrow] = useState(lastSession?.weighBorrow === true);
+  /** Games in one Borrow. */
+  const [maxBag, setMaxBag] = useState(lastSession?.maxGames ?? MOST_AT_ONCE);
+  /** The weighings of the copy on screen and the games in the bag. */
+  const [before, setBefore] = useState<Before>({});
   /** null until the session call answers: Borrow then just tries, and the server says if the welcome is needed. */
   const [member, setMember] = useState<boolean | null>(lastSession?.member ? true : null);
   const [writeAccess, setWriteAccess] = useState<WriteAccess>(tg.launch.allowsWriteToPm ? 'allowed' : 'unknown');
@@ -155,10 +179,12 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   const [saving, setSaving] = useState<'busy' | 'slow' | null>(null);
   // Several games at once, and the return day (default: tonight).
   const [bag, setBag] = useState<CopyView[]>([]);
+  const bagRef = useRef(bag);
+  bagRef.current = bag;
   const [dueOn, setDueOn] = useState(todaySgt);
   /** Borrow was tapped: the return-day popup is open for these games. */
-  const [askDue, setAskDue] = useState<Omit<Pending, 'dueOn'> | null>(null);
-  const openDue = (p: Omit<Pending, 'dueOn'>) => {
+  const [askDue, setAskDue] = useState<Omit<Pending, 'dueOn' | 'weights'> | null>(null);
+  const openDue = (p: Omit<Pending, 'dueOn' | 'weights'>) => {
     setDueOn(todaySgt());
     setAskDue(p);
   };
@@ -271,6 +297,8 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           if (s.kind !== 'ok') return;
           setRole(s.data.role);
           setScaleReturns(s.data.scaleReturns === true);
+          setWeighBorrow(s.data.weighBorrow === true);
+          setMaxBag(s.data.maxGames ?? MOST_AT_ONCE);
           setMember(s.data.member);
           writeCachedSession(tg.launch.userId, s.data);
           if (!tg.launch.allowsWriteToPm) setWriteAccess(s.data.writeAccess);
@@ -280,6 +308,8 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
       const { session, browse: b, copy } = r.data;
       setRole(session.role);
       setScaleReturns(session.scaleReturns === true);
+      setWeighBorrow(session.weighBorrow === true);
+      setMaxBag(session.maxGames ?? MOST_AT_ONCE);
       setMember(session.member);
       writeCachedSession(tg.launch.userId, session);
       if (!tg.launch.allowsWriteToPm) setWriteAccess(session.writeAccess);
@@ -317,7 +347,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
       const current = () => latest.current === ticket;
       const { copies, join, requestId, from } = pending;
       const copy = copies[copies.length - 1]!;
-      const payload = { codes: copies.map((c) => c.code), ...(pending.dueOn !== todaySgt() ? { dueOn: pending.dueOn } : {}), ...(join ? { join } : {}) };
+      const payload = { codes: copies.map((c) => c.code), ...weightsFor(copies, pending.weights), ...(pending.dueOn !== todaySgt() ? { dueOn: pending.dueOn } : {}), ...(join ? { join } : {}) };
       setSaving('busy');
       void trackPhases(api.call('loan.borrowMany', payload, requestId), (phase) => {
         if (!current()) return;
@@ -330,6 +360,8 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         if (!current()) return;
         setSaving(null);
         const titleOf = (code: string) => copies.find((c) => c.code === code)?.title ?? code;
+        // Someone else has it now: its weighing means nothing any more.
+        if (r.kind === 'ok' && r.data.failed.length > 0) setBefore((b) => Object.fromEntries(Object.entries(b).filter(([code]) => !r.data.failed.some((f) => f.code === code))));
         if (r.kind === 'ok' && r.data.borrowed.length === 0) {
           // Nothing could be borrowed (e.g. the one game was just taken): same screen as before.
           tg.haptic.notify('warning');
@@ -340,6 +372,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           setMember(true);
           setForm(EMPTY_FORM);
           setBag([]);
+          setBefore({});
           setDueOn(todaySgt());
           setWriteAccess(first.writeAccess);
           // My games is right the moment they go back to it; the server's list follows.
@@ -449,16 +482,53 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     },
     [api, tg, setBrowse],
   );
+  /** Crew return someone else's game without weighing it: they counted the pieces. */
+  const skipWeighing = useCallback(
+    (ret: Ret, requestId: string) => {
+      if (!api) return;
+      const ticket = ++latest.current;
+      const current = () => latest.current === ticket;
+      const { from } = ret;
+      const unsure = () => setView({ name: 'unconfirmed', retry: () => skipRef.current(ret, requestId), from });
+      setSaving('busy');
+      void trackPhases(api.call('crew.return', { code: ret.copy.code }, requestId), (phase) => {
+        if (!current()) return;
+        if (phase === 'slow') setSaving('slow');
+        if (phase === 'stuck') {
+          setSaving(null);
+          unsure();
+        }
+      }).then((r) => {
+        if (!current()) return;
+        setSaving(null);
+        tg.haptic.notify(r.kind === 'ok' ? 'success' : 'error');
+        if (r.kind === 'ok') setView({ name: 'returned', result: r.data, ...(ret.dash ? { dash: ret.dash } : {}) });
+        else if (r.kind === 'conflict') setView({ name: 'note', icon: '✅', title: T.alreadyBackTitle, hint: T.alreadyBackHint, from });
+        else if (r.kind === 'unauthorized') setView({ name: 'problem', kind: 'unauthorized', from });
+        else if (r.kind === 'forbidden' || (r.kind === 'error' && r.code === 'invalid')) setView({ name: 'return', ret: { ...ret, note: r.message } });
+        else unsure();
+      });
+    },
+    [api, tg],
+  );
+  const skipRef = useRef(skipWeighing);
+  skipRef.current = skipWeighing;
   const submitRef = useRef(submitReturn);
   submitRef.current = submitReturn;
+
+  const lentWeight = (copy: CopyView) => {
+    const weight = weightsFor([copy], before).weights?.[0];
+    return weight ? { weight } : {};
+  };
 
   const lend = (v: Extract<View, { name: 'lend' }>) => {
     if (!api) return;
     setSaving('busy');
-    void trackPhases(api.call('crew.borrowFor', { code: v.copy.code, name: v.person, cg: v.cg }, v.requestId), (p) => p === 'slow' && setSaving('slow')).then((r) => {
+    void trackPhases(api.call('crew.borrowFor', { code: v.copy.code, name: v.person, cg: v.cg, ...lentWeight(v.copy) }, v.requestId), (p) => p === 'slow' && setSaving('slow')).then((r) => {
       setSaving(null);
       if (r.kind === 'ok') {
         tg.haptic.notify('success');
+        setBefore((b) => bagOnly(b, bag));
         setView({ name: 'lent', person: r.data.name, title: v.copy.title });
       } else {
         tg.haptic.notify('error');
@@ -488,11 +558,66 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   };
 
   const addToBag = (copy: CopyView) => {
-    setBag((b) => (b.some((c) => c.code === copy.code) || b.length >= MAX_BAG ? b : [...b, copy]));
+    setBag((b) => (b.some((c) => c.code === copy.code) || b.length >= maxBag ? b : [...b, copy]));
     tg.haptic.impact('light');
     scan();
   };
-  const removeFromBag = (code: string) => setBag((b) => b.filter((c) => c.code !== code));
+  const removeFromBag = (code: string) => {
+    setBag((b) => b.filter((c) => c.code !== code));
+    setBefore(({ [code]: _, ...rest }) => rest);
+  };
+
+  /** Borrow, Add another or Lend on a copy: weigh it first when the library asks for that. */
+  const needsWeighing = (copy: CopyView) => weighBorrow && !isWeighed(before[copy.code]);
+  const weighFirst = (copy: CopyView, from: From, next: Weigh['next']) => {
+    setSaving(null);
+    setView({ name: 'before', copy, from, next, pad: false, typed: '', scaleOff: false, note: '' });
+  };
+  const goOn = (copy: CopyView, from: From, next: Weigh['next']) => {
+    if (next === 'lend') return setView({ name: 'lend', copy, from, person: '', cg: '', error: '', requestId: makeRequestId() });
+    if (next === 'borrow' && member === false) return setView({ name: 'welcome', copy, from });
+    setView({ name: 'copy', copy, from });
+    if (next === 'add') addToBag(copy);
+    else openDue({ copies: withBag(copy), requestId: makeRequestId(), from });
+  };
+  const tapped = (copy: CopyView, from: From, next: Weigh['next']) => (needsWeighing(copy) ? weighFirst(copy, from, next) : goOn(copy, from, next));
+  const weighed = (v: Weigh, w: { typedG?: number; weighId?: string; skipped?: true }) => {
+    setBefore((b) => ({ ...b, [v.copy.code]: { ...w, at: Date.now() } }));
+    goOn(v.copy, v.from, v.next);
+  };
+
+  /** One weighing before borrowing: the connected scale, or the typed grams. No number comes back. */
+  const takeBefore = (v: Weigh) => {
+    const grams = v.pad ? typedGrams(v.typed) : null;
+    if (!api || saving || (v.pad && grams === null)) return;
+    const ticket = ++latest.current;
+    const others = bag.map((c) => before[c.code]?.weighId ?? '').filter(Boolean);
+    setSaving('busy');
+    void api.call('loan.weighBefore', { code: v.copy.code, ...(grams !== null ? { typedG: grams } : others.length > 0 ? { others } : {}) }).then((r) => {
+      if (latest.current !== ticket) return;
+      setSaving(null);
+      const stay = (next: Partial<Weigh>) => setView({ ...v, ...next });
+      if (r.kind === 'ok' && r.data.scale === 'offline') {
+        tg.haptic.notify('warning');
+        stay({ scaleOff: true, note: '' });
+      } else if (r.kind === 'ok' && r.data.check === 'retry') {
+        tg.haptic.notify('warning');
+        stay({ pad: false, typed: '', note: T.notUsualWeight });
+      } else if (r.kind === 'ok') {
+        tg.haptic.notify('success');
+        weighed(v, grams !== null ? { typedG: grams } : { weighId: r.data.weighId });
+      } else if (r.kind === 'conflict') {
+        setView({ name: 'taken', message: r.message, from: v.from });
+      } else if (r.kind === 'not_found') {
+        setView({ name: 'unknown', shown: v.copy.code, from: v.from });
+      } else if (r.kind === 'unauthorized') {
+        setView({ name: 'problem', kind: 'unauthorized', from: v.from });
+      } else {
+        tg.haptic.notify('error');
+        stay({ note: r.kind === 'error' && r.code === 'invalid' ? r.message : v.pad ? T.unreachableHint : T.weighFailed });
+      }
+    });
+  };
   const borrowBag = (from: From) => {
     if (bag.length === 0) return;
     if (member === false) setView({ name: 'welcome', copy: bag[bag.length - 1]!, from });
@@ -521,6 +646,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     latest.current++; // ignore any answer still on its way
     setSaving(null);
     setView({ name: 'home' });
+    setBefore((b) => bagOnly(b, bagRef.current));
     loadBrowse();
   }, [loadBrowse]);
 
@@ -530,6 +656,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     latest.current++;
     setSaving(null);
     setView({ name: 'find', q: '', mood: null });
+    setBefore((b) => bagOnly(b, bagRef.current));
     loadBrowse();
   }, [loadBrowse]);
 
@@ -576,10 +703,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     const { copy, from } = view;
     const n = withBag(copy).length;
     const text = n > 1 ? T.borrowN(n) : T.borrow;
-    const onClick = () => {
-      if (member === false) setView({ name: 'welcome', copy, from });
-      else openDue({ copies: withBag(copy), requestId: makeRequestId(), from });
-    };
+    const onClick = () => tapped(copy, from, 'borrow');
     main = saving ? savingButton(text) : { text, onClick };
     // The same action as a big button on the page (CopyScreen).
     borrowTop = { text, busy: saving !== null, onClick };
@@ -607,6 +731,10 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   if (view.name === 'weight') {
     const { ret } = view;
     main = { text: T.takePhoto, active: typedGrams(ret.typed) !== null, onClick: () => setView({ name: 'photo', ret: { ...ret, photo: null } }) };
+  }
+  if (view.name === 'before' && view.pad) {
+    const v = view;
+    main = saving ? savingButton(T.saveWeight) : { text: T.saveWeight, active: typedGrams(v.typed) !== null, onClick: () => takeBefore(v) };
   }
   if (view.name === 'photo' && view.ret.photo) {
     const { ret } = view;
@@ -650,6 +778,10 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     back = fromHome ? goHome : () => setView({ name: 'find', q, mood });
   }
   if (view.name === 'moment' && !saving) back = goHome;
+  if (view.name === 'before' && !saving) {
+    const v = view;
+    back = v.pad ? () => setView({ ...v, pad: false, typed: '', note: '' }) : () => setView({ name: 'copy', copy: v.copy, from: v.from });
+  }
   if (view.name === 'lend' && !saving) {
     const { copy, from } = view;
     back = () => setView({ name: 'copy', copy, from });
@@ -686,8 +818,11 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   useBackButton(tg, back);
 
   // Lists keep their scroll position: going back to My games or a Find list lands where you were.
+  // Every other page, and each new game's page, opens at the top.
   const scrollKey =
-    view.name === 'find' ? `find|${view.mood ?? ''}|${view.q}` : view.name === 'dashboard' && view.sub ? dashKey(view.sub) : view.name;
+    view.name === 'find' ? `find|${view.mood ?? ''}|${view.q}` : view.name === 'dashboard' && view.sub ? dashKey(view.sub)
+    : view.name === 'copy' || view.name === 'before' ? `${view.name}|${view.copy.code}` : view.name;
+  const keepsPlace = scrollKey === 'dashboard|help' || scrollKey.startsWith('dashboard|history') || scrollKey === 'home' || scrollKey === 'dashboard' || scrollKey.startsWith('find|');
   const scrollMemo = useRef(new Map<string, number>());
   const scrollKeyRef = useRef(scrollKey);
   useLayoutEffect(() => {
@@ -696,8 +831,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     scrollKeyRef.current = scrollKey;
     // Back on the dashboard: its help and history pages start at the top next time.
     if (scrollKey === 'dashboard') for (const k of scrollMemo.current.keys()) if (k.startsWith('dashboard|')) scrollMemo.current.delete(k);
-    const keep = scrollKey === 'dashboard|help' || scrollKey.startsWith('dashboard|history') || scrollKey === 'home' || scrollKey === 'dashboard' || scrollKey.startsWith('find|');
-    el.scrollTop = keep ? (scrollMemo.current.get(scrollKey) ?? 0) : 0;
+    el.scrollTop = keepsPlace ? (scrollMemo.current.get(scrollKey) ?? 0) : 0;
   }, [scrollKey]);
   useEffect(() => {
     const el = document.querySelector<HTMLElement>('main.scroll');
@@ -709,7 +843,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
   // The list may still be filling in (cached browse arrives a moment later): restore once it has height.
   useEffect(() => {
     const el = document.querySelector<HTMLElement>('main.scroll');
-    const want = scrollMemo.current.get(scrollKey);
+    const want = keepsPlace ? scrollMemo.current.get(scrollKey) : 0;
     if (el && want && el.scrollTop < want && el.scrollHeight > el.clientHeight) el.scrollTop = want;
   }, [browse, scrollKey]);
 
@@ -729,7 +863,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         onConfirm={() => {
           const p = askDue;
           setAskDue(null);
-          borrow({ ...p, dueOn });
+          borrow({ ...p, dueOn, weights: before });
         }}
       />
     )}
@@ -753,7 +887,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
       {view.name === 'outside' && <OutsideScreen startParam={view.startParam} />}
       {view.name === 'home' && bag.length > 0 && (
         <div class="pad borrow-extras">
-          <BagStrip bag={bag} onRemove={removeFromBag} onBorrowBag={() => borrowBag('start')} />
+          <BagStrip bag={bag} before={before} onRemove={removeFromBag} onBorrowBag={() => borrowBag('start')} />
         </div>
       )}
       {view.name === 'home' && (
@@ -804,13 +938,14 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
       {view.name === 'copy' && <CopyScreen copy={view.copy} borrow={borrowTop} onOpenVideo={openVideo} />}
       {view.name === 'copy' && (
         <div class="pad borrow-extras">
-          <BagStrip bag={bag.filter((c) => c.code !== view.copy.code)} onRemove={removeFromBag} onBorrowBag={view.copy.status === 'free' ? undefined : () => borrowBag(view.from)} />
-          {view.copy.status === 'free' && tg.canScan() && withBag(view.copy).length < MAX_BAG && (
-            <button type="button" class="btn2" onClick={() => view.name === 'copy' && addToBag(view.copy)}>
+          <WeighedMark w={before[view.copy.code]} />
+          <BagStrip bag={bag.filter((c) => c.code !== view.copy.code)} before={before} onRemove={removeFromBag} onBorrowBag={view.copy.status === 'free' ? undefined : () => borrowBag(view.from)} />
+          {view.copy.status === 'free' && tg.canScan() && withBag(view.copy).length < maxBag && (
+            <button type="button" class="btn2" onClick={() => view.name === 'copy' && tapped(view.copy, view.from, 'add')}>
               ＋ {T.addAnother}
             </button>
           )}
-          {view.copy.status === 'free' && withBag(view.copy).length >= MAX_BAG && <p class="hint left">{T.bagFull(MAX_BAG)}</p>}
+          {view.copy.status === 'free' && withBag(view.copy).length >= maxBag && <p class="hint left">{T.bagFull(maxBag)}</p>}
         </div>
       )}
       {view.name === 'copy' && api && (
@@ -820,10 +955,31 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
       )}
       {view.name === 'copy' && role !== 'member' && view.copy.status === 'free' && (
         <div class="pad lend-link">
-          <button type="button" class="btn2" onClick={() => view.name === 'copy' && setView({ name: 'lend', copy: view.copy, from: view.from, person: '', cg: '', error: '', requestId: makeRequestId() })}>
+          <button type="button" class="btn2" onClick={() => view.name === 'copy' && tapped(view.copy, view.from, 'lend')}>
             🤝 {T.lendLink}
           </button>
         </div>
+      )}
+      {view.name === 'before' && !view.pad && (
+        <WeighFirst
+          copy={view.copy}
+          scale={scaleReturns}
+          scaleOff={view.scaleOff}
+          swap={bag.some((c) => c.code !== view.copy.code)}
+          weighing={saving !== null}
+          note={view.note}
+          onWeigh={() => (scaleReturns ? takeBefore(view) : setView({ ...view, pad: true, note: '' }))}
+          onType={() => setView({ ...view, pad: true, note: '' })}
+          onSkip={() => weighed(view, { skipped: true })}
+          crew={view.next === 'lend'}
+        />
+      )}
+      {view.name === 'before' && view.pad && (
+        <WeightPad
+          typed={view.typed}
+          note={view.note}
+          onKey={(k) => !saving && setView((v) => (v.name === 'before' ? { ...v, note: '', typed: pressKey(v.typed, k) } : v))}
+        />
       )}
       {view.name === 'lend' && (
         <div class="pad" data-screen="lend">
@@ -875,6 +1031,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           copy={view.copy}
           firstName={tg.launch.firstName}
           form={form}
+          weighBoth={weighBorrow}
           onChange={(next) => setForm((f) => ({ ...f, ...next }))}
         />
       )}
@@ -916,6 +1073,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           scale={scaleReturns}
           weighing={saving !== null}
           note={view.ret.note}
+          {...(role !== 'member' && view.ret.forThem ? { onSkip: () => skipWeighing(view.ret, makeRequestId()) } : {})}
           onWeighed={() => (scaleReturns ? weigh(view.ret) : setView({ name: 'weight', ret: view.ret }))}
         />
       )}

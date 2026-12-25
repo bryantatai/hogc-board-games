@@ -86,6 +86,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState<'' | 'ok' | 'missing'>('');
   const [error, setError] = useState('');
+  const [newWeight, setNewWeight] = useState(false);
 
   // Placeholders appear at once; each photo fills in as it arrives (all fetched in parallel).
   const loadPhotos = () => {
@@ -106,7 +107,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
     if (outcome === 'missing' && !confirm) return setConfirm(true);
     setBusy(outcome);
     setError('');
-    const r = await api.call('crew.resolve', { loanId: c.loanId, outcome });
+    const r = await api.call('crew.resolve', { loanId: c.loanId, outcome, ...(outcome === 'ok' && newWeight ? { newWeight: true } : {}) });
     setBusy('');
     if (r.kind === 'ok') {
       setDone(outcome);
@@ -130,9 +131,11 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
         <span class="dsub">
           {T.expected}: {c.expectedG ?? '—'} g ± {c.toleranceG}
         </span>
+        {!!c.beforeG && <span class="dsub">{T.beforeWas(c.beforeG)}</span>}
         <span class="dsub">
           {triesLine(c.tries)}
         </span>
+        {c.sameAsBefore && <span class="dsub">💡 {T.sameAsBefore}</span>}
       </div>
       <span class="dwhen">{when(c.flaggedAt, today)}</span>
       </div>
@@ -165,6 +168,12 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
       ) : (
         <>
         <p class="check-how">{T.checkHow}</p>
+        {!!c.newG && (
+          <label class={`vr-ok new-weight${newWeight ? ' on' : ''}`}>
+            <input type="checkbox" checked={newWeight} disabled={busy !== ''} onChange={(e) => setNewWeight((e.currentTarget as HTMLInputElement).checked)} />
+            {T.saveNewWeight(c.newG)}
+          </label>
+        )}
         <div class="check-acts">
           <button type="button" class="btn2 sm" onClick={loadPhotos} aria-busy={photosLoading}>
             {photosLoading ? <Spin /> : '📷'} {photosLoading ? T.loadingPhotos : photos ? T.hidePhotos : T.viewPhotos}
@@ -461,6 +470,11 @@ export function DashboardScreen({
                         {l.name}
                         {l.cg && ` · ${l.cg}`} · {T.since(when(l.borrowedAt, today))}
                       </span>
+                      {l.beforeOff && (
+                        <span class="grow-chips">
+                          <span class="st st-serious sm">⚖️ {T.beforeOff}</span>
+                        </span>
+                      )}
                     </div>
                     <DueChip loan={l} />
                     <span class="sr">{T.detailsSuffix}</span>

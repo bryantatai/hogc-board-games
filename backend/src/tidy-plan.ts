@@ -1,6 +1,7 @@
 // What "tidy the Sheet" does, as data (tested without Apps Script): header notes, colours, drop-downs, tick boxes,
 // hidden technical columns, read-only helper columns (game title, borrower name) and highlight rules. The executor
 // in tidy.ts applies it. Helper columns sit after the contract columns; the app never writes them.
+import { DEFAULT_SHEET_TOLERANCE_G } from '../../shared/before.ts';
 import { TABS, type TabName } from '../../shared/rows.ts';
 
 export const TIDY_VERSION = '4';
@@ -12,7 +13,13 @@ export interface TabStyle {
   hidden: string[];
   lists?: Record<string, string[]>;
   checkboxes?: string[];
+  /** Columns with a member's weighing: a blue heading, so nobody takes them for the crew weight. */
+  memberColumns?: string[];
 }
+
+export const HEADER_BG = '#FFF4D2';
+export const MEMBER_BG = '#D6E6FF';
+export const headerColour = (tab: TabName, header: string) => (STYLE[tab].memberColumns?.includes(header) ? MEMBER_BG : HEADER_BG);
 
 export const GUIDE_TAB = 'Guide';
 
@@ -43,7 +50,8 @@ export const STYLE: Record<TabName, TabStyle> = {
       code: 'Sticker code (game_id-letter). Printed on the QR sticker; never change.',
       game_id: 'Which game (Games tab).',
       shelf: 'Where it lives, e.g. B3. Members see it on "Where is it".',
-      weight_g: 'Expected weight in grams (crew only, never shown to members).',
+      weight_g: 'CREW WEIGHT (official), in grams. Only crew change it. Never shown to members.',
+      member_last_g: 'MEMBER WEIGHT: the latest one, from a borrow or a return. The app fills this in: do not edit. Orange = far from the crew weight.',
       tolerance_g: 'Allowed difference in grams. Blank = Settings tolerance_default_g.',
       status: 'Active (borrowable) · Inactive (hidden) · Missing. Change it in the app to keep a history.',
       status_reason: 'Why the status was set.',
@@ -51,6 +59,7 @@ export const STYLE: Record<TabName, TabStyle> = {
       location: 'Where the box is kept, e.g. Games Cart. Members see it instead of the word "Shelf". Pick places in Settings "locations". Blank = not set.',
     },
     hidden: [],
+    memberColumns: ['member_last_g'],
     lists: { status: ['Active', 'Inactive', 'Missing'] },
   },
   Members: {
@@ -77,12 +86,16 @@ export const STYLE: Record<TabName, TabStyle> = {
       returned_at: 'Blank = still out. Type a time here only if the app cannot be used.',
       returned_by: 'Who returned it (can be someone else).',
       check_result: 'ok · crew (weight looked off; crew must check) · missing (pieces missing).',
+      member_before_g: 'MEMBER WEIGHT before borrowing, in grams. The app fills this in: do not edit.',
+      before_by: 'Who weighed it before borrowing (member, or crew who lent it) and how: scale · typed · not weighed.',
+      member_after_g: 'MEMBER WEIGHT when returned, in grams (returned_by shows who). The app fills this in: do not edit.',
       flagged_at: 'When the weight looked off twice.',
       resolved_by: 'Crew member who checked a flagged return.',
       resolved_at: 'When it was checked.',
       by_crew: 'Lent by crew to someone without Telegram.',
     },
     hidden: ['request_id'],
+    memberColumns: ['member_before_g', 'before_by', 'member_after_g'],
     checkboxes: ['by_crew'],
   },
   ReturnAttempts: {
@@ -90,7 +103,8 @@ export const STYLE: Record<TabName, TabStyle> = {
     notes: {
       loan_id: 'Which loan (Loans tab).',
       attempt: '1st or 2nd try.',
-      typed_g: 'Grams the member typed from the scale.',
+      typed_g: 'Grams the member typed from the scale. Blank = scale was off, or crew returned it without weighing.',
+      weighed_by: 'typed · scale:… · scale-off:… · crew (returned without weighing)',
       photo_file_id: 'The scale photo in Drive ("deleted" after 30 days).',
       verdict: 'ok · retry · crew',
     },
@@ -124,7 +138,7 @@ export const STYLE: Record<TabName, TabStyle> = {
   Settings: {
     color: '#111111',
     notes: {
-      key: 'Setting name (do not rename). featured = crew picks for Featured (game ids, e.g. CDN, TTB) · max_loan_days = how far ahead people may pick a return day · max_games_per_borrow = games per borrow · max_open_loans = games one member may have out at once (default 5; crew not limited) · locations = places crew tap for where a box is kept, comma-separated (e.g. Helpdesk Cupboard, Games Cart).',
+      key: 'Setting name (do not rename). featured = crew picks for Featured (game ids, e.g. CDN, TTB) · max_loan_days = how far ahead people may pick a return day · max_games_per_borrow = games per borrow (a number, or none for no limit) · max_open_loans = games one member may have out at once (a number, or none for no limit; crew not limited) · borrow_weigh = weigh before borrowing: on (everyone), crew (crew only) or off · tolerance_sheet_g = how far a member weight may be from the crew weight before crew are told · locations = places crew tap for where a box is kept, comma-separated (e.g. Helpdesk Cupboard, Games Cart).',
       value: 'Its value.',
     },
     hidden: [],
@@ -200,8 +214,14 @@ export function helpersFor(tab: TabName, headers: Headers): Helper[] {
   }
 }
 
+/** Copies: the member weight is far from the crew weight (the same 20 g the app starts with). Colours that cell only. */
+export function memberFar(headers: Pick<Headers, 'Copies'>) {
+  const [w, m] = ['weight_g', 'member_last_g'].map((h) => `$${columnLetter(headers.Copies.indexOf(h) + 1)}2`);
+  return { formula: `=AND(${w}<>"", ${m}<>"", ABS(${m}-${w})>${DEFAULT_SHEET_TOLERANCE_G})`, background: '#FDE8D6', column: 'member_last_g' };
+}
+
 /** Highlight rules (custom formulas on whole data rows): overdue, due today, crew check, Missing / Inactive. */
-export function highlightsFor(tab: TabName, headers: Headers): { formula: string; background: string }[] {
+export function highlightsFor(tab: TabName, headers: Headers): { formula: string; background: string; column?: string }[] {
   const $ = (name: string) => `$${columnLetter(col(headers, tab, name))}2`;
   if (tab === 'Loans') {
     const today = 'TEXT(NOW(), "yyyy-mm-dd")';
@@ -215,6 +235,7 @@ export function highlightsFor(tab: TabName, headers: Headers): { formula: string
     return [
       { formula: `=${$('status')}="Missing"`, background: '#FDE3DF' },
       { formula: `=${$('status')}="Inactive"`, background: '#EBEBE7' },
+      ...(headers.Copies.includes('member_last_g') ? [memberFar(headers)] : []),
     ];
   }
   if (tab === 'Moments') return [{ formula: `=${$('status')}="pending"`, background: '#FFF4D2' }];

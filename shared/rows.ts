@@ -8,11 +8,11 @@ export const TABS = {
     'game_id', 'title', 'players', 'minutes', 'mood', 'pitch', 'loans_rank', 'hook_url', 'hook_title', 'hook_ok',
     'howto_url', 'howto_title', 'howto_ok', 'box_photo_file_id', 'active',
   ],
-  Copies: ['code', 'game_id', 'set_letter', 'shelf', 'weight_g', 'tolerance_g', 'status', 'status_reason', 'updated_at', 'location'],
+  Copies: ['code', 'game_id', 'set_letter', 'shelf', 'weight_g', 'tolerance_g', 'status', 'status_reason', 'updated_at', 'location', 'member_last_g'],
   Members: ['tg_id', 'first_name', 'username', 'cg', 'consent_version', 'consent_at', 'write_access', 'created_at'],
   Loans: [
-    'loan_id', 'code', 'tg_id', 'borrowed_at', 'due_on', 'returned_at', 'returned_by', 'check_result', 'flagged_at',
-    'resolved_by', 'resolved_at', 'by_crew', 'request_id',
+    'loan_id', 'code', 'tg_id', 'borrowed_at', 'due_on', 'returned_at', 'returned_by', 'check_result',
+    'member_before_g', 'before_by', 'member_after_g', 'flagged_at', 'resolved_by', 'resolved_at', 'by_crew', 'request_id',
   ],
   ReturnAttempts: ['attempt_id', 'loan_id', 'attempt', 'typed_g', 'photo_file_id', 'verdict', 'at', 'request_id', 'weighed_by'],
   StatusEvents: ['at', 'code', 'from', 'to', 'reason', 'by'],
@@ -32,13 +32,15 @@ export type Header<T extends TabName> = (typeof TABS)[T][number];
  */
 export const OPTIONAL_COLUMNS: Readonly<Partial<Record<TabName, readonly string[]>>> = {
   ReturnAttempts: ['weighed_by'],
-  Copies: ['location'],
+  Copies: ['location', 'member_last_g'],
+  Loans: ['member_before_g', 'before_by', 'member_after_g'],
 };
 
 /** Columns that hold numbers. Every other column is stored as plain text (Sheets format "@"). */
 export const NUMBER_COLUMNS: Readonly<Partial<Record<TabName, readonly string[]>>> = {
   Games: ['loans_rank'],
-  Copies: ['weight_g', 'tolerance_g'],
+  Copies: ['weight_g', 'tolerance_g', 'member_last_g'],
+  Loans: ['member_before_g', 'member_after_g'],
   ReturnAttempts: ['attempt', 'typed_g'],
   Health: ['borrows', 'returns', 'flags', 'errors', 'median_scan_to_borrow_s'],
 };
@@ -75,7 +77,7 @@ export interface CopyRow {
   game_id: string;
   set_letter: string;
   shelf: string;
-  /** Crew only. Never sent to members. */
+  /** The official crew weight. Only crew change it. Crew only: never sent to members. */
   weight_g: number | null;
   /** Crew only. Blank → Settings tolerance_default_g. Never sent to members. */
   tolerance_g: number | null;
@@ -84,6 +86,8 @@ export interface CopyRow {
   updated_at: string;
   /** Where the box is kept, e.g. "Helpdesk, Level 2" (free text set by crew; members see it with the shelf). Blank = not set. */
   location: string;
+  /** The latest weight from a borrow or return. Written for people reading the Sheet (WriteDb.noteMemberWeight); the app works it out from Loans. */
+  member_last_g?: number | null;
 }
 
 export interface MemberRow {
@@ -106,6 +110,12 @@ export interface LoanRow {
   returned_at: string;
   returned_by: string;
   check_result: string;
+  /** Weighed before borrowing (null / missing: not weighed). Crew only. */
+  member_before_g?: number | null;
+  /** "member: scale" · "member: typed" · "member: not weighed" · "crew: …" (crew lent it). Blank: weighing was off. */
+  before_by?: string;
+  /** The weight the return was judged on. Crew only. */
+  member_after_g?: number | null;
   flagged_at: string;
   resolved_by: string;
   resolved_at: string;
@@ -123,7 +133,7 @@ export interface AttemptRow {
   verdict: string;
   at: string;
   request_id: string;
-  /** "typed" (kitchen scale, typed by the member) · "scale:<weighId>" (connected scale) · "scale-off:<weighId>" (scale was off). Blank on older rows = typed. */
+  /** "typed" (kitchen scale, typed by the member) · "scale:<weighId>" (connected scale) · "scale-off:<weighId>" (scale was off) · "crew" (crew returned it without weighing). Blank on older rows = typed. */
   weighed_by: string;
 }
 
@@ -255,6 +265,9 @@ export function toLoanRow(r: RawRow): LoanRow {
     returned_at: cellText(r.returned_at),
     returned_by: cellId(r.returned_by),
     check_result: cellText(r.check_result),
+    member_before_g: cellNumber(r.member_before_g),
+    before_by: cellText(r.before_by),
+    member_after_g: cellNumber(r.member_after_g),
     flagged_at: cellText(r.flagged_at),
     resolved_by: cellId(r.resolved_by),
     resolved_at: cellText(r.resolved_at),

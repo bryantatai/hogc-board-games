@@ -1,5 +1,7 @@
 // Crew actions on flagged returns (SPEC US-CRW-02): look at the scale photos, then All good (the copy is
 // borrowable again) or Pieces missing (the copy becomes Missing, with a StatusEvents row). Crew and IC only.
+import type { BeforeWeight } from './api.ts';
+import { beforeFields } from './before.ts';
 import type { TelegramUser } from './initdata.ts';
 import { cleanCg, loanIdFor } from './borrow.ts';
 import { normaliseCode, uniquePrefix } from './codes.ts';
@@ -7,6 +9,7 @@ import { isJpegBase64 } from './returns.ts';
 import type { CopyRow, CopyStatusCell, GameRow, LoanRow, MemberRow } from './rows.ts';
 import { queued } from './messages.ts';
 import { cleanLocation } from './places.ts';
+import type { ScaleStore } from './scale.ts';
 import { sgtDate, sgtIso } from './time.ts';
 import { isAwaitingCrew, isOpenLoan, isVideoUrl, roleOf, type ReadDb, type WriteDb } from './views.ts';
 
@@ -36,12 +39,24 @@ export type CrewOutcome<T> = { ok: true; data: T } | { ok: false; code: 'forbidd
 
 export const isCrew = (db: ReadDb, user: TelegramUser) => roleOf(db.crew(), user.id) !== 'member';
 
+const copyWeightText = (g: number | null) => (g === null ? 'blank' : `${g} g`);
+
+/** The weight crew may keep after counting every piece: the last try's, when it isn't the crew weight already. */
+export function newCrewWeight(db: ReadDb, copy: CopyRow, loanId: string): number | null {
+  const last = db.attempts().filter((a) => a.loan_id === loanId).sort((a, b) => b.attempt - a.attempt)[0];
+  if (!last || last.typed_g === null) return null;
+  const g = Math.round(last.typed_g);
+  return g > 0 && g !== copy.weight_g ? g : null;
+}
+
 export function resolveCheck(
   db: WriteDb,
   user: TelegramUser,
   loanId: string,
   outcome: ResolveOutcome,
   now: Date,
+  /** With "ok": the crew counted every piece, so the weight just taken becomes the crew weight. */
+  newWeight = false,
 ): CrewOutcome<{ loanId: string; outcome: ResolveOutcome }> {
   if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
   const loan = db.loans().find((l) => l.loan_id === loanId);
@@ -61,6 +76,12 @@ export function resolveCheck(
     // The box is here but incomplete: "not in use" (Inactive). "Missing" is only for a game that can't be found.
     db.updateCopy(loan.code, { status: 'Inactive', status_reason: reason, updated_at: at });
     db.addStatusEvent({ at, code: loan.code, from: before, to: 'Inactive', reason, by: user.id });
+  }
+  const grams = newWeight && outcome === 'ok' && copy ? newCrewWeight(db, copy, loanId) : null;
+  if (copy && grams !== null) {
+    const reason = `Crew weight ${copyWeightText(copy.weight_g)} → ${grams} g (return check)`;
+    db.updateCopy(copy.code, { weight_g: grams, updated_at: at });
+    db.addStatusEvent({ at, code: copy.code, from: before, to: before, reason, by: user.id });
   }
   return { ok: true, data: { loanId, outcome } };
 }
@@ -170,8 +191,9 @@ export function borrowFor(
   db: WriteDb,
   user: TelegramUser,
   requestId: string,
-  payload: { code: string; name: string; cg: string },
+  payload: { code: string; name: string; cg: string; weight?: BeforeWeight },
   now: Date,
+  scale: ScaleStore | null = null,
 ): CrewOutcome<{ loanId: string; code: string; name: string }> {
   if (!isCrew(db, user)) return { ok: false, code: 'forbidden', message: CMSG.crewOnly };
   const repeat = db.loans().find((l) => l.request_id === requestId && l.by_crew);
@@ -191,11 +213,14 @@ export function borrowFor(
     tg_id: tgId, first_name: name, username: '', cg, consent_version: '', consent_at: '', write_access: 'none', created_at: at,
   };
   db.addMember(member);
+  const weighed = beforeFields(scale, user, copy.code, payload.weight, 'crew');
   const loan: LoanRow = {
+    ...weighed, member_after_g: null,
     loan_id: loanIdFor(requestId), code: copy.code, tg_id: tgId, borrowed_at: at, due_on: sgtDate(now), returned_at: '',
     returned_by: '', check_result: '', flagged_at: '', resolved_by: '', resolved_at: '', by_crew: true, request_id: requestId,
   };
   db.addLoan(loan);
+  if (weighed.member_before_g) db.noteMemberWeight(copy.code, weighed.member_before_g);
   return { ok: true, data: { loanId: loan.loan_id, code: copy.code, name } };
 }
 

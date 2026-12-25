@@ -22,6 +22,7 @@ const STATE_KEY = 'scale:state:v1';
 const COMMAND_KEY = 'scale:cmd:v1';
 const CHANGED_KEY = 'live:changed:v1';
 const capKey = (id: string) => `scale:cap:v1:${id}`;
+const tryKey = (key: string) => `scale:try:v1:${key}`;
 const SIX_HOURS = 21_600;
 
 function parse<T>(text: string | null): T | null {
@@ -40,6 +41,11 @@ export function cacheScaleStore(): ScaleStore {
     putState: (s) => cache.put(STATE_KEY, JSON.stringify(s), SIX_HOURS),
     capture: (id) => parse<WeighCapture>(cache.get(capKey(id))),
     putCapture: (c) => cache.put(capKey(c.weighId), JSON.stringify(c), 3_600),
+    countTry: (key) => {
+      const n = (Number(cache.get(tryKey(key))) || 0) + 1;
+      cache.put(tryKey(key), String(n), 3_600);
+      return n;
+    },
     command: () => parse<ScaleCommand>(cache.get(COMMAND_KEY)),
     putCommand: (c) => cache.put(COMMAND_KEY, JSON.stringify(c), 900),
     pause: (ms) => Utilities.sleep(ms),

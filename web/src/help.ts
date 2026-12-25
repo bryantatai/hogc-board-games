@@ -87,7 +87,8 @@ export const GUIDES: readonly Guide[] = [
     words: 'show someone member new user scan sticker qr weigh photo',
     steps: [
       { text: 'Scan the sticker on the box', pic: 'scan', more: ['Use Scan a sticker in the app, or the phone camera.', 'First time: they type their CG and agree to the rules.'] },
-      { text: 'Pick a day, tap Borrow', pic: 'borrow-day', more: ['Most games go back the same day.', 'More than one game? Tap Add another game before Borrow.'] },
+      { text: 'Tap Borrow, put it on the scale', pic: 'weigh', more: ['Then tap Weigh now. If the app asks for a number instead, type the grams the scale shows.', 'More than one game? Tap Add another game. Weigh them one box at a time.', 'Not the usual weight? Count the pieces and weigh again. They can still borrow it, and crew see a note.'] },
+      { text: 'Pick a day, tap Borrow', pic: 'borrow-day', more: ['Most games go back the same day.'] },
       { text: 'Returning? Put it on the scale', pic: 'weigh', more: ['In My games, tap Return and scan the sticker again.', 'Then tap Weigh now. If the app asks for a number instead, type the grams the scale shows.'] },
       { text: 'Take a photo of it', pic: 'camera', more: ['Show the whole box on the scale. If the scale has a display, the number must be readable.'] },
       { text: 'Put it back', pic: 'putback', more: ['The app says where it goes.', 'If the weight looks off, count the pieces and weigh again. Off twice: leave it at the Helpdesk for a crew check.'] },
@@ -101,7 +102,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       { text: 'Tap Overdue: see who has it', pic: 'overdue' },
       { text: 'Message them', pic: 'message' },
-      { text: 'Box already here? Return it for them', pic: 'return-for', more: ['Tap the game, find the box that is out, then tap Return for (their name). You weigh it and take the photo.'] },
+      { text: 'Box already here? Return it for them', pic: 'return-for', more: ['Tap the game, find the box that is out, then tap Return for (their name). You weigh it and take the photo.', 'No time to weigh? Tap Crew: skip weighing. Count the pieces, then tap All here, return it.'] },
     ],
   },
   {
@@ -112,7 +113,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       { text: 'Find the box at the Helpdesk', pic: 'check', more: ['Dashboard, Today, Crew checks.', 'View photos shows what the member took.'] },
       { text: 'Count the pieces', pic: 'count', more: ['The rule book usually lists what should be inside.'] },
-      { text: 'Tap what you found', pic: 'check-buttons', more: ['All pieces here: the box can be borrowed again.', 'Pieces missing: tap twice. The box is taken out of use and the borrower gets a message.', 'Pieces turned up later? Open the game and tap Back in use.'] },
+      { text: 'Tap what you found', pic: 'check-buttons', more: ['All pieces here: the box can be borrowed again.', 'All here, but the weight is old? Tick Save as new crew weight first.', 'Pieces missing: tap twice. The box is taken out of use and the borrower gets a message.', 'Pieces turned up later? Open the game and tap Back in use.'] },
     ],
   },
   {
@@ -213,8 +214,11 @@ export const QUESTIONS: readonly QuestionGroup[] = [
       { q: 'Who has this game?', a: 'Dashboard, Today, Out now. It shows the name and CG. For the past, tap See all beside Recent.', words: 'history borrowed last' },
       { q: 'The box is here but the app says Out', a: 'It was put back without returning it in the app. Open the game and tap Return for (their name).', guide: 'overdue' },
       { q: 'What is a crew check?', a: 'The weight was off when the game came back, or the scale was off. Count the pieces, then tap what you found.', guide: 'check', words: 'crew will check' },
+      { q: 'Why weigh a game before borrowing?', a: 'So we can compare before and after. If pieces were already missing, it is not blamed on this borrower.', guide: 'borrow', words: 'twice scale first' },
+      { q: 'The same game keeps needing a crew check', a: 'Its crew weight may be old. Count the pieces, tick Save as new crew weight, then tap All pieces here.', guide: 'check', words: 'update wrong weight sheet' },
+      { q: 'Which weight in the Sheet is ours?', a: 'The plain weight column in the Copies tab is the crew weight. The blue columns are weights members took. They never change the crew weight.', words: 'member weight column google blue' },
       { q: 'They have no Telegram. Can they borrow?', a: 'Yes. Scan the sticker yourself, then tap Lend to someone without Telegram. Type their name and CG.', words: 'lend visitor friend' },
-      { q: 'How many games, and for how long?', a: 'Usually up to 3 at a time and up to 7 days. The IC can change this in the Sheet, Settings tab.', words: 'limit maximum days' },
+      { q: 'How many games, and for how long?', a: 'As many games as they like, usually for up to 7 days. The IC can set limits in the Sheet, Settings tab.', words: 'limit maximum days' },
       { q: 'They get no reminders', a: 'They must let the bot message them: open @hogc_boardgames_bot in Telegram and press Start.', words: 'message notification bot' },
       { q: 'It says "Please reopen the app"', a: 'The app was open too long. Close it and open it again from Telegram.', words: 'error sign in expired' },
     ],
@@ -246,6 +250,7 @@ export const QUESTIONS: readonly QuestionGroup[] = [
       { q: 'The scale says Off', a: 'Check the cable. Unplug it for 5 seconds, plug it back in, wait 1 minute.', guide: 'fix', words: 'offline light' },
       { q: 'The scale says Needs zeroing', a: 'Take everything off it, then tap Zero twice on the dashboard.', guide: 'fix', words: 'tare negative' },
       { q: 'There is no church Wi-Fi here', a: 'Use a phone hotspot. You need 2 phones.', guide: 'hotspot', words: 'outside camp internet' },
+      { q: 'Can people borrow without the scale?', a: 'Yes. If the scale is off, they type the weight from a kitchen scale, or tap No scale here.', words: 'broken off' },
       { q: 'Can people return without the scale?', a: 'Yes. They still take a photo, and it becomes a crew check: you count the pieces.', guide: 'check', words: 'broken' },
     ],
   },

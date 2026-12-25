@@ -5,7 +5,7 @@ import { TABS, type TabName } from '../../shared/rows.ts';
 import { readConfig } from './config.ts';
 import { dropCached } from './db.ts';
 import { openBook, withScriptLock } from './sheet.ts';
-import { CLEAN, GUIDE_TAB, STYLE, TIDY_VERSION, columnLetter, helpersFor, highlightsFor } from './tidy-plan.ts';
+import { CLEAN, GUIDE_TAB, STYLE, TIDY_VERSION, columnLetter, headerColour, helpersFor, highlightsFor } from './tidy-plan.ts';
 
 const HELPER_MARK = '↳';
 const PROTECT_NOTE = 'HOGC header row (rename = the app stops working)';
@@ -17,9 +17,9 @@ const GUIDE: string[][] = [
   ['Do not rename tabs or the header row (row 1). Moving columns is fine. Grey "↳ … (auto)" columns are filled in automatically: do not type in them.'],
   [''],
   ['Games: one row per game (title, players, minutes, mood, hook line, videos and their "watched and OK" ticks).'],
-  ['Copies: one row per box. code = the QR sticker. status Active / Inactive / Missing. weight_g is crew-only.'],
+  ['Copies: one row per box. code = the QR sticker. status Active / Inactive / Missing. weight_g = the crew weight; member_last_g (blue) = the last weight a member took.'],
   ['Members: people who borrowed (Telegram id, first name, CG). Hidden columns hold technical details.'],
-  ['Loans: every borrow. returned_at blank = still out. Red = overdue, yellow = due today, orange = crew must check.'],
+  ['Loans: every borrow. returned_at blank = still out. Red = overdue, yellow = due today, orange = crew must check. Blue columns = weights members took.'],
   ['ReturnAttempts: each return try (typed grams, scale photo, verdict).'],
   ['StatusEvents: history of status changes (who, why).'],
   ['Reminders: every bot message (sent / skipped / error).'],
@@ -96,7 +96,7 @@ function styleTab(book: GasSpreadsheet, tab: TabName, all: Record<TabName, strin
   headers.forEach((h, i) => {
     const cell = sheet.getRange(1, i + 1);
     if (h.startsWith(HELPER_MARK)) cell.setBackground('#EBEBE7').setFontColor('#5c5c58').setNote('Filled in automatically. Do not type here.');
-    else cell.setBackground('#FFF4D2').setFontColor('#111111').setNote(style.notes[h] ?? '');
+    else cell.setBackground(headerColour(tab, h)).setFontColor('#111111').setNote(style.notes[h] ?? '');
   });
 
   for (const p of sheet.getProtections(SpreadsheetApp.ProtectionType.RANGE)) {
@@ -117,7 +117,7 @@ function styleTab(book: GasSpreadsheet, tab: TabName, all: Record<TabName, strin
 
   const rows = sheet.getRange(2, 1, maxRows - 1, n);
   sheet.setConditionalFormatRules(
-    highlightsFor(tab, all).map((h) => SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(h.formula).setBackground(h.background).setRanges([rows]).build()),
+    highlightsFor(tab, all).map((h) => SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(h.formula).setBackground(h.background).setRanges([h.column ? sheet.getRange(2, at(h.column), maxRows - 1, 1) : rows]).build()),
   );
 
   sheet.autoResizeColumns(1, n);

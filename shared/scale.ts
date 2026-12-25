@@ -38,7 +38,10 @@ export const WEAK_SIGNAL_DBM = -75;
 export interface WeighCapture {
   weighId: string;
   code: string;
+  /** Blank for a weighing before borrowing (there is no loan yet). */
   loanId: string;
+  /** Weighing before borrowing: whose it is. */
+  tgId?: string;
   /** null: the scale was off, so the return goes to a crew check. */
   grams: number | null;
   placement: string;
@@ -121,7 +124,12 @@ export function plateNow(s: ScaleState | null, now: number): PlateNow {
  * anything else nobody (they type the weight from a kitchen scale, as before).
  */
 export function scaleReturnsFor(db: SettingsDb, role: 'member' | 'crew' | 'ic'): boolean {
-  const v = setting(db, 'scale_returns').trim().toLowerCase();
+  return modeIsOnFor(setting(db, 'scale_returns'), role);
+}
+
+/** An "on / crew / off" setting: on for everyone, crew for crew only, anything else for nobody. */
+export function modeIsOnFor(value: string, role: 'member' | 'crew' | 'ic'): boolean {
+  const v = value.trim().toLowerCase();
   return v === 'on' || (v === 'crew' && role !== 'member');
 }
 
@@ -251,6 +259,8 @@ export interface ScaleStore {
   putState(s: ScaleState): void;
   capture(weighId: string): WeighCapture | null;
   putCapture(c: WeighCapture): void;
+  /** Adds one to the tries kept under `key` (forgotten after an hour) and gives the new count. */
+  countTry(key: string): number;
   /** Crew's last "Zero the scale". */
   command(): ScaleCommand | null;
   putCommand(c: ScaleCommand): void;
@@ -263,6 +273,7 @@ export function memoryScaleStore(start?: ScaleState | null, clock: () => number 
   let state: ScaleState | null = start ?? null;
   let command: ScaleCommand | null = null;
   const captures = new Map<string, WeighCapture>();
+  const tries = new Map<string, number>();
   let skew = 0;
   return {
     captures,
@@ -270,6 +281,11 @@ export function memoryScaleStore(start?: ScaleState | null, clock: () => number 
     putState: (s) => void (state = s),
     capture: (id) => captures.get(id) ?? null,
     putCapture: (c) => void captures.set(c.weighId, c),
+    countTry: (key) => {
+      const n = (tries.get(key) ?? 0) + 1;
+      tries.set(key, n);
+      return n;
+    },
     command: () => command,
     putCommand: (c) => void (command = c),
     pause: (ms) => void (skew += ms),

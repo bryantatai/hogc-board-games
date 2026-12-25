@@ -576,6 +576,36 @@ test('crew: return a game for a member from the dashboard; Done comes back to th
   await expect(card.getByRole('button', { name: /Return for/ })).toHaveCount(0);
 });
 
+test('crew: return a game for a member without weighing it; members never see that button', async ({ page }) => {
+  for (const scale of ['', '&scale=on']) {
+    await page.goto(`?mock=1&as=crew${scale}`);
+    await page.getByRole('button', { name: /Crew dashboard/ }).click();
+    await page.locator('#d-out').getByRole('button', { name: /^Ticket to Ride.*, details$/ }).click();
+    const card = page.locator('.cc[data-copy=TTR-A]');
+    await card.getByRole('button', { name: 'Return for Jun Hao' }).click();
+    // Both ways are offered: weigh as usual, or skip it.
+    const weigh = page.getByRole('button', { name: scale ? 'Weigh now' : "I've weighed the game" });
+    await expect(weigh).toBeVisible();
+    await page.getByRole('button', { name: 'Crew: skip weighing' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(weigh).toBeVisible();
+    await page.getByRole('button', { name: 'Crew: skip weighing' }).click();
+    await page.getByRole('button', { name: 'All here, return it' }).click();
+    await expect(page.getByRole('heading', { name: 'Thanks!' })).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(card.getByText('On shelf')).toBeVisible();
+  }
+
+  // Crew with their own game, and a member returning someone else's: weighing only.
+  for (const url of ['?mock=1&as=crew&x=1#tgWebAppStartParam=c_AVL-B', '?mock=1&x=2#tgWebAppStartParam=c_TTR-A']) {
+    await page.goto(url);
+    const them = page.getByRole('button', { name: /Return it for/ });
+    if (url.includes('TTR')) await them.click();
+    await expect(page.getByRole('button', { name: "I've weighed the game" })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Crew: skip weighing' })).toHaveCount(0);
+  }
+});
+
 test('a YouTube Short plays portrait on the game page', async ({ page }, info) => {
   await page.goto('?mock=1');
   await page.getByRole('button', { name: 'Find' }).click();

@@ -164,7 +164,7 @@ test('crew dashboard: today, checks, overdue, games and members', async ({ page 
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await expect(page.getByText('Overdue · 2 days')).toBeVisible();
   await expect(page.getByText('Wei Ling · YA 12', { exact: false })).toBeVisible();
-  await expect(page.getByText(/Expected: \d+ g ± 10/)).toBeVisible();
+  await expect(page.getByText(/Crew weight: \d+ g ± 10/)).toBeVisible();
   await shot(page, 'dashboard', info);
   await page.getByRole('tab', { name: /Games/ }).click();
   await page.getByRole('searchbox', { name: 'Search games' }).fill('splen');

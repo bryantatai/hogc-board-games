@@ -120,11 +120,12 @@ Apps Script time triggers: 22:00 and 09:00 Asia/Singapore (reminders), 03:00 (ph
 - **Games:** game_id, title, players, minutes, mood, pitch, loans_rank, hook_url, hook_title, hook_ok,
   howto_url, howto_title, howto_ok, box_photo_file_id, active.
 - **Copies:** code, game_id, set_letter, shelf, weight_g, tolerance_g, status (Active / Inactive / Missing),
-  status_reason, updated_at, location (where the box is kept, free text, e.g. "Helpdesk, Level 2"; added 22 Dec 2026).
+  status_reason, updated_at, location (where the box is kept, free text, e.g. "Helpdesk, Level 2"; added 22 Dec 2026), member_last_g (last weight a member took; never replaces weight_g; added 25 Dec 2026).
 - **Members:** tg_id, first_name, username, cg, consent_version, consent_at, write_access (allowed / denied /
   unknown), created_at.
 - **Loans:** loan_id, code, tg_id, borrowed_at, due_on, returned_at, returned_by, check_result (ok / crew /
-  missing), flagged_at, resolved_by, resolved_at, by_crew, request_id.
+  missing), flagged_at, resolved_by, resolved_at, by_crew, request_id; member_before_g, before_by, member_after_g (weighing before borrowing and after
+  returning; added 25 Dec 2026).
 - **ReturnAttempts:** attempt_id, loan_id, attempt, typed_g, photo_file_id, verdict, at, request_id.
 - **StatusEvents:** at, code, from, to, reason, by.
 - **Reminders:** at, loan_id, kind (borrowed / due_tonight / overdue / returned), result.

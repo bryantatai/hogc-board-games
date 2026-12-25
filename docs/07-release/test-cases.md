@@ -43,7 +43,7 @@ once with the phone's font size set large. Turn on WebView inspection first (see
 | BR-02 | Pick Tomorrow or a day up to 7 days ahead | Due date shows on "Have fun!" and in My games | A |
 | BR-03 | Close the return-day popup (Back, outside, Escape) | Nothing borrowed | A |
 | BR-04 | Day picker limits | Cannot pick a past day or more than 7 days (Settings `max_loan_days`) | U M |
-| BR-05 | Borrow several games (bag) | "Add another game", scan the next; up to 3 (Settings `max_games_per_borrow`) | A |
+| BR-05 | Borrow several games (bag) | "Add another game", scan the next; no limit unless Settings `max_games_per_borrow` holds a number | A |
 | BR-06 | Remove a game from the bag | Removed; button text updates | A |
 | BR-07 | Someone else takes it first | "Just taken"; nothing borrowed | A |
 | BR-08 | One bag game taken meanwhile | The others are borrowed; the taken one is reported | A |

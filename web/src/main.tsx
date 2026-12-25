@@ -41,7 +41,8 @@ async function start(): Promise<void> {
       asCrew: q.get('as') === 'crew',
       asNew: q.get('as') === 'new',
       raceCode: q.get('race') ?? undefined,
-      scale: (['on', 'heavy', 'empty', 'off'] as const).find((v) => v === q.get('scale')),
+      scale: (['on', 'heavy', 'far', 'stuck', 'empty', 'off'] as const).find((v) => v === q.get('scale')),
+      weighBorrow: q.get('weigh') === '1',
     });
   }
 

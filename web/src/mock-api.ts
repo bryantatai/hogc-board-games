@@ -25,9 +25,12 @@ export interface MockApiOptions {
   raceCode?: string;
   /**
    * Returns use the connected scale (&scale=…): "on" the box weighs what it should, "heavy" 20 g too much,
-   * "empty" nothing on the plate, "off" the scale isn't reporting.
+   * "far" 40 g too much, "stuck" the last box is never taken off, "empty" nothing on the plate, "off" the scale isn't
+   * reporting.
    */
-  scale?: 'on' | 'heavy' | 'empty' | 'off';
+  scale?: 'on' | 'heavy' | 'far' | 'stuck' | 'empty' | 'off';
+  /** Games are weighed before borrowing (&weigh=1). */
+  weighBorrow?: boolean;
 }
 
 /** Sample data on top of the catalogue: Ticket to Ride (TTR-A) is out with "Jun Hao" (J.H.); Avalon (AVL-B) is out
@@ -91,6 +94,7 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
       { key: 'consent_version', value: '1' },
       { key: 'tolerance_default_g', value: '10' },
       ...(opts.scale ? [{ key: 'scale_returns', value: 'on' }] : []),
+      ...(opts.weighBorrow ? [{ key: 'borrow_weigh', value: 'on' }] : []),
     ],
     attempts: extras.attempts,
     moments: [
@@ -116,13 +120,13 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
     const req = JSON.parse(body) as { action?: string; payload?: { code?: string; codes?: string[] } };
     const asked = [req.payload?.code, ...(req.payload?.codes ?? [])].filter(Boolean).map((c) => c!.toUpperCase());
     // The pretend scale: on Weigh now, the box is on the plate (or not, or the scale is off).
-    if (req.action === 'loan.weigh' && opts.scale && opts.scale !== 'off') {
+    if ((req.action === 'loan.weigh' || req.action === 'loan.weighBefore') && opts.scale && opts.scale !== 'off') {
       const expected = tables.copies.find((c) => c.code === asked[0])?.weight_g ?? 1;
       const now = scale.now();
       scale.putState(
         opts.scale === 'empty'
           ? { scaleId: 'mock', state: 'empty', grams: 0, placement: '', seenAt: now, placedAt: 0 }
-          : { scaleId: 'mock', state: 'placed', grams: expected + (opts.scale === 'heavy' ? 20 : 0.4), placement: `m-${++placement}`, seenAt: now, placedAt: now },
+          : { scaleId: 'mock', state: 'placed', grams: expected + (opts.scale === 'heavy' ? 20 : opts.scale === 'far' ? 40 : 0.4), placement: `m-${opts.scale === 'stuck' ? 0 : ++placement}`, seenAt: now, placedAt: now },
       );
     }
     // The pretend scale checks in whenever crew look at it, and does a zero two seconds after crew ask.

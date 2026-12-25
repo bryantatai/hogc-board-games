@@ -1,6 +1,8 @@
 // What each person is allowed to see. Views copy fields one by one (never spread a row), so a new Sheet column
 // can't leak to members by accident.
 import type { CopyView, Role, SessionData, WriteAccess } from './api.ts';
+import { weighBorrowFor } from './before.ts';
+import { maxGames } from './borrow.ts';
 import { normaliseCode } from './codes.ts';
 import { scaleReturnsFor } from './scale.ts';
 import type { ReminderRow } from './messages.ts';
@@ -34,6 +36,8 @@ export interface WriteDb extends ReadDb {
   /** A stored return photo as base64 JPEG (crew only, checked by the caller). */
   readPhoto(fileId: string): string;
   updateCopy(code: string, patch: Partial<CopyRow>): void;
+  /** Copies.member_last_g, for people reading the Sheet. Never touches the crew weight. */
+  noteMemberWeight(code: string, grams: number): void;
   updateGame(gameId: string, patch: Partial<GameRow>): void;
   addGame(row: GameRow): void;
   addCopies(rows: CopyRow[]): void;
@@ -96,6 +100,10 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
     updateCopy(code, patch) {
       const c = tables.copies.find((r) => r.code === code);
       if (c) Object.assign(c, patch);
+    },
+    noteMemberWeight(code, grams) {
+      const c = tables.copies.find((r) => r.code === code);
+      if (c) c.member_last_g = grams;
     },
     addStatusEvent: (row) => void (t.statusEvents ??= []).push(row),
     addGame: (row) => void tables.games.push(row),
@@ -164,6 +172,8 @@ export function sessionView(db: ReadDb, tgId: string): SessionData {
     role,
     writeAccess: writeAccessOf(member),
     scaleReturns: scaleReturnsFor(db, role),
+    weighBorrow: weighBorrowFor(db, role),
+    maxGames: maxGames(db),
   };
 }
 

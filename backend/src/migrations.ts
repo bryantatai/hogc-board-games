@@ -5,12 +5,14 @@ import cleanup from '../../data/title-cleanup.json';
 import ranks from '../../data/loan-ranks.json';
 import newGames from '../../data/new-games.json';
 import shorts from '../../data/shorts.json';
+import { DEFAULT_SHEET_TOLERANCE_G } from '../../shared/before.ts';
 import { DEFAULT_PLACES } from '../../shared/places.ts';
 import { sgtIso } from '../../shared/time.ts';
 import { appendRows, readTable } from './sheet.ts';
 import { readConfig } from './config.ts';
-import { openBook, withScriptLock } from './sheet.ts';
-import { STYLE } from './tidy-plan.ts';
+import { dropCached } from './db.ts';
+import { openBook, updateWhere, withScriptLock } from './sheet.ts';
+import { STYLE, headerColour, memberFar } from './tidy-plan.ts';
 
 interface Approval {
   gameId: string;
@@ -259,6 +261,61 @@ function addPlacesSetting(book: GasSpreadsheet): string {
   return 'locations setting row';
 }
 
+/**
+ * Weighing before borrowing (PO, 25 Dec 2026): the member weights get their own blue columns (member_last_g right
+ * beside the crew weight; before and after on Loans, inside the app's own columns so no helper formula sits between
+ * them), and two settings. The crew weight itself is not touched.
+ */
+function addMemberWeights(book: GasSpreadsheet): string {
+  const done: string[] = [];
+  const headersOf = (sheet: GasSheet) => sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0]!.map((h) => String(h ?? '').trim());
+  const insert = (tab: 'Copies' | 'Loans', name: string, after: string) => {
+    const sheet = book.getSheetByName(tab);
+    if (!sheet) return;
+    const headers = headersOf(sheet);
+    const at = headers.indexOf(after) + 1;
+    if (headers.includes(name) || at < 1) return;
+    sheet.insertColumnAfter(at);
+    sheet.getRange(1, at + 1, 1, 1).setValues([[name]]);
+    sheet.getRange(1, at + 1).setBackground(headerColour(tab, name)).setFontColor('#111111').setNote(STYLE[tab].notes[name] ?? '');
+    sheet.getRange(2, at + 1, Math.max(sheet.getMaxRows() - 1, 1), 1).setNumberFormat(name === 'before_by' ? '@' : 'General');
+    done.push(`${tab}.${name}`);
+  };
+  insert('Copies', 'member_last_g', 'weight_g');
+  insert('Loans', 'member_before_g', 'check_result');
+  insert('Loans', 'before_by', 'member_before_g');
+  insert('Loans', 'member_after_g', 'before_by');
+
+  const copies = book.getSheetByName('Copies');
+  if (copies && done.includes('Copies.member_last_g')) {
+    const headers = headersOf(copies);
+    copies.getRange(1, headers.indexOf('weight_g') + 1).setNote(STYLE.Copies.notes.weight_g ?? '');
+    const far = memberFar({ Copies: headers });
+    const range = copies.getRange(2, headers.indexOf('member_last_g') + 1, Math.max(copies.getMaxRows() - 1, 1), 1);
+    const rule = SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(far.formula).setBackground(far.background).setRanges([range]).build();
+    copies.setConditionalFormatRules([...copies.getConditionalFormatRules(), rule]);
+  }
+  const have = new Set(readTable(book, 'Settings').map((r) => String(r.key ?? '').trim()));
+  const rows = [
+    { key: 'borrow_weigh', value: 'on' },
+    { key: 'tolerance_sheet_g', value: String(DEFAULT_SHEET_TOLERANCE_G) },
+  ].filter((r) => !have.has(r.key));
+  appendRows(book, 'Settings', rows);
+  if (rows.length) done.push(`${rows.length} setting row(s)`);
+  dropCached(['Copies', 'Loans', 'Settings']);
+  return done.join(', ') || 'already there';
+}
+
+/** No limit on games per borrow or games out (PO, 25 Dec 2026). Both rows stay visible: typing a number brings a limit back. */
+function noBorrowLimits(book: GasSpreadsheet): string {
+  const have = new Set(readTable(book, 'Settings').map((r) => String(r.key ?? '').trim()));
+  const keys = ['max_games_per_borrow', 'max_open_loans'];
+  for (const key of keys.filter((k) => have.has(k))) updateWhere(book, 'Settings', 'key', key, { value: 'none' });
+  appendRows(book, 'Settings', keys.filter((k) => !have.has(k)).map((key) => ({ key, value: 'none' })));
+  dropCached(['Settings']);
+  return 'no limits';
+}
+
 const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'videos-2026-12-01', run: approveCheckedVideos },
   { id: 'titles-2026-12-01', run: cleanTitles },
@@ -273,6 +330,8 @@ const MIGRATIONS: { id: string; run: (book: GasSpreadsheet) => string }[] = [
   { id: 'scale-2026-12-11', run: addScaleSetup },
   { id: 'location-2026-12-22', run: addCopyLocation },
   { id: 'places-2026-12-22', run: addPlacesSetting },
+  { id: 'member-weights-2026-12-25', run: addMemberWeights },
+  { id: 'no-limits-2026-12-25', run: noBorrowLimits },
 ];
 
 export function runMigrations(): void {

@@ -45,9 +45,11 @@ interface GasSheet {
   hideColumns(col: number): void;
   getProtections(type: unknown): GasProtection[];
   setConditionalFormatRules(rules: unknown[]): void;
+  getConditionalFormatRules(): unknown[];
   getDataRange(): GasRange;
   getLastRow(): number;
   getLastColumn(): number;
+  insertColumnAfter(col: number): GasSheet;
   getRange(row: number, column: number, numRows?: number, numColumns?: number): GasRange;
 }
 

@@ -127,16 +127,16 @@ describe('doGet', () => {
 
 describe('doPost: session', () => {
   it('a new member: no Members row, role member', () => {
-    expect(call('session', {}, 300000003, 'New')).toEqual({ ok: true, data: { member: false, role: 'member', writeAccess: 'unknown', scaleReturns: false } });
+    expect(call('session', {}, 300000003, 'New')).toEqual({ ok: true, data: { member: false, role: 'member', writeAccess: 'unknown', scaleReturns: false, weighBorrow: false, maxGames: 30 } });
   });
 
   it('a returning member', () => {
-    expect(call('session', {})).toEqual({ ok: true, data: { member: true, role: 'member', writeAccess: 'unknown', scaleReturns: false } });
+    expect(call('session', {})).toEqual({ ok: true, data: { member: true, role: 'member', writeAccess: 'unknown', scaleReturns: false, weighBorrow: false, maxGames: 30 } });
   });
 
   it('crew and IC come from the Crew tab', () => {
-    expect(call('session', {}, CREW)).toEqual({ ok: true, data: { member: false, role: 'crew', writeAccess: 'unknown', scaleReturns: false } });
-    expect(call('session', {}, IC)).toEqual({ ok: true, data: { member: false, role: 'ic', writeAccess: 'unknown', scaleReturns: false } });
+    expect(call('session', {}, CREW)).toEqual({ ok: true, data: { member: false, role: 'crew', writeAccess: 'unknown', scaleReturns: false, weighBorrow: false, maxGames: 30 } });
+    expect(call('session', {}, IC)).toEqual({ ok: true, data: { member: false, role: 'ic', writeAccess: 'unknown', scaleReturns: false, weighBorrow: false, maxGames: 30 } });
   });
 
   it('uses the attached Sheet when SHEET_ID is blank, and openById when it is set', () => {
@@ -541,6 +541,17 @@ describe('journey: borrow → wrong weight twice → crew resolves (built Code.g
     expect(rowsOf('StatusEvents')).toEqual([]);
   });
 
+  it('Crew skip the weighing: the loan closes with no photo or weight, and only crew can do it', () => {
+    expect(write('loan.borrow', { code: 'SPL-A', join: { cg: 'YA12' } }, { userId: NEW, requestId: rid() })).toMatchObject({ ok: true });
+    expect(member('crew.return', { code: 'SPL-A' })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(crew('crew.return', { code: 5 })).toMatchObject({ ok: false, code: 'invalid' });
+    expect(crew('crew.return', { code: 'SPL-A' })).toMatchObject({ ok: true, data: { verdict: 'ok', forSomeoneElse: true } });
+    expect(rowsOf('Loans').at(-1)).toMatchObject({ code: 'SPL-A', check_result: 'ok', returned_by: String(CREW), flagged_at: '' });
+    expect(rowsOf('ReturnAttempts').at(-1)).toMatchObject({ typed_g: '', photo_file_id: '', verdict: 'ok', weighed_by: 'crew' });
+    expect(rowsOf('Reminders').at(-1)).toMatchObject({ kind: 'returned_for_you' });
+    expect(call('copy.get', { code: 'SPL-A' }, OTHER)).toMatchObject({ data: { status: 'free' } });
+  });
+
   it('Pieces missing: the copy is out of use (not Missing), logged, and nobody can borrow it', () => {
     const loanId = borrowAndFlag();
     expect(crew('crew.resolve', { loanId, outcome: 'missing' })).toEqual({ ok: true, data: { loanId, outcome: 'missing' } });
@@ -695,7 +706,7 @@ describe('speed: boot and the shared cache', () => {
   it('boot answers session, browse and the sticker copy in one call', () => {
     const r = call('boot', { code: 'cdn-b' }) as { ok: true; data: { session: unknown; browse: { games: unknown[] }; copy: { code: string } } };
     expect(r.ok).toBe(true);
-    expect(r.data.session).toEqual({ member: true, role: 'member', writeAccess: 'unknown', scaleReturns: false });
+    expect(r.data.session).toEqual({ member: true, role: 'member', writeAccess: 'unknown', scaleReturns: false, weighBorrow: false, maxGames: 30 });
     expect(r.data.browse.games.length).toBeGreaterThan(50);
     expect(r.data.copy).toMatchObject({ code: 'CDN-B', status: 'free' });
     expect(call('boot', { code: 'ZZZ-9' })).toMatchObject({ ok: true, data: { copy: null } });
@@ -1013,7 +1024,7 @@ describe('one-off migrations', () => {
     expect(row('CDN')[h.indexOf('hook_ok')]).toBe(true);
     expect(row('CDN')[h.indexOf('howto_ok')]).toBe(false);
     expect(row('AVL')[h.indexOf('howto_ok')]).toBe(true);
-    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01,scale-2026-12-11,location-2026-12-22,places-2026-12-22');
+    expect(world.props.MIGRATIONS_DONE).toBe('videos-2026-12-01,titles-2026-12-01,new-games-2026-12-01,settings-2026-12-01,ranks-2026-12-01,shorts-2026-12-01,shorts-po-2026-12-01,shorts-po2-2026-12-01,shorts-po3-2026-12-01,videos-po4-2026-12-01,scale-2026-12-11,location-2026-12-22,places-2026-12-22,member-weights-2026-12-25,no-limits-2026-12-25');
     expect(row('UGD')[h.indexOf('howto_url')]).toBe('https://www.youtube.com/watch?v=MqKAoTS4gy8');
     expect(row('UGD')[h.indexOf('howto_ok')]).toBe(true);
     expect(row('UNF')[h.indexOf('hook_url')]).toBe('https://www.youtube.com/shorts/mqGPynMqm2o');
@@ -1066,6 +1077,144 @@ describe('box location (crew set it, members see it)', () => {
     write('crew.location', { code: 'CDN-B', location: 'Music Room' }, { userId: CREW, requestId: 'r-nnnnnnnnnnnnnnnnnnnn' });
     const dash = call('crew.dashboard', {}, CREW) as { ok: true; data: { places: string[] } };
     expect(dash.data.places).toEqual(['Helpdesk Cupboard', 'Games Cart', 'Music Room']);
+  });
+});
+
+describe('no borrowing limits', () => {
+  it('the job turns the old limits off once; a number typed later is kept and works', () => {
+    const settings = world.book.getSheetByName('Settings')!;
+    settings.values.push(['max_games_per_borrow', '3']);
+    const tick = () => (app as unknown as { sendQueued(): number }).sendQueued();
+    tick();
+    const value = (key: string) => rowsOf('Settings').filter((s) => s.key === key).map((s) => s.value);
+    expect(value('max_games_per_borrow')).toEqual(['none']);
+    expect(value('max_open_loans')).toEqual(['none']);
+    const codes = rowsOf('Copies').filter((c) => c.status === 'Active' && !['TTR-A', 'JNS-A'].includes(String(c.code))).slice(0, 12).map((c) => String(c.code));
+    expect(write('loan.borrowMany', { codes })).toMatchObject({ ok: true, data: { failed: [] } });
+    expect(rowsOf('Loans').filter((l) => codes.includes(String(l.code)) && l.returned_at === '')).toHaveLength(12);
+
+    const row = settings.values.find((r) => r[0] === 'max_games_per_borrow')!;
+    row[1] = '2';
+    world.cache!.clear();
+    tick();
+    expect(value('max_games_per_borrow')).toEqual(['2']);
+    expect(call('session', {})).toMatchObject({ data: { maxGames: 2 } });
+  });
+});
+
+describe('weighing before borrowing', () => {
+  const OLD: Record<string, string[]> = { Copies: ['member_last_g'], Loans: ['member_before_g', 'before_by', 'member_after_g'] };
+  const headers = (name: string) => world.book.getSheetByName(name)!.values[0] as string[];
+  /** The live Sheet as it is before this change: none of the new columns, and helper columns after the app's own. */
+  const oldSheet = () => {
+    for (const [name, gone] of Object.entries(OLD)) {
+      const sheet = world.book.getSheetByName(name)!;
+      const drop = headers(name).map((h, i) => (gone.includes(h) ? i : -1));
+      sheet.values = sheet.values.map((r) => r.filter((_, i) => !drop.includes(i)));
+      sheet.values = sheet.values.map((r, i) => [...r, i === 0 ? '↳ game (auto)' : 'helper']);
+    }
+  };
+  const tick = () => (app as unknown as { sendQueued(): number }).sendQueued();
+  const crewWeights = () => Object.fromEntries(rowsOf('Copies').map((c) => [String(c.code), c.weight_g]));
+
+  it('the every-minute job adds the blue columns once, right beside the crew weight, and changes no weight', () => {
+    oldSheet();
+    const before = crewWeights();
+    const loans = rowsOf('Loans').map((l) => [l.loan_id, l.check_result, l.returned_at, l['↳ game (auto)']]);
+    tick();
+    tick();
+    const c = headers('Copies');
+    expect(c[c.indexOf('weight_g') + 1]).toBe('member_last_g');
+    const l = headers('Loans');
+    expect(l.slice(l.indexOf('check_result'), l.indexOf('check_result') + 5)).toEqual(['check_result', 'member_before_g', 'before_by', 'member_after_g', 'flagged_at']);
+    for (const [name, added] of Object.entries(OLD)) for (const h of added) expect(headers(name).filter((x) => x === h)).toHaveLength(1);
+    const after = crewWeights();
+    for (const code of Object.keys(before)) expect(after[code]).toBe(before[code]);
+    expect(rowsOf('Loans').slice(0, loans.length).map((x) => [x.loan_id, x.check_result, x.returned_at, x['↳ game (auto)']])).toEqual(loans);
+    const copies = world.book.getSheetByName('Copies')!;
+    const style = (h: string, key: string) => copies.styles.get(`1:${headers('Copies').indexOf(h) + 1}:${key}`);
+    expect(style('member_last_g', 'bg')).toBe('#D6E6FF');
+    expect(style('member_last_g', 'note')).toMatch(/^MEMBER WEIGHT/);
+    expect(style('weight_g', 'note')).toMatch(/^CREW WEIGHT/);
+    expect(JSON.stringify(copies.rules).match(/ABS/g)).toHaveLength(1);
+    expect(rowsOf('Settings').filter((s) => ['borrow_weigh', 'tolerance_sheet_g'].includes(String(s.key)))).toEqual([{ key: 'borrow_weigh', value: 'on' }, { key: 'tolerance_sheet_g', value: '20' }]);
+    expect(call('session', {})).toMatchObject({ data: { weighBorrow: true } });
+  });
+
+  it('the new app works on the old Sheet too, in the minute before the columns are added', () => {
+    oldSheet();
+    expect(write('loan.borrowMany', { codes: ['CDN-B'], weights: [{ code: 'CDN-B', typedG: 300 }] })).toMatchObject({ ok: true });
+    expect(write('loan.return', { code: 'CDN-B', typedG: expectedOf('CDN-B'), photo: PHOTO }, { requestId: 'r-bbbbbbbbbbbbbbbbbbbb' })).toMatchObject({ ok: true, data: { verdict: 'ok' } });
+    expect(rowsOf('Loans').every((l) => l['↳ game (auto)'] === 'helper' || l.code === 'CDN-B')).toBe(true);
+  });
+
+  it('three games in one go: a before weight each, written once, with the crew weights left alone', () => {
+    oldSheet();
+    tick();
+    const before = crewWeights();
+    const codes = ['CDN-B', 'SPL-A', 'AVL-B'];
+    const g = codes.map((c) => expectedOf(c));
+    const res = write('loan.borrowMany', { codes, weights: [{ code: 'CDN-B', typedG: g[0]! + 4 }, { code: 'SPL-A', typedG: g[1]! + 60 }, { code: 'AVL-B', skipped: true }] });
+    expect(res).toMatchObject({ ok: true, data: { failed: [] } });
+    const mine = codes.map((c) => rowsOf('Loans').find((l) => l.code === c && l.returned_at === '')!);
+    expect(mine.map((l) => [l.member_before_g, l.before_by])).toEqual([[g[0]! + 4, 'member: typed'], [g[1]! + 60, 'member: typed'], ['', 'member: not weighed']]);
+    expect(codes.map((c) => rowsOf('Copies').find((x) => x.code === c)!.member_last_g)).toEqual([g[0]! + 4, g[1]! + 60, '']);
+    expect(crewWeights()).toEqual(before);
+    // Crew see the one that was far off.
+    const dash = call('crew.dashboard', {}, CREW) as { data: { out: { code: string; beforeOff: boolean }[] } };
+    expect(dash.data.out.filter((l) => l.beforeOff).map((l) => l.code)).toEqual(['SPL-A']);
+
+    // Back the same: fine by itself for a small difference, a crew check when far from the crew weight.
+    expect(write('loan.return', { code: 'CDN-B', typedG: g[0]! + 5, photo: PHOTO }, { requestId: 'r-bbbbbbbbbbbbbbbbbbbb' })).toMatchObject({ data: { verdict: 'ok' } });
+    expect(write('loan.return', { code: 'SPL-A', typedG: g[1]! + 60, photo: PHOTO }, { requestId: 'r-cccccccccccccccccccc' })).toMatchObject({ data: { verdict: 'crew' } });
+    const loan = rowsOf('Loans').find((l) => l.code === 'SPL-A' && l.check_result === 'crew')!;
+    expect(loan).toMatchObject({ member_before_g: g[1]! + 60, member_after_g: g[1]! + 60 });
+    expect(crewWeights()).toEqual(before);
+
+    // Crew counted every piece and keep the new weight: only that box changes, with the old one on record.
+    expect(write('crew.resolve', { loanId: loan.loan_id, outcome: 'ok', newWeight: true }, { userId: CREW, requestId: 'r-dddddddddddddddddddd' })).toMatchObject({ ok: true });
+    expect(crewWeights()).toEqual({ ...before, 'SPL-A': g[1]! + 60 });
+    expect(rowsOf('StatusEvents').at(-1)).toMatchObject({ code: 'SPL-A', reason: `Crew weight ${g[1]} g → ${g[1]! + 60} g (return check)`, by: String(CREW) });
+  });
+
+  it('with the connected scale: weigh, borrow, and nothing that comes back holds the weight', () => {
+    tick();
+    world.props.SCALE_KEY = 's'.repeat(40);
+    const grams = expectedOf('CDN-B') + 1.5;
+    post({ action: 'scale.report', key: 's'.repeat(40), scaleId: 'hogc-scale', state: 'placed', grams, placement: 'p-1', heartbeat: false });
+    const weigh = call('loan.weighBefore', { code: 'CDN-B' });
+    expect(weigh).toEqual({ ok: true, data: { weighId: 'B-aaaaaaaaaaaaaaaaaaaa', scale: 'ok', check: 'ok' } });
+    const res = write('loan.borrowMany', { codes: ['CDN-B'], weights: [{ code: 'CDN-B', weighId: 'B-aaaaaaaaaaaaaaaaaaaa' }] });
+    expect(res).toMatchObject({ ok: true });
+    expect(JSON.stringify([weigh, res])).not.toContain(String(Math.floor(grams)));
+    expect(rowsOf('Loans').at(-1)).toMatchObject({ member_before_g: grams, before_by: 'member: scale' });
+  });
+
+  it('weighing does not make the borrow slower: no extra reads of the Sheet, and the cached Copies stay', () => {
+    tick();
+    call('browse', {});
+    const reads = (fn: () => void) => {
+      const from = world_calls.reads;
+      fn();
+      return world_calls.reads - from;
+    };
+    const ver = () => world.cache!.get('ver:Copies');
+    write('loan.borrowMany', { codes: ['CDN-B'] }, { requestId: 'r-cccccccccccccccccccc' }); // fills the caches
+    const plain = reads(() => write('loan.borrowMany', { codes: ['AVL-B'] }));
+    const was = ver();
+    const withWeight = reads(() => write('loan.borrowMany', { codes: ['SPL-A'], weights: [{ code: 'SPL-A', typedG: 500 }] }, { requestId: 'r-dddddddddddddddddddd' }));
+    expect(withWeight).toBe(plain);
+    expect(rowsOf('Copies').find((c) => c.code === 'SPL-A')!.member_last_g).toBe(500);
+    expect(ver()).toBe(was);
+  });
+
+  it('tidySheet keeps the blue headings and the highlight', () => {
+    oldSheet();
+    tick();
+    (app as unknown as { tidySheet(): string }).tidySheet();
+    const copies = world.book.getSheetByName('Copies')!;
+    expect(copies.styles.get(`1:${headers('Copies').indexOf('member_last_g') + 1}:bg`)).toBe('#D6E6FF');
+    expect(JSON.stringify(copies.rules).match(/ABS/g)).toHaveLength(1);
   });
 });
 

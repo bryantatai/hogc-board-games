@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dispatch } from './actions.ts';
 import { MSG, borrow } from './borrow.ts';
 import type { TelegramUser } from './initdata.ts';
-import { RMSG, isJpegBase64, returnCopy, toleranceFor, verdictFor } from './returns.ts';
+import { RMSG, isJpegBase64, returnCopy, returnUnweighed, toleranceFor, verdictFor } from './returns.ts';
 import type { CopyRow, GameRow, LoanRow, MemberRow } from './rows.ts';
 import { copyView, memoryDb, type Tables } from './views.ts';
 
@@ -68,6 +68,46 @@ describe('rules', () => {
     expect(isJpegBase64('/9j/' + 'A'.repeat(10))).toBe(false);
     expect(isJpegBase64('/9j/' + 'A'.repeat(900_000))).toBe(false);
     expect(isJpegBase64('/9j/<script>' + 'A'.repeat(400))).toBe(false);
+  });
+});
+
+describe('returnUnweighed (crew skip the weighing)', () => {
+  const crew = [{ tg_id: '900', name: 'Crew', role: 'crew' as const, active: true }, { tg_id: '901', name: 'Left', role: 'crew' as const, active: false }];
+  const skip = (db: ReturnType<typeof memoryDb>, me: string, code = 'cdn-b', rid = RID) => returnUnweighed(db, user(me), rid, code, NOW);
+
+  it('closes the loan without a photo or weight, frees the box, tells the borrower and leaves a "crew" try', () => {
+    const { t, db } = setup({ crew });
+    expect(skip(db, '900')).toMatchObject({ ok: true, result: { verdict: 'ok', code: 'CDN-B', forSomeoneElse: true } });
+    expect(t.loans[0]).toMatchObject({ returned_at: '2026-11-30T21:05:00+08:00', returned_by: '900', check_result: 'ok', flagged_at: '' });
+    expect(t.attempts).toEqual([expect.objectContaining({ loan_id: 'L-1', attempt: 1, typed_g: null, photo_file_id: '', verdict: 'ok', weighed_by: 'crew', request_id: RID })]);
+    expect(copyView(db, '100', 'CDN-B')?.status).toBe('free');
+    expect(t.loans[1]!.returned_at).toBe('');
+  });
+
+  it('works after a weight that looked off, and for a box never weighed', () => {
+    const { t, db } = setup({ crew });
+    ret(db, '900', 'CDN-B', 470);
+    expect(skip(db, '900', 'CDN-B', RID2)).toMatchObject({ ok: true });
+    expect(t.attempts.map((a) => [a.attempt, a.verdict, a.weighed_by])).toEqual([[1, 'retry', 'typed'], [2, 'ok', 'crew']]);
+    expect(skip(db, '900', 'JNS-B', 'r-cccccccccccccccccccc')).toMatchObject({ ok: true, result: { verdict: 'ok' } });
+  });
+
+  it('refuses members, past crew, their own loan, unknown stickers and boxes already back, and changes nothing', () => {
+    const { t, db } = setup({ crew, loans: [loan('L-1', 'CDN-B', '100'), loan('L-2', 'JNS-A', '900')] });
+    for (const me of ['100', '200', '901']) expect(skip(db, me)).toEqual({ ok: false, code: 'forbidden', message: RMSG.crewOnly });
+    expect(skip(db, '900', 'JNS-A')).toEqual({ ok: false, code: 'invalid', message: RMSG.ownGame });
+    expect(skip(db, '900', 'ZZZ-A')).toMatchObject({ ok: false, code: 'not_found' });
+    expect(skip(db, '900', 'JNS-B')).toMatchObject({ ok: false, code: 'conflict' });
+    expect(t.attempts).toEqual([]);
+    expect(t.loans.every((l) => l.returned_at === '')).toBe(true);
+  });
+
+  it('a repeated request answers the same and writes nothing more; a second tap finds it already back', () => {
+    const { t, db } = setup({ crew });
+    const first = skip(db, '900');
+    expect(skip(db, '900')).toEqual(first);
+    expect(t.attempts).toHaveLength(1);
+    expect(skip(db, '900', 'CDN-B', RID2)).toMatchObject({ ok: false, code: 'conflict' });
   });
 });
 

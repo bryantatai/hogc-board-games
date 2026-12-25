@@ -4,7 +4,7 @@ import {
   toAttemptRow, toMomentRow, toCopyRow, toCrewRow, toGameRow, toLoanRow, toMemberRow, toSettingRow, type LoanRow, type RawRow, type TabName,
 } from '../../shared/rows.ts';
 import { isLiveLoan, type WriteDb } from '../../shared/views.ts';
-import { SetupError, appendRows, readTable, updateWhere, withScriptLock } from './sheet.ts';
+import { SetupError, appendRows, readTable, setNumbers, updateWhere, withScriptLock } from './sheet.ts';
 
 export interface PhotoStore {
   savePhoto(base64: string, name: string): string;
@@ -151,6 +151,11 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
   }
   /** Rows waiting to be added to the Sheet at the end of this write (already visible to the reads in it). */
   const pending = new Map<TabName, RawRow[]>();
+  /**
+   * Copies.member_last_g cells to write at the end of this write. The app itself never reads that column, so the
+   * cached Copies stay good (dropping them on every borrow would slow the next person's start-up).
+   */
+  const weights = new Map<string, number>();
   /** A tab's cells as read inside this lock: lets the rows added at the end skip reading the tab again. */
   const raw = new Map<TabName, GasCell[][]>();
   const table = <T>(tab: TabName, convert: (r: RawRow) => T) =>
@@ -198,6 +203,8 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
       raw.delete(tab);
     }
     pending.clear();
+    if (weights.size > 0) setNumbers(open(), 'Copies', 'code', 'member_last_g', weights, raw.get('Copies'));
+    weights.clear();
   };
   /** Changes rows already in the Sheet; this request's own copy of them is patched the same way. */
   const change = (tab: TabName, keyHeader: string, keyValue: string, patch: object): number => {
@@ -227,6 +234,7 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
       withScriptLock(() => {
         cache.clear();
         pending.clear();
+        weights.clear();
         raw.clear();
         fetched = null;
         locked = true;
@@ -237,6 +245,7 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
         } finally {
           // If the action failed, its collected rows are dropped: nothing half-written.
           pending.clear();
+          weights.clear();
           raw.clear();
           locked = false;
           flush();
@@ -258,6 +267,7 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
       forget('Copies');
       if (n === 0) throw new SetupError(`Copies row ${code} not found for an update.`);
     },
+    noteMemberWeight: (code, grams) => void weights.set(code, grams),
     addStatusEvent: (row) => add('StatusEvents', [row]),
     addGame(row) {
       appendRows(open(), 'Games', [row as unknown as RawRow]);

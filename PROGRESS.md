@@ -208,4 +208,16 @@ Save, and saving one field wiped the others.
 - The published files are public: Help never says how close a weight must be, and links no Sheet.
 - Later the same day: `hotspot` and `fix` guides and `scale-page` corrected to the 22 Dec scale firmware (username Wi-Fi,
   tries again by itself, red line with the reason, remembers one Wi-Fi).
+- Crew override (PO, 24 Dec): on "Return for them" crew may weigh as usual or tap **Crew: skip weighing** → "All here, return it".
+  New write `crew.return` (`returnUnweighed`): crew only, not their own loan, no photo; kept in ReturnAttempts as
+  `weighed_by` = crew. Deploy the backend before the web app.
+- Weighing before borrowing (PO, 25 Dec): built, tested and put live. Each game is weighed as it is scanned (no photo); the
+  return is compared with the crew weight, then with the weight before borrowing. Member weights sit in their own blue columns;
+  the crew weight changes only when crew tick it in a return check (StatusEvents keeps old, new and who). Settings:
+  `borrow_weigh` (on / crew / off), `tolerance_sheet_g`.
+- No borrowing limits (PO, 25 Dec): `max_games_per_borrow` and `max_open_loans` = none; a number brings a limit back. One tap
+  takes at most 30 games.
+- Fixed: a second game's page could open partway down (it reused the last game page's scroll position).
+- iPhone test profiles: 18 tests stop at the camera step or the Back-scroll check (no pretend camera in WebKit on this PC; the
+  same 13 failed before this work). Try a return on a real iPhone.
 - When the scale gets the several-networks firmware (planning repo, branch `scale-several-networks`): update the `hotspot` and `fix` guides and the `scale-page` picture.
