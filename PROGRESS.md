@@ -230,3 +230,4 @@ Save, and saving one field wiped the others.
 - Found the same day: no bot message had ever been delivered (every Reminders row "error: network" since 1 Dec), and Message
   got no answer either. Likely Google's "connect to an external service" permission was left out. `authorize` now asks for every
   missing permission and says if Telegram answers; `/exec?telegram=1` tells the same in one word.
+- A message still queued after 15 minutes is marked `skipped: too old` and never sent, so a backlog can't go out in a burst (PO).

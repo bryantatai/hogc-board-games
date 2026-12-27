@@ -591,6 +591,18 @@ describe('Telegram messages (outbox + jobs)', () => {
     expect(jobs().sendQueued()).toBe(0);
   });
 
+  it('a backlog is dropped, not sent late; a fresh message still goes out', () => {
+    allow(ME);
+    write('loan.borrow', { code: 'CDN-B' });
+    const sheet = world.book.getSheetByName('Reminders')!;
+    const h = sheet.values[0] as string[];
+    sheet.values[1]![h.indexOf('at')] = new Date(Date.now() - 16 * 60_000).toISOString();
+    write('loan.return', { code: 'CDN-B', typedG: expectedOf('CDN-B'), photo: PHOTO }, { requestId: 'r-gggggggggggggggggggg' });
+    expect(jobs().sendQueued()).toBe(2);
+    expect(rowsOf('Reminders').map((r) => String(r.result))).toEqual(['skipped: too old', expect.stringMatching(/^sent /)]);
+    expect(world.telegram!.sent).toHaveLength(1);
+  });
+
   it('no write access: skipped, nothing sent', () => {
     write('loan.borrow', { code: 'CDN-B' });
     jobs().sendQueued();

@@ -46,6 +46,11 @@ export function queued(loanId: string, kind: MessageKind, now: Date): ReminderRo
   return { at: sgtIso(now), loan_id: loanId, kind, result: QUEUED };
 }
 
+/** A message still queued after this long is dropped: "You borrowed…" hours later is only noise (PO, 27 Dec 2026). */
+export const TOO_OLD_MS = 15 * 60_000;
+
+export const isTooOld = (row: ReminderRow, now: Date): boolean => !(now.getTime() - Date.parse(row.at) <= TOO_OLD_MS);
+
 /** The message for one queued row, or why it is skipped. Recipient: always the borrower. */
 export function compose(db: ReadDb, row: ReminderRow): Outgoing | { skip: string } {
   if (!isMessageKind(row.kind)) return { skip: 'unknown kind' };

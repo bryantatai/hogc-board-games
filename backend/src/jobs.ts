@@ -1,6 +1,6 @@
 // Time-driven jobs (installed by authorize): send queued Telegram messages every minute, queue "due tonight" at
 // 22:00 and "overdue" at 09:00 Singapore time. The bot token is read from Script Properties and never logged.
-import { QUEUED, SCALE_ALERT_EVERY_MS, compose, dueTonight, overdue, queued, scaleAlerts, sendMessageBody, type ReminderRow } from '../../shared/messages.ts';
+import { QUEUED, SCALE_ALERT_EVERY_MS, compose, dueTonight, isTooOld, overdue, queued, scaleAlerts, sendMessageBody, type ReminderRow } from '../../shared/messages.ts';
 import { toReminderRow, type RawRow } from '../../shared/rows.ts';
 import { DELETED, healthFor, hiddenMomentPhotos, photosToDelete, yesterday } from '../../shared/housekeeping.ts';
 import { setting } from '../../shared/views.ts';
@@ -59,6 +59,10 @@ export function sendQueued(now = new Date()): number {
     const scale = cacheScaleStore().state();
     const alerts: Record<string, unknown>[] = [];
     for (const p of pending) {
+      if (isTooOld(p.reminder, now)) {
+        results.set(p.row, 'skipped: too old');
+        continue;
+      }
       const m = compose(db, p.reminder);
       if ('skip' in m) results.set(p.row, `skipped: ${m.skip}`);
       else toSend.push({ row: p.row, body: sendMessageBody(m) });
