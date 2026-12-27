@@ -13,7 +13,7 @@ import { cacheChangeLog, cacheScaleStore, handleScaleReport, sheetScaleLog } fro
 import { isOnline } from '../../shared/scale.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
 export { tidySheet } from './tidy.ts';
-import { usernameLookup } from './telegram.ts';
+import { telegramStatus, usernameLookup } from './telegram.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
 
 function json(value: unknown): GasTextOutput {
@@ -37,6 +37,8 @@ export function doGet(e?: GasWebEvent): GasTextOutput {
     const schema = Number(settings.find((s) => s.key === 'schema_version')?.value) || null;
     // ms: where the time goes inside the script (properties, opening the Sheet, reading one tab).
     if (e?.parameter?.speed === '1') return json({ ok: true, service: SERVICE_NAME, speed: speedCheck(cfg.sheetId) });
+    // /exec?telegram=1: can the script reach Telegram? One word, no data.
+    if (e?.parameter?.telegram === '1') return json({ ok: true, service: SERVICE_NAME, telegram: telegramStatus(cfg.botToken) });
     return json({
       ok: true,
       service: SERVICE_NAME,
@@ -153,11 +155,13 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
  * permissions: it asks for them, and creates the return-photo folder if there is none yet.
  */
 export function authorize(): string {
+  // Stops here and shows Google's permission screen if any permission was left out before.
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   const cfg = readConfig();
   const tabs = readTable(openBook(cfg.sheetId), 'Settings').length;
   const folder = photoFolder();
   const jobs = installTriggers();
-  const message = `OK: Sheet readable (${tabs} settings), photo folder ${folder.getId()}, jobs: ${jobs.join(', ')}.`;
+  const message = `OK: Sheet readable (${tabs} settings), photo folder ${folder.getId()}, jobs: ${jobs.join(', ')}, Telegram: ${telegramStatus(cfg.botToken)}.`;
   console.info(message);
   return message;
 }

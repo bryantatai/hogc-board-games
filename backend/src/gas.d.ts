@@ -173,6 +173,9 @@ interface GasClockBuilder {
 }
 
 declare const ScriptApp: {
+  AuthMode: { FULL: string };
+  /** Asks for any permission not granted yet (ends the run and shows Google's screen). */
+  requireAllScopes(mode: string): void;
   getProjectTriggers(): GasTrigger[];
   deleteTrigger(t: GasTrigger): void;
   newTrigger(handler: string): GasTriggerBuilder;

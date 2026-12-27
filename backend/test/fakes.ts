@@ -375,6 +375,8 @@ export function fakeServices(world: FakeWorld): Record<string, unknown> {
           l.splice(l.indexOf(x._t as never), 1);
         },
         newTrigger: builder,
+        AuthMode: { FULL: 'FULL' },
+        requireAllScopes: (mode: string) => void world.logs.push(`requireAllScopes ${mode}`),
       };
     })(),
     console: {

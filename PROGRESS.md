@@ -227,3 +227,6 @@ Save, and saving one field wiped the others.
   tap Send from their own account. New read `crew.contact` (crew only, only for a game still out).
 - Usernames are still not stored (PO, 30 Nov): the server asks Telegram (`getChat`) when crew tap, and keeps nothing.
 - No username, or a person who never opened the bot: the card says so. People crew typed in by name have no button.
+- Found the same day: no bot message had ever been delivered (every Reminders row "error: network" since 1 Dec), and Message
+  got no answer either. Likely Google's "connect to an external service" permission was left out. `authorize` now asks for every
+  missing permission and says if Telegram answers; `/exec?telegram=1` tells the same in one word.

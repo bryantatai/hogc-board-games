@@ -29,3 +29,22 @@ export function usernameLookup(botToken: string): UsernameLookup {
     }
   };
 }
+
+export type TelegramStatus = 'connected' | 'no permission' | 'wrong token' | 'no answer';
+
+/**
+ * Can this script reach Telegram? Google lets the person running `authorize` leave out single permissions; without
+ * "connect to an external service" every message failed for weeks and only the Reminders tab showed it.
+ */
+export function telegramStatus(botToken: string): TelegramStatus {
+  try {
+    const [res] = UrlFetchApp.fetchAll([
+      { url: `https://api.telegram.org/bot${botToken}/getMe`, method: 'post', contentType: 'application/json', payload: '{}', muteHttpExceptions: true },
+    ]);
+    const status = res?.getResponseCode() ?? 0;
+    return status === 200 ? 'connected' : status === 401 || status === 404 ? 'wrong token' : 'no answer';
+  } catch (err) {
+    // Never pass the text on: it can contain the URL, which contains the token.
+    return /permission|authori[sz]/i.test(String(err)) ? 'no permission' : 'no answer';
+  }
+}

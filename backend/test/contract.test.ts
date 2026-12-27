@@ -1243,11 +1243,31 @@ describe('weighing before borrowing', () => {
 });
 
 describe('authorize (run once from the editor)', () => {
+  it('asks for every permission first, and says if Telegram can be reached', () => {
+    const world = makeWorld();
+    const app = load(world) as App & { authorize(): string; UrlFetchApp: { fetchAll: () => never } };
+    const health = () => JSON.parse(app.doGet({ parameter: { telegram: '1' } }).getContent()) as unknown;
+    expect(app.authorize()).toContain('Telegram: connected.');
+    expect(world.logs[0]).toBe('requireAllScopes FULL');
+    expect(health()).toEqual({ ok: true, service: 'hogc-board-games', telegram: 'connected' });
+    world.telegram!.reply = () => ({ code: 401, text: '{"ok":false}' });
+    expect(health()).toMatchObject({ telegram: 'wrong token' });
+    app.UrlFetchApp.fetchAll = () => {
+      throw new Error('You do not have permission to call UrlFetchApp.fetchAll. Required permissions: https://www.googleapis.com/auth/script.external_request');
+    };
+    expect(health()).toMatchObject({ telegram: 'no permission' });
+    app.UrlFetchApp.fetchAll = () => {
+      throw new Error(`Address unavailable: https://api.telegram.org/bot${TEST_BOT_TOKEN}/getMe`);
+    };
+    expect(health()).toEqual({ ok: true, service: 'hogc-board-games', telegram: 'no answer' });
+    expect(world.logs.join('\n')).not.toContain(TEST_BOT_TOKEN);
+  });
+
   it('is a top-level function that checks the Sheet and creates the photo folder', () => {
     expect(code).toMatch(/^function authorize\(e\) \{ return __app\.authorize\(e\); \}$/m);
     const msg = (app as unknown as { authorize(): string }).authorize();
     expect(msg).toBe(
-      'OK: Sheet readable (2 settings), photo folder folder-1, jobs: sendQueued every minute, remindDueTonight 22:00, remindOverdue 9:00, dailyHousekeeping 3:00.',
+      'OK: Sheet readable (2 settings), photo folder folder-1, jobs: sendQueued every minute, remindDueTonight 22:00, remindOverdue 9:00, dailyHousekeeping 3:00, Telegram: connected.',
     );
     expect(world.triggers).toEqual([
       { handler: 'sendQueued', every: '1m' },
