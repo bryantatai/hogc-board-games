@@ -149,6 +149,8 @@ export function createMockTransport(opts: MockApiOptions = {}): Transport {
       db,
       scale,
       changes,
+      // Wei Ling has no Telegram username.
+      usernameOf: (id) => (id === '200000003' ? '' : 'junhao_test'),
       authenticate: (initData) => (typeof initData === 'string' ? unsafeUser(initData) : null),
     });
     return JSON.parse(JSON.stringify(res)) as unknown;

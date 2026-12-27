@@ -76,7 +76,7 @@ export const GUIDES: readonly Guide[] = [
     words: 'start daily routine duty dashboard today',
     steps: [
       { text: 'Look at Today', pic: 'tiles', more: ['Tap any tile to see the games behind it.', 'The page updates by itself while it is open.'] },
-      { text: 'Message whoever is late', pic: 'message', more: ['Tap Overdue to see who has the game and their CG.', 'Telegram also reminds them, if they allowed messages: 10 pm on the day, and 9 am once it is late.'] },
+      { text: 'Message whoever is late', pic: 'message', more: ['Tap Overdue, then Message under the game. Telegram opens with the text written: check it and tap Send.', 'No Telegram username? Find them through their CG, shown under the game.', 'Telegram also reminds them, if they allowed messages: 10 pm on the day, and 9 am once it is late.'] },
       { text: 'Clear the crew checks', pic: 'check', more: ['These came back with a weight that looked off, or while the scale was off. No one can borrow them until you finish the check.'] },
     ],
   },
@@ -101,7 +101,7 @@ export const GUIDES: readonly Guide[] = [
     words: 'overdue late chase who has out return for them',
     steps: [
       { text: 'Tap Overdue: see who has it', pic: 'overdue' },
-      { text: 'Message them', pic: 'message' },
+      { text: 'Message them', pic: 'message', more: ['Tap Message under the game. Telegram opens with the text written: check it and tap Send.', 'No Telegram username? Find them through their CG, shown under the game.'] },
       { text: 'Box already here? Return it for them', pic: 'return-for', more: ['Tap the game, find the box that is out, then tap Return for (their name). You weigh it and take the photo.', 'No time to weigh? Tap Crew: skip weighing. Count the pieces, then tap All here, return it.'] },
     ],
   },

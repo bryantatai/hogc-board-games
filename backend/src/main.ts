@@ -13,6 +13,7 @@ import { cacheChangeLog, cacheScaleStore, handleScaleReport, sheetScaleLog } fro
 import { isOnline } from '../../shared/scale.ts';
 export { dailyHousekeeping, remindDueTonight, remindOverdue, sendQueued } from './jobs.ts';
 export { tidySheet } from './tidy.ts';
+import { usernameLookup } from './telegram.ts';
 import { SetupError, openBook, readTable } from './sheet.ts';
 
 function json(value: unknown): GasTextOutput {
@@ -60,7 +61,7 @@ function scaleHealth(scaleKey: string): { key: 'set' | 'missing'; online: boolea
 
 /** Reads that put the first screens up. They may use cached Members, Crew and live loans (see db.ts). */
 // crew.live runs every few seconds while a crew dashboard is open: it must only need the cached Crew tab.
-const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session', 'loan.weigh', 'loan.weighBefore', 'crew.live', 'crew.scale', 'crew.scaleZero'];
+const STARTUP_ACTIONS: readonly string[] = ['boot', 'browse', 'copy.get', 'session', 'loan.weigh', 'loan.weighBefore', 'crew.live', 'crew.scale', 'crew.scaleZero', 'crew.contact'];
 
 /** A member's own writes. Inside the lock they may take Games, Settings and Crew from the cache (see db.ts). */
 const MEMBER_WRITES: readonly string[] = ['loan.borrow', 'loan.borrowMany', 'loan.return', 'member.writeAccess', 'moment.post'];
@@ -135,6 +136,7 @@ export function doPost(e?: GasWebEvent): GasTextOutput {
       db: sheetDb(book, { savePhoto, readPhoto }, { startup: STARTUP_ACTIONS.includes(action), memberWrite: MEMBER_WRITES.includes(action) }),
       scale: cacheScaleStore(),
       changes: cacheChangeLog(),
+      usernameOf: usernameLookup(cfg.botToken),
       authenticate: (initData, maxAgeSec) => authenticate(initData, maxAgeSec, cfg.botToken),
     });
     // Timing for the Executions log: how long the script itself took, and whether it had to open the Sheet.

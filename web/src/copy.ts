@@ -340,6 +340,8 @@ export const T = {
   sameAsBefore: 'Weighed the same before borrowing, so probably not this borrower.',
   saveNewWeight: (g: number) => `Save ${g} g as new crew weight`,
   beforeOff: 'Off before borrowing',
+  messageThem: (name: string) => `Message ${name}`,
+  openingChat: 'Opening Telegram…',
   memberWeighed: (g: number) => `Members last weighed it at ${g} g`,
   typed: 'Typed',
   weighedOn: (source: 'typed' | 'scale' | 'scale-off') => (source === 'scale' ? 'Scale' : source === 'scale-off' ? 'Scale off' : 'Typed'),

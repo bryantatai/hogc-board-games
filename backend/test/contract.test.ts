@@ -606,6 +606,30 @@ describe('Telegram messages (outbox + jobs)', () => {
     expect(rowsOf('Reminders')[0]!.result).toBe('error: 403 Forbidden: bot was blocked by the user');
   });
 
+  it('crew Message: asks Telegram for the username, saves and logs none of it; members are refused', () => {
+    const ask = (as: number) =>
+      JSON.parse(
+        app.doPost({ postData: { contents: JSON.stringify({ action: 'crew.contact', initData: signInitData({ user: { id: as, first_name: 'X' } }), payload: { loanId: 'L-1' } }) } }).getContent(),
+      ) as { ok: boolean; code?: string; message?: string; data?: { url: string } };
+    world.telegram = { sent: [], reply: () => ({ code: 200, text: '{"ok":true,"result":{"id":200000002,"username":"junhao_tg"}}' }) };
+    expect(ask(ME)).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(world.telegram.sent).toHaveLength(0);
+    const res = ask(CREW);
+    expect(res.data?.url).toMatch(/^https:\/\/t\.me\/junhao_tg\?text=Hi%20Jun%20Hao/);
+    expect(world.telegram.sent).toEqual([{ url: `https://api.telegram.org/bot${TEST_BOT_TOKEN}/getChat`, body: { chat_id: String(OTHER) } }]);
+    expect(JSON.stringify(rowsOf('Members'))).not.toContain('junhao_tg');
+    expect(world.logs.join('\n')).not.toMatch(/junhao_tg/);
+    world.telegram.reply = () => ({ code: 400, text: '{"ok":false,"description":"Bad Request: chat not found"}' });
+    expect(ask(CREW)).toMatchObject({ ok: false, code: 'not_found', message: "Can't open a chat: Jun Hao has no Telegram username." });
+    world.telegram.reply = () => ({ code: 502, text: 'oops' });
+    expect(ask(CREW)).toMatchObject({ ok: false, code: 'busy' });
+    (app as unknown as { UrlFetchApp: { fetchAll: () => never } }).UrlFetchApp.fetchAll = () => {
+      throw new Error(`Address unavailable: https://api.telegram.org/bot${TEST_BOT_TOKEN}/getChat`);
+    };
+    expect(ask(CREW)).toMatchObject({ ok: false, code: 'busy' });
+    expect(world.logs.join('\n')).not.toContain(TEST_BOT_TOKEN);
+  });
+
   it('return for someone else tells the borrower who returned it', () => {
     allow(OTHER);
     write('loan.return', { code: 'TTR-A', typedG: expectedOf('TTR-A'), photo: PHOTO });

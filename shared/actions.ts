@@ -6,6 +6,7 @@ import { MOST_AT_ONCE, borrow, borrowMany, recordWriteAccess } from './borrow.ts
 import { parseBeforeWeight, weighBefore } from './before.ts';
 import { browseView } from './browse.ts';
 import { setWeight, addGame, approveVideo, borrowFor, crewPhoto, resolveCheck, restoreCopy, setBoxPhoto, setCopyStatus, setLocation, setShelf } from './crew.ts';
+import { contactBorrower, type UsernameLookup } from './contact.ts';
 import { dashboardView } from './dashboard.ts';
 import { historyView, parseHistoryQuery } from './history.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
@@ -33,6 +34,8 @@ export interface ActionContext {
   /** The connected scale's readings (null: no scale set up). */
   scale: ScaleStore | null;
   changes: ChangeLog | null;
+  /** Asks Telegram for a member's username (crew "Message"). */
+  usernameOf: UsernameLookup;
 }
 
 /** A stamp that moves on after every successful write, so an open crew dashboard knows to reload. */
@@ -236,6 +239,12 @@ export const ACTIONS: ActionTable = {
       return historyView(db, q, now);
     },
   },
+  'crew.contact': {
+    // A read: nothing is written, and it must not hold the script lock while Telegram answers.
+    access: 'read',
+    parse: (p) => (isObject(p) && typeof p.loanId === 'string' && p.loanId.length <= 40 ? { loanId: p.loanId } : null),
+    run: ({ db, user, now, usernameOf }, { loanId }) => unwrap(contactBorrower(db, user, loanId, usernameOf, now)),
+  },
   'crew.return': {
     access: 'write',
     parse: (p) => (isObject(p) && typeof p.code === 'string' && p.code.length <= 40 ? { code: p.code } : null),
@@ -401,6 +410,7 @@ export interface DispatchDeps {
   /** The connected scale's readings, if one is set up. */
   scale?: ScaleStore | null;
   changes?: ChangeLog | null;
+  usernameOf?: UsernameLookup;
   now?: () => Date;
   /** The signed-in user, or null when initData is missing, forged or too old. */
   authenticate(initData: unknown, maxAgeSec: number): TelegramUser | null;
@@ -418,7 +428,7 @@ export function dispatch(body: unknown, deps: DispatchDeps): ApiResponse<unknown
   const requestId = typeof body.requestId === 'string' ? body.requestId : '';
   if (ACTIONS[body.action].access === 'write' && !isRequestId(requestId)) return fail('invalid', 'Bad request.');
   const now = deps.now?.() ?? new Date();
-  const res = runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId, now, scale: deps.scale ?? null, changes: deps.changes ?? null });
+  const res = runAction(body.action, body.payload ?? {}, { db: deps.db, user, requestId, now, scale: deps.scale ?? null, changes: deps.changes ?? null, usernameOf: deps.usernameOf ?? (() => null) });
   if (res.ok && ACTIONS[body.action].access === 'write') deps.changes?.bump();
   return res;
 }

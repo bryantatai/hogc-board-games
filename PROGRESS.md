@@ -221,3 +221,9 @@ Save, and saving one field wiped the others.
 - iPhone test profiles: 18 tests stop at the camera step or the Back-scroll check (no pretend camera in WebKit on this PC; the
   same 13 failed before this work). Try a return on a real iPhone.
 - When the scale gets the several-networks firmware (planning repo, branch `scale-several-networks`): update the `hotspot` and `fix` guides and the `scale-page` picture.
+
+## 27 Dec 2026: crew message a borrower (web + backend)
+- Dashboard, each game that is out: **Message (name)** opens their Telegram chat with "Have you returned …?" as a draft; crew
+  tap Send from their own account. New read `crew.contact` (crew only, only for a game still out).
+- Usernames are still not stored (PO, 30 Nov): the server asks Telegram (`getChat`) when crew tap, and keeps nothing.
+- No username, or a person who never opened the bot: the card says so. People crew typed in by name have no button.

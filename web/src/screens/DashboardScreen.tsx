@@ -80,6 +80,32 @@ const Spin = () => <span class="spin-sm" aria-hidden="true" />;
 /** Each photo: its data URL, or still loading, or failed. */
 type Shot = { state: 'loading' } | { state: 'ok'; src: string } | { state: 'error' };
 
+/** Opens the borrower's Telegram chat with "Have you returned it?" written; crew tap Send themselves. */
+function MessageBorrower({ loan, api, onOpenChat }: { loan: DashLoan; api: Api; onOpenChat: (url: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const open = async () => {
+    setBusy(true);
+    setError('');
+    const r = await api.call('crew.contact', { loanId: loan.loanId });
+    setBusy(false);
+    if (r.kind === 'ok') onOpenChat(r.data.url);
+    else setError(r.message || T.unreachableHint);
+  };
+  return (
+    <>
+      <button type="button" class="btn2 sm" disabled={busy} aria-busy={busy} onClick={() => void open()}>
+        {busy ? <Spin /> : <span aria-hidden="true">💬</span>} {busy ? T.openingChat : T.messageThem(loan.name)}
+      </button>
+      {error && (
+        <p class="dsub warn" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api: Api; onDone: () => void }) {
   const [photos, setPhotos] = useState<Record<string, Shot> | null>(null);
   const [busy, setBusy] = useState<'' | 'ok' | 'missing'>('');
@@ -253,6 +279,7 @@ export function DashboardScreen({
   api,
   userId,
   onOpenVideo,
+  onOpenChat,
   sub,
   onSub,
   onReturn,
@@ -260,6 +287,8 @@ export function DashboardScreen({
   api: Api;
   userId: string;
   onOpenVideo: (url: string) => void;
+  /** Opens a Telegram chat link. */
+  onOpenChat: (url: string) => void;
   sub: DashSub | null;
   onSub: (sub: DashSub | null) => void;
   /** Crew return an out copy for its borrower. */
@@ -459,8 +488,8 @@ export function DashboardScreen({
             ) : (
               <ul class="dlist">
                 {data.out.filter((l) => !overdueOnly || l.overdueDays > 0).map((l) => (
-                  <li key={l.loanId}>
-                   <button type="button" class="dcard tap" onClick={() => openGame(l.gameId)}>
+                  <li key={l.loanId} class="dcard out-card">
+                   <button type="button" class="out-open tap" onClick={() => openGame(l.gameId)}>
                     <Cover title={l.title} gameId={l.gameId} class="th" />
                     <div class="dmain">
                       <b>
@@ -479,6 +508,7 @@ export function DashboardScreen({
                     <DueChip loan={l} />
                     <span class="sr">{T.detailsSuffix}</span>
                    </button>
+                   {l.onTelegram && <MessageBorrower loan={l} api={api} onOpenChat={onOpenChat} />}
                   </li>
                 ))}
               </ul>

@@ -1,6 +1,7 @@
 // Crew dashboard (crew and IC only; the action refuses members). Crew see first name + CG so they can follow up a
 // loan, and the expected weight on a flagged return so they can check it (SPEC §4: weights are crew-only).
 import { farFromSheet } from './before.ts';
+import { isTelegramId } from './contact.ts';
 import { newCrewWeight } from './crew.ts';
 import { pendingMoments, type PendingMoment } from './moments.ts';
 import { placesOf } from './places.ts';
@@ -23,6 +24,8 @@ export interface DashLoan {
   overdueDays: number;
   /** Its weight before borrowing was far from the crew weight: check the box when it comes back. */
   beforeOff: boolean;
+  /** Crew can message them on Telegram (not someone crew typed in by name). */
+  onTelegram: boolean;
 }
 
 export interface DashTry {
@@ -164,6 +167,7 @@ export function dashboardView(db: ReadDb, now: Date): Dashboard {
       dueOn: l.due_on,
       overdueDays: l.due_on ? Math.max(0, daysBetween(l.due_on, today)) : 0,
       beforeOff: isOff(l.code, l.member_before_g),
+      onTelegram: isTelegramId(l.tg_id),
     }))
     .sort((a, b) => b.overdueDays - a.overdueDays || a.borrowedAt.localeCompare(b.borrowedAt));
 

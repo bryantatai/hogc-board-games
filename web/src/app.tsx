@@ -929,6 +929,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
           api={api}
           userId={tg.launch.userId}
           onOpenVideo={openVideo}
+          onOpenChat={(url) => tg.openLink(url)}
           sub={view.sub ?? null}
           onSub={(sub) => setView((v) => (v.name === 'dashboard' ? { name: 'dashboard', sub } : v))}
           onReturn={(code) => returnFromDash(code, view.name === 'dashboard' ? (view.sub ?? null) : null)}

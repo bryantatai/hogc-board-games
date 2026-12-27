@@ -224,6 +224,8 @@ export interface ActionMap {
   'moment.photo': { payload: { id: string }; data: { base64: string } };
   'crew.moment': { payload: { id: string; decision: 'approve' | 'hide' }; data: { id: string; status: string } };
   'crew.dashboard': { payload: Record<string, never>; data: Dashboard };
+  /** The link that opens the borrower's Telegram chat with a draft message. */
+  'crew.contact': { payload: { loanId: string }; data: { url: string } };
   'crew.history': { payload: HistoryQuery; data: History };
   'crew.status': {
     payload: { code: string; status: 'Active' | 'Inactive' | 'Missing'; reason: string };
