@@ -138,6 +138,26 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'crew-settings',
+    open: async (page, t) => {
+      await page.goto(`?mock=1&as=ic${t}`);
+      await page.getByRole('button', { name: /Crew dashboard/ }).click();
+      await page.getByRole('button', { name: 'Settings' }).click();
+      await page.getByLabel('Their name').fill('Sarah');
+      await page.getByRole('button', { name: 'Make a link for Sarah' }).click();
+      await expect(page.getByText('Works once, until')).toBeVisible();
+      await page.getByLabel('Their name').fill('jun');
+      await page.getByRole('button', { name: 'Add Jun Hao to crew' }).click();
+    },
+  },
+  {
+    name: 'crew-join',
+    open: async (page, t) => {
+      await page.goto(`?mock=1&fresh=1${t}#tgWebAppStartParam=j_zik0zj-aaaaaaaaaaaaaaaaaaaa`);
+      await expect(page.getByRole('heading', { name: 'Join the Helpdesk crew' })).toBeVisible();
+    },
+  },
+  {
     name: 'crew-help',
     open: async (page, t) => {
       await page.goto(`?mock=1&as=crew${t}`);

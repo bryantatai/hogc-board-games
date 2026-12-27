@@ -12,6 +12,7 @@ import { AddGameForm } from './AddGame.tsx';
 import { GameDetail, availability, gameNeeds } from './DashGame.tsx';
 import { GuideScreen, HelpScreen, type HelpTab } from './HelpScreens.tsx';
 import { ALL_HISTORY, HistoryScreen, type HistoryFilter } from './HistoryScreen.tsx';
+import { SettingsScreen } from './SettingsScreen.tsx';
 import { ScaleCard, useLive } from './LiveScale.tsx';
 import { when } from '../dates.ts';
 import { GUIDES, type GuideId } from '../help.ts';
@@ -232,6 +233,7 @@ function CheckCard({ c, today, api, onDone }: { c: DashCheck; today: string; api
 export type DashSub =
   | { kind: 'game'; gameId: string; back?: DashSub }
   | { kind: 'add' }
+  | { kind: 'settings' }
   | { kind: 'history'; filter: HistoryFilter }
   | { kind: 'help'; q: string; tab: HelpTab }
   | { kind: 'guide'; id: GuideId; back: DashSub };
@@ -278,6 +280,7 @@ function GameRow({ g, onOpen }: { g: DashGame; onOpen: () => void }) {
 export function DashboardScreen({
   api,
   userId,
+  isIc,
   onOpenVideo,
   onOpenChat,
   sub,
@@ -286,6 +289,8 @@ export function DashboardScreen({
 }: {
   api: Api;
   userId: string;
+  /** Helpdesk IC: sees Settings. */
+  isIc: boolean;
   onOpenVideo: (url: string) => void;
   /** Opens a Telegram chat link. */
   onOpenChat: (url: string) => void;
@@ -337,6 +342,8 @@ export function DashboardScreen({
     return <HelpScreen q={sub.q} tab={sub.tab} onQuery={(q) => onSub({ ...sub, q })} onTab={(tab) => onSub({ ...sub, tab })} onGuide={(id) => onSub({ kind: 'guide', id, back: sub })} />;
   const guide = sub?.kind === 'guide' ? GUIDES.find((g) => g.id === sub.id) : undefined;
   if (guide) return <GuideScreen key={guide.id} guide={guide} />;
+
+  if (sub?.kind === 'settings' && isIc) return <SettingsScreen api={api} onOpenChat={onOpenChat} />;
 
   if (state === 'forbidden')
     return (
@@ -418,6 +425,11 @@ export function DashboardScreen({
           <button type="button" class="btn2 sm" onClick={() => onSub({ kind: 'help', q: '', tab: 'guides' })}>
             ❓ {T.help}
           </button>
+          {isIc && (
+            <button type="button" class="btn2 sm gear" aria-label={T.settings} onClick={() => onSub({ kind: 'settings' })}>
+              {'⚙\uFE0E'}
+            </button>
+          )}
           <button type="button" class="btn2 sm" aria-label={refreshing ? T.refreshing : T.refresh} onClick={reload} disabled={refreshing} aria-busy={refreshing}>
             {refreshing ? <Spin /> : '↻'}
           </button>

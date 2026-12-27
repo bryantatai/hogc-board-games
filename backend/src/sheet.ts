@@ -77,9 +77,10 @@ export function appendRows(book: GasSpreadsheet, tab: TabName, rows: RawRow[], k
   // The new row goes after the last row with app data (helper formulas can make the sheet look longer).
   const contract = new Set<string>(TABS[tab]);
   const own = headers.map((h, i) => (contract.has(h) ? i : -1)).filter((i) => i >= 0);
+  // An empty row with a checkbox reads as `false`: not data, or new rows would land below hundreds of blank ones.
   let last = 1;
   values.forEach((row, i) => {
-    if (i > 0 && own.some((c) => row[c] !== '' && row[c] !== null && row[c] !== undefined)) last = i + 1;
+    if (i > 0 && own.some((c) => row[c] !== '' && row[c] !== null && row[c] !== undefined && row[c] !== false)) last = i + 1;
   });
   const start = last + 1;
   // One block per run of adjacent app columns (normally one): two Sheet calls each.

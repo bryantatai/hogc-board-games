@@ -26,8 +26,11 @@ edits: Apps Script → run **tidySheet**. Box photos for `box_photo_file_id` mus
 
 Crew have picture guides and common questions in the app: Dashboard → **Help**. Past loans: Recent → **See all**.
 
-**Add a crew member.** Find their name in the Sheet's **Members** tab (they are listed after their first borrow) and copy
-`tg_id`, their Telegram ID. Not listed yet: they message @userinfobot in Telegram and it replies with the ID. Add a row to the Crew tab: `tg_id`, `name`, `role` = `crew` (or `ic`), `active` = TRUE. They reopen the app.
+**Add a crew member.** An IC opens Dashboard → **⚙️** and types their name. Used the app before: **Add**. Never used it: **Make a
+link** and send it to them; it works once, for 7 days, and must be opened in Telegram. Remove: **⚙️** → **Remove**.
+In the Sheet, an open link is a Crew row whose `tg_id` starts with `invite-`; leave it alone.
+
+**Add or remove an IC.** Only in the Sheet: Crew tab, `role` = `ic`, `active` = TRUE (or untick it).
 
 **Find a game ID.** Sheet → **Games** tab, first column (`game_id`). It is also the start of the sticker code: CDN in CDN-B.
 

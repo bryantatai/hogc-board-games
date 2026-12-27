@@ -12,6 +12,7 @@ import { historyView, parseHistoryQuery } from './history.ts';
 import { momentPhoto, momentsFor, postMoment, reviewMoment } from './moments.ts';
 import { returnCopy, returnUnweighed, weighNow } from './returns.ts';
 import { WEAK_SIGNAL_DBM, isOnline, scaleReturnsFor, zeroView, type ScaleStore } from './scale.ts';
+import { addCrewMember, inviteCrew, joinCrew, removeCrew, teamView } from './team.ts';
 import type { TelegramUser } from './initdata.ts';
 import { MAX_AGE_READ_S, MAX_AGE_WRITE_S } from './initdata.ts';
 import { isRequestId } from './request-id.ts';
@@ -322,6 +323,31 @@ export const ACTIONS: ActionTable = {
     access: 'write',
     parse: (p) => (isObject(p) && typeof p.gameId === 'string' && p.gameId.length <= 20 && typeof p.photo === 'string' ? { gameId: p.gameId, photo: p.photo } : null),
     run: ({ db, user }, { gameId, photo }) => unwrap(setBoxPhoto(db, user, gameId, photo)),
+  },
+  'crew.team': {
+    access: 'read',
+    parse: () => ({}),
+    run: ({ db, user, now }) => unwrap(teamView(db, user, now)),
+  },
+  'crew.invite': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.name === 'string' && p.name.length <= 80 ? { name: p.name } : null),
+    run: ({ db, user, requestId, now }, { name }) => unwrap(inviteCrew(db, user, requestId, name, now)),
+  },
+  'crew.add': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.id === 'string' && p.id.length <= 40 ? { id: p.id } : null),
+    run: ({ db, user }, { id }) => unwrap(addCrewMember(db, user, id)),
+  },
+  'crew.remove': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.id === 'string' && p.id.length <= 40 ? { id: p.id } : null),
+    run: ({ db, user }, { id }) => unwrap(removeCrew(db, user, id)),
+  },
+  'crew.join': {
+    access: 'write',
+    parse: (p) => (isObject(p) && typeof p.invite === 'string' && p.invite.length <= 40 ? { invite: p.invite } : null),
+    run: ({ db, user, now }, { invite }) => unwrap(joinCrew(db, user, invite, now)),
   },
   'crew.restore': {
     access: 'write',

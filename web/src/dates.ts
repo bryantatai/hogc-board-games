@@ -1,6 +1,9 @@
 // Times from the server ("2026-11-30T21:05:00+08:00", always Singapore) as crew read them.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** "2027-01-03" → "3 Jan". */
+export const dayText = (day: string): string => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ''}`;
+
 /** "21:05" today, else "29 Nov 21:05". */
 export function when(iso: string, today: string): string {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(iso)) return iso;

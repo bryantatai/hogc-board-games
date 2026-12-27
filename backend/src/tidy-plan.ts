@@ -126,7 +126,7 @@ export const STYLE: Record<TabName, TabStyle> = {
   Crew: {
     color: '#E2412E',
     notes: {
-      tg_id: 'Their Telegram id (the app shows it on the "Crew only" screen).',
+      tg_id: 'Their Telegram id. "invite-…" = an invite link not used yet (Crew dashboard → Settings).',
       name: 'Name, for your own reference.',
       role: 'crew · ic (ic can also edit this tab and settings)',
       active: 'Untick to remove crew access.',

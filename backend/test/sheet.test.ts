@@ -47,6 +47,15 @@ describe('appendRows', () => {
     expect(readTable(book, 'Members')[0]).toMatchObject({ cg: '2-5' });
   });
 
+  it('adds below the last filled row, not below empty rows with an unticked checkbox', () => {
+    const blank = TABS.Crew.map((h) => (h === 'active' ? false : ''));
+    const filled = (id: string, active: boolean) => TABS.Crew.map((h) => (h === 'tg_id' ? id : h === 'active' ? active : ''));
+    const book = new FakeSpreadsheet({ Crew: [[...TABS.Crew], filled('1', true), filled('2', false), ...Array.from({ length: 50 }, () => [...blank])] });
+    appendRows(book, 'Crew', [{ tg_id: '3', active: true }]);
+    const id = TABS.Crew.indexOf('tg_id');
+    expect(book.getSheetByName('Crew')!.values.slice(0, 5).map((r) => r[id])).toEqual(['tg_id', '1', '2', '3', '']);
+  });
+
   it('writes numbers and booleans as such', () => {
     const book = new FakeSpreadsheet({ Copies: [[...TABS.Copies]], Crew: [[...TABS.Crew]] });
     appendRows(book, 'Copies', [{ code: 'CDN-B', weight_g: '512' }]);

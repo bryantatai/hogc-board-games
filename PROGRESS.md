@@ -231,3 +231,10 @@ Save, and saving one field wiped the others.
   got no answer either. Likely Google's "connect to an external service" permission was left out. `authorize` now asks for every
   missing permission and says if Telegram answers; `/exec?telegram=1` tells the same in one word.
 - A message still queued after 15 minutes is marked `skipped: too old` and never sent, so a backlog can't go out in a burst (PO).
+
+## 27 Dec 2026: crew Settings and invite links (web + backend)
+- Dashboard → **⚙️** (ICs only, checked by the server): add someone who already uses the app, or make an invite link for
+  someone who doesn't; take a link back; remove crew. ICs are changed only in the Sheet, so nobody can lock everyone out.
+- A link works once, for 7 days. It is a Crew row with `tg_id` = `invite-<expiry>-<secret>`; **Join** swaps in the person's own
+  Telegram id from Telegram's signature. If their Telegram name differs from the name typed, both are kept in `name`.
+- New actions: `crew.team`, `crew.invite`, `crew.add`, `crew.remove`, `crew.join`. No new tab or column. Backend first.

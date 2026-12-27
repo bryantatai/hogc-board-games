@@ -47,8 +47,10 @@ export const PICS = {
   'add-form': [400, 'The form for a new game'],
   download: [260, 'The Download QR stickers button'],
   stick: [330, 'A printed sticker going onto a box'],
-  'sheet-members': [260, 'The Members tab with the tg_id column'],
-  'sheet-crew': [260, 'The Crew tab with a new row'],
+  settings: [220, 'The settings button at the top of the crew dashboard'],
+  'crew-name': [260, 'A name typed in, and the Make a link button'],
+  'crew-link': [260, 'The Send on Telegram button'],
+  'crew-join': [420, 'The Join button in Telegram'],
   plug: [330, 'The scale plugged into a power bank or socket'],
   solid: [300, 'The blue light on the scale, steady'],
   'scale-empty': [240, 'The scale on the dashboard, saying Empty'],
@@ -155,11 +157,12 @@ export const GUIDES: readonly Guide[] = [
     id: 'crew',
     icon: '👥',
     title: 'Add a crew member',
-    words: 'telegram id tg_id google sheet helpdesk ic access',
+    words: 'telegram id invite link settings remove access helpdesk ic join',
     steps: [
-      { text: 'Sheet, Members tab: copy their tg_id', pic: 'sheet-members', more: ['This is done in the Google Sheet. Ask the Helpdesk IC if you do not have it.', 'They are listed after their first borrow. Not there yet? They message @userinfobot in Telegram and it replies with their ID.'] },
-      { text: 'Crew tab: add a new row', pic: 'sheet-crew', more: ['Paste tg_id, type their name, choose crew as the role, tick active.', 'To remove someone, untick active.'] },
-      { text: 'They reopen the app', pic: 'tiles', more: ['Crew dashboard now shows on their My games page.'] },
+      { text: 'Crew dashboard: tap ⚙️', pic: 'settings', more: ['Only the Helpdesk IC sees ⚙️. Not you? Ask the IC.'] },
+      { text: 'Type their name', pic: 'crew-name', more: ['Used the app before? They show in a list: tap Add twice, and you are done.', 'Never used it? Tap Make a link.'] },
+      { text: 'Send them the link', pic: 'crew-link', more: ['It works once, for 7 days. Send it only to that person, not to a group.', 'Wrong person? Tap Cancel link.'] },
+      { text: 'They open it and tap Join', pic: 'crew-join', more: ['It must open in Telegram.', 'To remove someone: ⚙️, then Remove beside their name.'] },
     ],
   },
   {
@@ -240,8 +243,9 @@ export const QUESTIONS: readonly QuestionGroup[] = [
   {
     title: 'Crew',
     items: [
-      { q: 'Where is someone’s Telegram ID?', a: 'In the Google Sheet, Members tab, column tg_id. Not there yet? They message @userinfobot in Telegram.', guide: 'crew', words: 'user id' },
-      { q: 'How do I add a crew member?', a: 'Copy their Telegram ID into the Crew tab of the Google Sheet.', guide: 'crew', words: 'access dashboard' },
+      { q: 'Do I need their Telegram ID?', a: 'No. Pick them from the list, or send them a crew link. The app does the rest.', guide: 'crew', words: 'user id' },
+      { q: 'How do I add a crew member?', a: 'The Helpdesk IC taps ⚙️ on the crew dashboard, types their name, then adds them or sends a link.', guide: 'crew', words: 'access dashboard invite telegram id' },
+      { q: 'How do I remove a crew member?', a: 'The Helpdesk IC taps ⚙️ on the crew dashboard, then Remove beside their name.', guide: 'crew', words: 'delete leave access' },
     ],
   },
   {

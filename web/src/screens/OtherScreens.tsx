@@ -109,6 +109,22 @@ export function LoadingScreen({ slow, code, game }: { slow: boolean; code?: stri
   );
 }
 
+/** Opened from a crew invite link. Join is Telegram's main button. */
+export function JoinScreen({ state, message }: { state: 'ask' | 'joined' | 'already' | 'bad'; message: string }) {
+  if (state === 'bad') return <Message icon="🔗" title={T.badLinkTitle} hint={message} />;
+  if (state === 'ask')
+    return (
+      <Message icon="👋" title={T.joinTitle} hint={T.joinHint}>
+        {message && (
+          <p class="form-err" role="alert">
+            {message}
+          </p>
+        )}
+      </Message>
+    );
+  return <Message icon="🎉" title={state === 'joined' ? T.joinedTitle : T.alreadyCrewTitle} hint={T.joinedHint} />;
+}
+
 export type ProblemKind = 'unauthorized' | 'unreachable' | 'server' | 'setup';
 
 export function ProblemScreen({ kind, message }: { kind: ProblemKind; message?: string }) {

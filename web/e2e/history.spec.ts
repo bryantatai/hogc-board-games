@@ -65,7 +65,7 @@ test('help: search finds the answer, Show me how opens the guide, Back keeps the
   const pic = page.locator('.gs-pic').first();
   await expect(pic).toBeVisible();
   await expect.poll(() => pic.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-  const detail = page.getByText(/message @userinfobot/);
+  const detail = page.getByText(/Only the Helpdesk IC sees/);
   await expect(detail).toBeHidden();
   await page.locator('.gs').first().getByText('More', { exact: true }).click();
   await expect(detail).toBeVisible();

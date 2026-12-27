@@ -48,6 +48,8 @@ function makeWorld(): FakeWorld {
     Crew: tab(TABS.Crew, [
       { tg_id: CREW, name: 'Crew Person', role: 'crew', active: true },
       { tg_id: IC, name: 'In Charge', role: 'ic', active: 'TRUE' },
+      // Empty rows with a checkbox, as in the live Sheet.
+      ...Array.from({ length: 20 }, () => ({ active: false })),
     ]),
     Settings: tab(TABS.Settings, [
       { key: 'schema_version', value: 1 },
@@ -640,6 +642,36 @@ describe('Telegram messages (outbox + jobs)', () => {
     };
     expect(ask(CREW)).toMatchObject({ ok: false, code: 'busy' });
     expect(world.logs.join('\n')).not.toContain(TEST_BOT_TOKEN);
+  });
+
+  it('crew Settings: ICs only; an invite link makes one person crew, once', () => {
+    const ask = (as: number, action: string, payload: unknown = {}, n = 1) =>
+      JSON.parse(
+        app.doPost({ postData: { contents: JSON.stringify({ action, initData: signInitData({ user: { id: as, first_name: 'Sarah' } }), payload, requestId: `r-${String.fromCharCode(96 + n).repeat(20)}` }) } }).getContent(),
+      ) as { ok: boolean; code?: string; data?: Record<string, unknown> & { crew: { name: string }[]; invites: { id: string }[] } };
+    for (const as of [ME, CREW, 555]) {
+      expect(ask(as, 'crew.team')).toMatchObject({ ok: false, code: 'forbidden' });
+      expect(ask(as, 'crew.invite', { name: 'Me' })).toMatchObject({ ok: false, code: 'forbidden' });
+      expect(ask(as, 'crew.add', { id: String(as) })).toMatchObject({ ok: false, code: 'forbidden' });
+      expect(ask(as, 'crew.remove', { id: String(CREW) })).toMatchObject({ ok: false, code: 'forbidden' });
+    }
+    const named = () => rowsOf('Crew').filter((r) => r.tg_id !== '');
+    expect(named()).toHaveLength(2);
+    const made = ask(IC, 'crew.invite', { name: 'Sarah' }, 2);
+    const invite = String(made.data!.id);
+    expect(ask(IC, 'crew.team').data!.invites).toHaveLength(1);
+    // A person who has never used the app, then someone else with the same link.
+    expect(ask(555, 'crew.join', { invite }, 3)).toMatchObject({ ok: true, data: { already: false } });
+    expect(ask(556, 'crew.join', { invite }, 4)).toMatchObject({ ok: false, code: 'conflict' });
+    expect(ask(555, 'session')).toMatchObject({ ok: true, data: { role: 'crew' } });
+    expect(named()).toHaveLength(3);
+    expect(String(rowsOf('Crew')[2]!.tg_id)).toBe('555');
+    expect(ask(IC, 'crew.add', { id: String(ME) }, 5)).toMatchObject({ ok: true });
+    expect(ask(ME, 'session')).toMatchObject({ data: { role: 'crew' } });
+    expect(ask(IC, 'crew.remove', { id: '555' }, 6)).toMatchObject({ ok: true });
+    expect(ask(555, 'session')).toMatchObject({ data: { role: 'member' } });
+    expect(ask(IC, 'crew.remove', { id: String(IC) }, 7)).toMatchObject({ ok: false, code: 'conflict' });
+    expect(world.logs.join('\n')).not.toContain(invite.slice(-20));
   });
 
   it('return for someone else tells the borrower who returned it', () => {

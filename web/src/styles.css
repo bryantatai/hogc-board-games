@@ -1261,6 +1261,7 @@ label.btn2 {
 }
 .dhead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -1627,6 +1628,52 @@ section[id^='d-'] {
 .dcard.check {
   flex-direction: column;
   align-items: stretch;
+}
+.dcard.set-card {
+  flex-direction: column;
+  align-items: stretch;
+}
+.set-card > .btn2 {
+  max-width: none;
+}
+.set-card .check-acts .btn2 {
+  max-width: none;
+}
+.set-hint {
+  margin: 10px 4px 0;
+}
+.dhead-acts .gear {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+@media (max-width: 389px) {
+  .dhead-acts:has(.gear) {
+    gap: 4px;
+  }
+  .dhead-acts:has(.gear) .btn2 {
+    padding-inline: 10px;
+  }
+}
+.set-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.set-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.set-list .btn2 {
+  flex: none;
+}
+.btn2.good.armed-ok {
+  background: #dff3e6;
+}
+:root[data-scheme='dark'] .btn2.good.armed-ok {
+  background: rgba(63, 185, 105, 0.25);
 }
 .dcard.out-card {
   flex-direction: column;

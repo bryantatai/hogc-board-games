@@ -45,6 +45,8 @@ export interface WriteDb extends ReadDb {
   /** Queues a Telegram message (a Reminders row with result "queued"); a job sends it. */
   queueMessage(row: ReminderRow): void;
   addMoment(row: MomentRow): void;
+  addCrew(row: CrewRow): void;
+  updateCrew(tgId: string, patch: Partial<CrewRow>): void;
   updateMoment(id: string, patch: Partial<MomentRow>): void;
 }
 
@@ -114,6 +116,10 @@ export function memoryDb(t: Partial<Tables>): WriteDb {
     },
     queueMessage: (row) => void (t.reminders ??= []).push(row),
     addMoment: (row) => void (t.moments ??= []).push(row),
+    addCrew: (row) => void tables.crew.push(row),
+    updateCrew(tgId, patch) {
+      for (const c of tables.crew.filter((r) => r.tg_id === tgId)) Object.assign(c, patch);
+    },
     updateMoment(id, patch) {
       const m = (t.moments ??= []).find((r) => r.moment_id === id);
       if (m) Object.assign(m, patch);

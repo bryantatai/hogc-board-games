@@ -38,7 +38,8 @@ async function start(): Promise<void> {
     const q = new URLSearchParams(snapshot.search);
     transport = createMockTransport({
       delayMs: Number(q.get('delay')) || 0,
-      asCrew: q.get('as') === 'crew',
+      asCrew: q.get('as') === 'crew' || q.get('as') === 'ic',
+      asIc: q.get('as') === 'ic',
       asNew: q.get('as') === 'new',
       raceCode: q.get('race') ?? undefined,
       scale: (['on', 'heavy', 'far', 'stuck', 'empty', 'off'] as const).find((v) => v === q.get('scale')),

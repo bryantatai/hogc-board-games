@@ -195,6 +195,8 @@ export type { History, HistoryQuery } from './history.ts';
 import type { History, HistoryQuery } from './history.ts';
 export type { Browse, BrowseGame, MyLoan } from './browse.ts';
 export type { MomentView, PendingMoment } from './moments.ts';
+export type { Team, TeamInvite } from './team.ts';
+import type { Team, TeamInvite } from './team.ts';
 import type { MomentView } from './moments.ts';
 import type { Browse } from './browse.ts';
 
@@ -240,6 +242,13 @@ export interface ActionMap {
     data: { gameId: string; codes: string[] };
   };
   'crew.boxPhoto': { payload: { gameId: string; photo: string }; data: { gameId: string } };
+  /** Settings (ICs only): crew, open invites, and people who could be added. */
+  'crew.team': { payload: Record<string, never>; data: Team };
+  'crew.invite': { payload: { name: string }; data: TeamInvite };
+  'crew.add': { payload: { id: string }; data: { id: string; name: string } };
+  'crew.remove': { payload: { id: string }; data: { id: string } };
+  /** Anyone who opened an invite link. */
+  'crew.join': { payload: { invite: string }; data: { already: boolean } };
   'crew.restore': { payload: { code: string }; data: { code: string } };
   'crew.video': { payload: { gameId: string; which: 'hook' | 'howto'; ok: boolean }; data: { gameId: string; which: 'hook' | 'howto'; ok: boolean } };
   /** Return someone else's game without weighing it (crew counted the pieces). */

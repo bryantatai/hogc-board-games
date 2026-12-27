@@ -14,11 +14,16 @@ import { memoryScaleStore } from '../../shared/scale.ts';
 import type { Transport } from './api.ts';
 import { MOCK_USER } from './tg-mock.ts';
 
+/** An invite that works in demo mode: #tgWebAppStartParam=j_zik0zj-aaaaaaaaaaaaaaaaaaaa (ends in 2038). */
+const MOCK_INVITE = 'invite-zik0zj-aaaaaaaaaaaaaaaaaaaa';
+
 export interface MockApiOptions {
   /** Milliseconds before each reply (try 4000 to see "Still loading…"). */
   delayMs?: number;
   /** Put the mock user in the Crew tab. */
   asCrew?: boolean;
+  /** …as a Helpdesk IC (with asCrew): sees Settings, with one more crew member and an open invite. */
+  asIc?: boolean;
   /** The mock user has no Members row yet (first-time welcome). */
   asNew?: boolean;
   /** Someone else borrows this copy just before the mock user's Borrow lands (shows "Just taken"). */
@@ -88,7 +93,12 @@ export function mockTables(opts: MockApiOptions = {}): Tables {
       ...(opts.asCrew ? [{ ...member('200000003', 'Wei Ling'), cg: 'YA 12' }] : []),
     ],
     loans: [loan('L-MOCK-1', 'TTR-A', '200000002'), ...(opts.asNew ? [] : [loan('L-MOCK-2', 'AVL-B', String(MOCK_USER.id))]), ...extras.loans, ...past()],
-    crew: opts.asCrew ? [{ tg_id: String(MOCK_USER.id), name: MOCK_USER.first_name, role: 'crew', active: true }] : [],
+    crew: opts.asCrew
+      ? [
+          { tg_id: String(MOCK_USER.id), name: MOCK_USER.first_name, role: opts.asIc ? 'ic' : 'crew', active: true },
+          ...(opts.asIc ? [{ tg_id: '200000004', name: 'Grace', role: 'crew', active: true }] : []),
+        ]
+      : [{ tg_id: MOCK_INVITE, name: 'Jia Hui', role: 'crew', active: true }],
     settings: [
       { key: 'schema_version', value: '1' },
       { key: 'consent_version', value: '1' },

@@ -283,6 +283,10 @@ export function sheetDb(openBook: () => GasSpreadsheet, photos: PhotoStore, opts
       if (n === 0) throw new SetupError(`Games row ${gameId} not found for an update.`);
     },
     addMoment: (row) => add('Moments', [row]),
+    addCrew: (row) => add('Crew', [row]),
+    updateCrew(tgId, patch) {
+      change('Crew', 'tg_id', tgId, patch);
+    },
     updateMoment(id, patch) {
       change('Moments', 'moment_id', id, patch);
     },

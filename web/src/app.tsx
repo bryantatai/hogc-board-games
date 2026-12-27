@@ -24,7 +24,8 @@ import { InfoRow, PhotoCheck, PhotoTake, ReturnIntro, ReturnedScreen, WeightPad,
 import { WeighFirst, WeighedMark } from './screens/WeighFirst.tsx';
 import type { Shrunk } from './photo.ts';
 import { CgSuggest } from './components/CgSuggest.tsx';
-import { LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type KnownGame, type ProblemKind } from './screens/OtherScreens.tsx';
+import { inviteFromStartParam } from '../../shared/team.ts';
+import { JoinScreen, LoadingScreen, OutsideScreen, ProblemScreen, UnknownScreen, type KnownGame, type ProblemKind } from './screens/OtherScreens.tsx';
 import type { Launch, MainButtonOptions, Tg } from './tg.ts';
 
 /** How the person got to a screen: straight from a sticker, or from the in-app scanner (then Back goes home). */
@@ -102,12 +103,15 @@ export type View =
   | { name: 'lent'; person: string; title: string }
   | { name: 'note'; icon: string; title: string; hint: string; from: From; again?: () => void }
   | { name: 'unknown'; shown: string; from: From }
+  | { name: 'join'; invite: string; requestId: string; state: 'ask' | 'joined' | 'already' | 'bad'; message: string }
   | { name: 'problem'; kind: ProblemKind; message?: string; code?: string; from: From };
 
 export function firstView(launch: Launch, hasApi: boolean): View {
   if (!launch.inTelegram) return { name: 'outside', startParam: launch.startParam };
   if (!hasApi) return { name: 'problem', kind: 'setup', from: 'start' };
   if (!launch.startParam) return { name: 'home' };
+  const invite = inviteFromStartParam(launch.startParam);
+  if (invite) return { name: 'join', invite, requestId: makeRequestId(), state: 'ask', message: '' };
   const code = codeFromStartParam(launch.startParam);
   if (!code) return { name: 'unknown', shown: launch.startParam.replace(/^c_/, '').slice(0, 20), from: 'start' };
   return { name: 'loading', code, slow: false, from: 'start' };
@@ -618,6 +622,31 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
       }
     });
   };
+  /** Opened from an invite link: become crew. */
+  const join = (v: Extract<View, { name: 'join' }>) => {
+    if (!api || saving) return;
+    setSaving('busy');
+    void trackPhases(api.call('crew.join', { invite: v.invite }, v.requestId), (p) => p === 'slow' && setSaving('slow')).then((r) => {
+      setSaving(null);
+      if (r.kind === 'ok') {
+        tg.haptic.notify('success');
+        setView({ ...v, state: r.data.already ? 'already' : 'joined', message: '' });
+        void api.call('session', {}).then((s) => {
+          if (s.kind !== 'ok') return;
+          setRole(s.data.role);
+          setScaleReturns(s.data.scaleReturns === true);
+          setWeighBorrow(s.data.weighBorrow === true);
+          writeCachedSession(tg.launch.userId, s.data);
+        });
+        setRole((now) => (now === 'member' ? 'crew' : now));
+      } else {
+        tg.haptic.notify('error');
+        if (r.kind === 'unauthorized') setView({ name: 'problem', kind: 'unauthorized', from: 'start' });
+        else if (r.kind === 'conflict') setView({ ...v, state: 'bad', message: r.message });
+        else setView({ ...v, message: r.kind === 'error' && r.code === 'busy' ? r.message : T.unreachableHint });
+      }
+    });
+  };
   const borrowBag = (from: From) => {
     if (bag.length === 0) return;
     if (member === false) setView({ name: 'welcome', copy: bag[bag.length - 1]!, from });
@@ -744,6 +773,11 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
     const { ret, triesLeft } = view;
     main = { text: scaleReturns ? T.weighAgain(triesLeft) : T.snapAgain(triesLeft), onClick: () => setView({ name: 'return', ret }) };
   }
+  if (view.name === 'join' && view.state === 'ask') {
+    const v = view;
+    main = saving ? savingButton(T.joining) : { text: T.join, onClick: () => join(v) };
+  }
+  if (view.name === 'join' && (view.state === 'joined' || view.state === 'already')) main = { text: T.openDashboard, onClick: () => setView({ name: 'dashboard' }) };
   if (view.name === 'crewcheck') main = { text: T.done, onClick: view.dash ? () => setView({ name: 'dashboard' }) : goHome };
   if (view.name === 'lend') {
     const v = view;
@@ -884,6 +918,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         ) : undefined
       }
     >
+      {view.name === 'join' && <JoinScreen state={view.state} message={view.message} />}
       {view.name === 'outside' && <OutsideScreen startParam={view.startParam} />}
       {view.name === 'home' && bag.length > 0 && (
         <div class="pad borrow-extras">
@@ -928,6 +963,7 @@ export function App({ tg, api, preboot = null }: { tg: Tg; api: Api | null; preb
         <DashboardScreen
           api={api}
           userId={tg.launch.userId}
+          isIc={role === 'ic'}
           onOpenVideo={openVideo}
           onOpenChat={(url) => tg.openLink(url)}
           sub={view.sub ?? null}
